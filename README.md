@@ -88,3 +88,4 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 ## License
 
 PharmaSpot Point of Sale is licensed under the [MIT License](https://github.com/drkNsubuga/PharmaSpot/blob/main/LICENSE).
+Testing my first pull request - Added by Sharad
