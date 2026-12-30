@@ -14,7 +14,7 @@ const ALL_INTERFACES = "0.0.0.0";
 express.use(bodyParser.json({ limit: "2mb" }));
 express.use(bodyParser.urlencoded({ extended: false }));
 
-express.all("/*", function (req, res, next) {
+express.use(function (req, res, next) {
     // Any origin may ask, but every endpoint needs a session token.
     res.header("Access-Control-Allow-Origin", "*");
     res.header("Access-Control-Allow-Methods", "GET,PUT,POST,DELETE,OPTIONS");
