@@ -13,6 +13,7 @@
 		"types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"check": "node ../../scripts/check.mjs",
 		"demo": "vite build && cargo run -q -p pharmaspot-devserver -- build",
+		"desktop": "node ../../scripts/desktop.mjs ../../target/release/pharmaspot.exe",
 		"tauri": "tauri",
 		"prepare": "svelte-kit sync || echo ''"
 	},

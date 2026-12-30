@@ -4,6 +4,7 @@
 	import { attempt, problem } from '#lib/problem.svelte.ts';
 	import { app } from '#lib/shop.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
+	import BackupList from '#lib/features/backup/BackupList.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import Note from '#lib/ui/Note.svelte';
@@ -13,6 +14,7 @@
 	type Country = keyof typeof COUNTRIES;
 	const options = Object.entries(COUNTRIES).map(([k, v]) => [k, v[0]] as [Country, string]);
 
+	let restoring = $state(false);
 	let step = $state(1);
 	let name = $state('');
 	let country = $state<Country>('UG');
@@ -49,7 +51,12 @@
 		</p>
 		{#if problem.text}<Note tone="bad" alert>{problem.text}</Note>{/if}
 
-		{#if step === 1}
+		{#if restoring}
+			<h1 class="text-[2rem] leading-tight">{t('restore_title')}</h1>
+			<p class="max-w-lg text-lg">{t('restore_how')}</p>
+			<BackupList />
+			<Button class="mt-auto max-w-md" onclick={() => (restoring = false)}>{t('back')}</Button>
+		{:else if step === 1}
 			<form class="contents" onsubmit={(e) => { e.preventDefault(); if (name.trim()) step = 2; }}>
 				<h1 class="text-[2rem] leading-tight">{t('setup_shop')}</h1>
 				<label class="flex max-w-md flex-col gap-1.5"><b>{t('shop_name')}</b><input class="field h-13 text-lg" bind:value={name} autocomplete="organization" /></label>
@@ -61,6 +68,7 @@
 					</div>
 				{/if}
 				<Button kind="main" type="submit" disabled={!name.trim()} class="mt-auto max-w-md">{t('continue')}</Button>
+				<Button kind="quiet" class="self-start" onclick={() => (restoring = true)}>{t('have_backup')}</Button>
 			</form>
 		{:else if step === 2}
 			<form class="contents" onsubmit={(e) => { e.preventDefault(); finish(); }}>

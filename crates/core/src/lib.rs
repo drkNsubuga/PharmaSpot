@@ -1,5 +1,6 @@
 //! PharmaSpot's rules: money, stock, permissions. No user interface and no Tauri in here.
 pub mod api;
+mod backup;
 mod cash;
 mod catalog;
 mod delivery;
@@ -14,7 +15,10 @@ mod time;
 
 pub use error::{Error, Result};
 use rusqlite::Connection;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// Of the database tables. Raise it together with a migration.
+const VERSION: i64 = 1;
 
 type Clock = Box<dyn Fn() -> i64 + Send>;
 
@@ -23,6 +27,7 @@ pub struct App {
     db: Connection,
     clock: Clock,
     owner_until: i64,
+    backup_folder: Option<PathBuf>,
     /// Filled by the first search, emptied when a product changes.
     search_index: std::cell::OnceCell<Vec<catalog::Entry>>,
 }
@@ -44,13 +49,13 @@ impl App {
         let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version == 0 {
             db.execute_batch(&format!(
-                "BEGIN; {} PRAGMA user_version = 1; COMMIT;",
+                "BEGIN; {} PRAGMA user_version = {VERSION}; COMMIT;",
                 include_str!("schema.sql")
             ))?;
-        } else if version > 1 {
+        } else if version > VERSION {
             return Err(Error::new("newer_database"));
         }
-        Ok(Self { db, clock, owner_until: 0, search_index: std::cell::OnceCell::new() })
+        Ok(Self { db, clock, owner_until: 0, backup_folder: None, search_index: std::cell::OnceCell::new() })
     }
 
     fn now(&self) -> i64 {

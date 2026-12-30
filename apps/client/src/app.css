@@ -71,6 +71,11 @@
 		color: var(--ink);
 		line-height: 1.35;
 	}
+	@media print {
+		body {
+			background: white;
+		}
+	}
 	button:not(:disabled),
 	summary {
 		cursor: pointer;
@@ -97,6 +102,10 @@
 			animation: none !important;
 		}
 	}
+}
+
+@page {
+	margin: 3mm;
 }
 
 @layer components {

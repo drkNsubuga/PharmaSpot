@@ -8,6 +8,7 @@
 	import { onScan } from '#lib/scanner.ts';
 	import { clockTime, money, shortDay } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
+	import { printReceipt } from '#lib/features/sell/print.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import Done from '#lib/ui/Done.svelte';
@@ -55,7 +56,7 @@
 </script>
 
 <Page title={t('refund')} sideLabel={t('refund')}>
-	{#snippet tools()}<Button href="/">{t('go_to_sell')}</Button>{/snippet}
+	{#snippet tools()}{#if receipt}<Button onclick={() => receipt && printReceipt(receipt)}>{t('print_receipt')}</Button>{/if}<Button href="/">{t('go_to_sell')}</Button>{/snippet}
 	<div class="flex"><SearchField bind:value={query} label={t('receipt_search')} oninput={load} onsubmit={() => list.length === 1 && pick(list[0])} /></div>
 	<div class="flex flex-wrap gap-2.5" role="group" aria-label={t('receipts')}>
 		{#each list.slice(0, 6) as r (r.id)}

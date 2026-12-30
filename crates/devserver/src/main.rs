@@ -24,6 +24,7 @@ fn answer(shops: &mut HashMap<String, App>, request: &mut Request) -> Result<Val
             let (started, start) = (Instant::now(), Arc::new(AtomicI64::new(NOW)));
             let read = start.clone();
             let mut app = App::in_memory(Box::new(move || read.load(Relaxed) + started.elapsed().as_millis() as i64)).map_err(|e| bad(e.to_string()))?;
+            app.keep_backups_in(std::env::temp_dir().join("pharmaspot-devserver").join(&shop));
             if shop.starts_with("demo") {
                 start.store(NOW - 40 * 86_400_000, Relaxed); // so one batch has expired since it arrived
                 demo::fill(&mut app).map_err(|e| bad(e.to_string()))?;
@@ -55,6 +56,7 @@ fn main() {
     let root = PathBuf::from(args.next().expect("folder with the web build"));
     let port = args.next().unwrap_or("4173".into());
     let server = Server::http(format!("127.0.0.1:{port}")).expect("port is free");
+    let _ = fs::remove_dir_all(std::env::temp_dir().join("pharmaspot-devserver"));
     println!("http://127.0.0.1:{port}");
     let mut shops = HashMap::new();
     for mut request in server.incoming_requests() {

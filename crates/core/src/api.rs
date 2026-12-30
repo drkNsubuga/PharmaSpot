@@ -49,6 +49,9 @@ impl App {
             "cash_check" => out(self.cash_check()?),
             "day_close" => out(self.day_close(arg(a, "counted")?, arg(a, "leave")?, &text("note")?)?),
             "report_today" => out(self.report_today()?),
+            "backups" => out(self.backups()?),
+            "backup_now" => out(self.backup_now()?),
+            "restore" => out(self.restore(&text("name")?)?),
             _ => Err(Error::about("bad_request", name)),
         }
     }

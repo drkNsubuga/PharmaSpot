@@ -5,6 +5,7 @@
 	import { app, money } from '#lib/shop.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
 	import { sale } from '#lib/features/sell/sale.svelte.ts';
+	import { printReceipt } from '#lib/features/sell/print.svelte.ts';
 	import CartPanel from '#lib/features/sell/CartPanel.svelte';
 	import Results from '#lib/features/sell/Results.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -84,6 +85,7 @@
 				</dl>
 				{#snippet actions()}
 					<p class="text-muted">{t('change_stays')}</p>
+					<Button onclick={() => printReceipt(r)}>{t('print_receipt')}</Button>
 					{#if app.held}<Button onclick={() => sale.resume()}>{t('resume', { count: app.held })}</Button>{/if}
 					<Button kind="main" onclick={() => { sale.clear(); sale.focus(); }}>{t('next_sale')}</Button>
 				{/snippet}

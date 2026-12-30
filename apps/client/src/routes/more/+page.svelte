@@ -6,6 +6,7 @@
 		['/refund', 'receipt', 'receipts_refunds', 'receipts_refunds_help'],
 		['/more/cash', 'cash', 'cash_up', 'cash_up_help'],
 		['/stock/count', 'count', 'count_stock', 'count_sub'],
+		['/more/backup', 'backup', 'backups', 'backups_help'],
 		['/more/settings', 'settings', 'settings', 'settings_help']
 	];
 </script>

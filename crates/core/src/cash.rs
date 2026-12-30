@@ -50,6 +50,9 @@ impl App {
             (new_id(), now, leave, check.expected, counted, note.trim()),
         )?;
         audit(&self.db, now, "day_closed", &(counted - check.expected).to_string())?;
+        if let Err(e) = self.backup_now() {
+            audit(&self.db, now, "backup_failed", &e.about)?; // the day is closed either way
+        }
         Ok(counted - leave)
     }
 }

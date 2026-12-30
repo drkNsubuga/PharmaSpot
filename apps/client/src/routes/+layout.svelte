@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { app } from '#lib/shop.svelte.ts';
 	import { t } from '#lib/text.svelte.ts';
+	import PrintedReceipt from '#lib/features/sell/PrintedReceipt.svelte';
 	import Nav from '#lib/ui/Nav.svelte';
 	import OwnerDialog from '#lib/ui/OwnerDialog.svelte';
 
@@ -19,10 +20,11 @@
 {#if failed}
 	<main class="m-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6"><h1>{t('cannot_open')}</h1><p>{t('cannot_open_help')}</p><p class="text-muted select-all">{failed}</p></main>
 {:else if app.ready}
-	<div class="flex h-dvh flex-col md:flex-row">
+	<div class="flex h-dvh flex-col md:flex-row print:hidden">
 		{#if !setup}<Nav />{/if}
 		<!-- Until there is a shop, only the setup page may ask the core for anything. -->
 		{#if app.shop || setup}{@render children()}{/if}
 	</div>
 	<OwnerDialog />
+	<PrintedReceipt />
 {/if}

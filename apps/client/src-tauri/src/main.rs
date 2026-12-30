@@ -19,9 +19,26 @@ fn core(shop: State<Shop>, name: &str, args: Value) -> Result<Value, Error> {
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            let folder = app.path().app_data_dir()?;
+            // PHARMASPOT_FOLDER keeps everything in one place, for tests or a USB stick.
+            let (folder, backups) = match std::env::var_os("PHARMASPOT_FOLDER").map(std::path::PathBuf::from) {
+                Some(own) => (own.clone(), own.join("backups")),
+                None => (app.path().app_data_dir()?, app.path().document_dir()?.join("PharmaSpot backups")),
+            };
             std::fs::create_dir_all(&folder)?;
-            app.manage(Shop(Mutex::new(App::open(&folder.join("shop.db")))));
+            let mut shop = App::open(&folder.join("shop.db"));
+            if let Ok(shop) = &mut shop {
+                shop.keep_backups_in(backups);
+            }
+            app.manage(Shop(Mutex::new(shop)));
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                loop {
+                    if let Ok(shop) = &*handle.state::<Shop>().0.lock().unwrap_or_else(PoisonError::into_inner) {
+                        let _ = shop.backup_if_due(); // the Backup page shows when the last one was made
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(600));
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![core])

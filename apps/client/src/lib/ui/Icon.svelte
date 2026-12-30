@@ -11,6 +11,7 @@
 		receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
 		cash: 'M3 6h18v12H3zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',
 		count: 'M5 4h14v16H5zM9 9l1.5 1.5L13 8M9 15h6',
+		backup: 'M12 4v10M8 10l4 4 4-4M4 16v4h16v-4',
 		settings: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4'
 	};
 	export type IconName = keyof typeof paths;

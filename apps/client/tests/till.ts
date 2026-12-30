@@ -40,9 +40,13 @@ export class Till {
 	async scan(code: string) {
 		this.actions++;
 		await this.page.evaluate(async (code) => {
+			// Windows stamps each key when it is pressed, so a busy computer does not stretch a scan.
+			let at_ms = performance.now();
 			const send = (key: string) => {
 				const at = document.activeElement ?? document.body;
-				const go = at.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+				const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+				Object.defineProperty(event, 'timeStamp', { value: (at_ms += 5) });
+				const go = at.dispatchEvent(event);
 				if (go && key.length === 1 && at instanceof HTMLInputElement) {
 					at.value += key;
 					at.dispatchEvent(new InputEvent('input', { bubbles: true }));

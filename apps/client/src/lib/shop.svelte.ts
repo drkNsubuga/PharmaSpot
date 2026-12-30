@@ -39,6 +39,7 @@ export function parseMoney(text: string): number | null {
 const zone = () => app.shop?.time_zone;
 export const clockTime = (at: number) => ltr(new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone() }));
 export const shortDay = (at: number) => ltr(new Date(at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: zone() }));
+export const fullDate = (at: number) => ltr(new Date(at).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone() }));
 export const longDay = (at: number) => ltr(new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone() }));
 /** "2028-06" → "06/2028" */
 export const month = (expires: string) => ltr(expires ? expires.split('-').reverse().join('/') : '–');

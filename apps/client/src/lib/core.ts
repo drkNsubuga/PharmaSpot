@@ -1,4 +1,5 @@
 import type { Approval } from './bindings/Approval.ts';
+import type { Backups } from './bindings/Backups.ts';
 import type { Cart } from './bindings/Cart.ts';
 import type { CashCheck } from './bindings/CashCheck.ts';
 import type { Counted } from './bindings/Counted.ts';
@@ -54,6 +55,9 @@ interface Api {
 	cash_check: [object, CashCheck];
 	day_close: [{ counted: number; leave: number; note: string }, number];
 	report_today: [object, Today];
+	backups: [object, Backups];
+	backup_now: [object, string];
+	restore: [{ name: string }, null];
 }
 
 export type { CoreError };

@@ -8,7 +8,7 @@ publish.workspace = true
 [dependencies]
 argon2 = "0.6"
 jiff = "1.1"
-rusqlite = { version = "0.44", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["backup", "bundled"] }
 serde.workspace = true
 serde_json.workspace = true
 ts-rs = "12"

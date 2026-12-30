@@ -8,6 +8,13 @@ pub fn day_of(ms: i64, zone: &str) -> Result<Date> {
     Ok(at.to_zoned_datetime(zone).date())
 }
 
+/// "2026-12-30 0905 07": sorts by time and is a valid file name everywhere.
+pub fn stamp(ms: i64, zone: &str) -> Result<String> {
+    let zone = TimeZone::get(zone).map_err(|_| Error::about("time_zone", zone))?;
+    let at = Timestamp::from_millisecond(ms).map_err(|e| Error::about("time", e))?;
+    Ok(at.to_zoned_datetime(zone).strftime("%Y-%m-%d %H%M %S").to_string())
+}
+
 /// First and last moment (exclusive) of a shop day.
 pub fn day_bounds(day: Date, zone: &str) -> Result<(i64, i64)> {
     let zone = TimeZone::get(zone).map_err(|_| Error::about("time_zone", zone))?;

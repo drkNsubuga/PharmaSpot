@@ -20,8 +20,8 @@ debug = "line-tables-only" # keeps the target folder small
 debug = false
 
 [profile.release]
-codegen-units = 1
-lto = true
+# Full "fat" optimising needs more memory than many developer laptops have.
+lto = "thin"
 strip = true
 [profile.dev.package.argon2] # hashing PINs is too slow to test without this
 opt-level = 3

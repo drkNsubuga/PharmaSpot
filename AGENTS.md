@@ -16,14 +16,14 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 
 | Path | What |
 |---|---|
-| `crates/core/src/*.rs` | One file per area: `sale`, `refund`, `delivery`, `stock`, `catalog`, `owner`, `cash`, `report` |
+| `crates/core/src/*.rs` | One file per area: `sale`, `refund`, `delivery`, `stock`, `catalog`, `owner`, `cash`, `report`, `backup` |
 | `crates/core/src/api.rs` | The list of commands. Add a command here and in `src/lib/core.ts` |
-| `crates/core/tests` | `selling`, `shop`: rules. `random_days`: money and stock add up whatever happens |
+| `crates/core/tests` | `selling`, `shop`, `backup`: rules. `random_days`: money and stock add up whatever happens. `search`, `one_year`: speed and safety on a big shop |
 | `crates/devserver` | Serves the web build with the real core, for tests and demos. Never shipped |
 | `apps/client/src/routes` | One folder per page |
 | `apps/client/src/lib/features` | Logic and parts of a page. `src/lib/ui`: shared components |
 | `apps/client/src/lib/bindings` | Generated from Rust by `cargo test`. Never edit |
-| `apps/client/tests` | Real screens on the real core. `cashier`, `safety`, `layout`, `decisions` |
+| `apps/client/tests` | Real screens on the real core. `cashier`, `safety`, `layout`, `phone`, `decisions` |
 | `apps/client/src-tauri` | The desktop shell: one command, no rules |
 
 ## Commands (in `apps/client`)
@@ -31,4 +31,4 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 - `npm run check`: everything, prints only failures. Run it before every commit.
 - `npm run demo`: the app in a browser with sample products, at http://127.0.0.1:4173. The PIN is 2468.
 - `npm run tauri dev`: the desktop app.
-- `npm run tauri build`: the Windows installer.
+- `npm run tauri build`: the Windows installer. Then `npm run desktop` sells something in the real app.
