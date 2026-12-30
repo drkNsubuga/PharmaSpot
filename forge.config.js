@@ -14,6 +14,7 @@ module.exports = {
       'notes\\.txt',
       'forge\\.config\\.js',
       'tests',
+      '^/scripts($|/)',
       'jest\\.config\\.js',
     ],
   },

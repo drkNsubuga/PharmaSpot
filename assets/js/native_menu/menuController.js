@@ -1,4 +1,4 @@
-const { app, dialog} = require("electron");
+const { app, dialog, shell } = require("electron");
 let mainWindow;
 const path = require("path");
 const iconPath = path.join(__dirname, "../../../assets/images/favicon.png");
@@ -6,9 +6,8 @@ const appVersion = app.getVersion();
 const appName = app.getName();
 const pkg = require("../../../package.json");
 const { appConfig } = require("../../../app.config");
-const { autoUpdater } = require("electron-updater");
 const unzipper = require('unzipper');
-const archiver = require('archiver');
+const { ZipArchive } = require('archiver');
 const dbFolderPath = path.join(
   process.env.APPDATA,
   process.env.APPNAME,
@@ -21,13 +20,8 @@ const uploadsFolderPath = path.join(
   "uploads"
 );
 const fs = require('fs');
-const crypto = require('crypto'); 
-const isPackaged = app.isPackaged;
-const updateServer = appConfig.UPDATE_SERVER;
-const updateUrl = `${updateServer}/update/${
-  process.platform
-}/${app.getVersion()}`;
-const { restartServer } = require('../../../server');
+const crypto = require('crypto');
+const { pipeline } = require('stream/promises');
 
 function showAbout() {
   const options = {
@@ -49,86 +43,58 @@ function getDocs() {}
 
 function sendFeedback() {}
 
-function checkForUpdates() {
-  if (!isPackaged) {
-    console.log(`Skipping update check in development mode`);
-    return;
+/** True when version a is newer than version b, for example 1.10.0 and 1.9.2. */
+function isNewer(a, b) {
+  const parts = (version) =>
+    version.replace(/^v/, "").split(".").map((n) => parseInt(n) || 0);
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) {
+    if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   }
+  return false;
+}
 
-  const dialogOpts = {
-    type: "info",
-    buttons: ["Update now", "Later"],
-    title: "New version available",
-  };
-
-  autoUpdater.setFeedURL({
-    provider: "generic",
-    url: updateUrl,
-  });
-
-  autoUpdater.checkForUpdates();
-  autoUpdater.autoDownload = false;
-
-  const handleUpdateAvailable = (info) => {
-    const message = `Current version: ${pkg.version}\nNew Version: ${info.version}`;
-    dialogOpts.message = message;
-    dialogOpts.detail =
-      process.platform === "win32" ? releaseNotes : releaseName;
-
-    dialog.showMessageBox(dialogOpts).then((returnValue) => {
-      if (returnValue.response === 0) {
-        autoUpdater.downloadUpdate();
-      }
-    });
-  };
-
-  const handleUpdateNotAvailable = (info) => {
-    dialogOpts.type = "info";
-    dialogOpts.buttons = ["OK"];
-    dialogOpts.title = "No Updates Available";
-    dialogOpts.message = `You are using the latest version: ${info.version}`;
-    dialog.showMessageBox(dialogOpts);
-  };
-
-  const handleUpdateDownloaded = (info) => {
-    console.log(`Update downloaded for version ${info.version}`);
-    dialogOpts.buttons = ["Install now", "Later"];
-    dialogOpts.title = "Ready to Install Update";
-    dialogOpts.message = `The update for version ${info.version} is downloaded.\nClick 'Install now' to restart the app and apply the update.`;
-    dialog.showMessageBox(dialogOpts).then((returnValue) => {
-      if (returnValue.response === 0) {
-        autoUpdater.quitAndInstall();
-      }
-    });
-  };
-
-
-const handleError = async (err) => {
+/**
+ * Looks for a newer published release and offers to open its download page.
+ * @param {Object} [options]
+ * @param {boolean} [options.silent] - only speak up when there is an update.
+ */
+async function checkForUpdates({ silent = false } = {}) {
   try {
-    console.error(`Error checking for updates: ${err}`);
-    
-    const dialogOpts = {
-      type: "error",
-      title: "Update check failed",
-      message: "An error occurred while checking for updates.",
-      detail: err,
-      buttons: ["Retry", "Cancel"]
-    };
+    const response = await fetch(appConfig.RELEASE_API, {
+      headers: { Accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error(`Update server replied ${response.status}`);
+    const release = await response.json();
 
-    const returnValue = await dialog.showMessageBox(dialogOpts);
-
-    if (returnValue.response === 0) {
-      checkForUpdates();
+    if (isNewer(release.tag_name, appVersion)) {
+      const { response: choice } = await dialog.showMessageBox({
+        type: "info",
+        title: "New version available",
+        message: `PharmaSpot ${release.tag_name} is available. You have v${appVersion}.`,
+        detail:
+          "Updates include security fixes. Save a backup from the File menu before installing.",
+        buttons: ["Open download page", "Later"],
+        cancelId: 1,
+      });
+      if (choice === 0) shell.openExternal(appConfig.RELEASE_PAGE);
+    } else if (!silent) {
+      dialog.showMessageBox({
+        type: "info",
+        title: "No updates available",
+        message: `You are using the latest version: v${appVersion}`,
+      });
     }
-  } catch (error) {
-    console.error(`Error in handleError function: ${error}`);
+  } catch (err) {
+    console.error("Update check failed:", err);
+    if (!silent) {
+      dialog.showErrorBox(
+        "Update check failed",
+        "Could not check for updates. Please check your internet connection.",
+      );
+    }
   }
-};
-
-  autoUpdater.on("update-available", handleUpdateAvailable);
-  autoUpdater.on("update-not-available", handleUpdateNotAvailable);
-  autoUpdater.on("update-downloaded", handleUpdateDownloaded);
-  autoUpdater.on("error", handleError);
 }
 
 /**
@@ -141,7 +107,7 @@ const handleError = async (err) => {
  */
 const createBackup = async (dbFolderPath, uploadsFolderPath, backupZipPath) => {
   return new Promise((resolve, reject) => {
-    const archive = archiver('zip', { zlib: { level: 9 } });
+    const archive = new ZipArchive({ zlib: { level: 9 } });
     const output = fs.createWriteStream(backupZipPath);
 
     output.on('close', async () => {
@@ -154,7 +120,7 @@ const createBackup = async (dbFolderPath, uploadsFolderPath, backupZipPath) => {
           const digest = hash.digest('hex');
           // Add sha256.txt to the zip
           const tempZipPath = backupZipPath + '.tmp';
-          const tempArchive = archiver('zip', { zlib: { level: 9 } });
+          const tempArchive = new ZipArchive({ zlib: { level: 9 } });
           const tempOutput = fs.createWriteStream(tempZipPath);
 
           tempOutput.on('close', () => {
@@ -219,36 +185,26 @@ const restoreBackup = async (backupZipPath, dbFolderPath, uploadsFolderPath) => 
     stream.on('error', reject);
   });
 
-  // Restore directly from backup.zip stream
-  await new Promise((resolve, reject) => {
-    backupEntry.stream()
-      .pipe(unzipper.Parse())
-      .on('entry', entry => {
-        let targetPath;
-        if (entry.path.startsWith('databases/')) {
-          targetPath = path.join(dbFolderPath, entry.path.replace('databases/', ''));
-        } else if (entry.path.startsWith('uploads/')) {
-          targetPath = path.join(uploadsFolderPath, entry.path.replace('uploads/', ''));
-        } else {
-          entry.autodrain();
-          return;
-        }
+  // Restore directly from backup.zip stream, and wait until every file is written
+  const targets = { databases: dbFolderPath, uploads: uploadsFolderPath };
+  const entries = backupEntry.stream().pipe(unzipper.Parse({ forceStream: true }));
+  for await (const entry of entries) {
+    const [folder, ...rest] = entry.path.split('/');
+    const base = targets[folder] && path.resolve(targets[folder]);
+    if (!base || entry.type === 'Directory' || !rest.join('')) {
+      entry.autodrain();
+      continue;
+    }
 
-        // Prevent directory traversal
-        const allowedBase = entry.path.startsWith('databases/') ? dbFolderPath : uploadsFolderPath;
-        const resolvedPath = path.resolve(targetPath);
-        if (!resolvedPath.startsWith(path.resolve(allowedBase))) {
-          entry.autodrain();
-          throw new Error('Security violation: Attempted directory traversal in backup!');
-        }
+    // Prevent directory traversal
+    const resolvedPath = path.resolve(base, ...rest);
+    if (!resolvedPath.startsWith(base + path.sep)) {
+      throw new Error('Security violation: Attempted directory traversal in backup!');
+    }
 
-        // Ensure parent directory exists
-        fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
-        entry.pipe(fs.createWriteStream(resolvedPath));
-      })
-      .on('close', resolve)
-      .on('error', reject);
-  });
+    fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
+    await pipeline(entry, fs.createWriteStream(resolvedPath));
+  }
 }
 
 /**
@@ -307,17 +263,23 @@ const restoreBackupDialog = async (dbFolderPath, uploadsFolderPath) => {
     if (confirm.response !== 0) return;
 
     try {
+      // Keep the current data, in case the wrong backup was chosen
+      const safetyFolder = path.join(path.dirname(uploadsFolderPath), "before-restore");
+      fs.mkdirSync(safetyFolder, { recursive: true });
+      const safetyCopy = path.join(safetyFolder, `before-restore-${Date.now()}.zip`);
+      await createBackup(dbFolderPath, uploadsFolderPath, safetyCopy);
       await restoreBackup(filePaths[0], dbFolderPath, uploadsFolderPath);
       dialog.showMessageBox({
         type: "info",
         title: "Restore Successful",
         message: "Backup restored successfully.",
-        detail: filePaths[0]
+        detail: `Your previous data was saved to ${safetyCopy}`
       });
+      // Looked up here because a restart replaces the server module
+      require('../../../server').restartServer();
       if (mainWindow) {
         mainWindow.reload();
       }
-      restartServer();
     } catch (err) {
       dialog.showErrorBox("Restore Failed", err.message || String(err));
     }
@@ -335,6 +297,9 @@ const handleClick = (elementId)=>{
 module.exports = {
   showAbout, 
   checkForUpdates, 
+  isNewer,
+  createBackup,
+  restoreBackup,
   getDocs, 
   sendFeedback,
   initializeMainWindow,

@@ -1,5 +1,4 @@
 const app = require("express")();
-const server = require("http").Server(app);
 const bodyParser = require("body-parser");
 const Datastore = require("@seald-io/nedb");
 const multer = require("multer");
@@ -9,14 +8,10 @@ const path = require("path");
 const validator = require("validator");
 const appName = process.env.APPNAME;
 const appData = process.env.APPDATA;
-const validFileTypes = [
-    "image/jpg",
-    "image/jpeg",
-    "image/png",
-    "image/webp"];
 const maxFileSize = 2097152 //2MB = 2*1024*1024
 const defaultLogoName = "logo";
-const {filterFile} = require('../assets/js/utils');
+const { filterFile, imageExtension } = require('../assets/js/utils');
+const { requireAuth, requirePermission } = require("./auth");
 const dbPath = path.join(
     appData,
     appName,
@@ -28,7 +23,7 @@ const dbPath = path.join(
 const storage = multer.diskStorage({
     destination: path.join(appData, appName, "uploads"),
     filename: function (req, file, callback) {
-        callback(null, defaultLogoName+path.extname(file.originalname));
+        callback(null, defaultLogoName + imageExtension(file.mimetype));
     },
 });
 
@@ -40,6 +35,7 @@ const upload = multer({
 
 
 app.use(bodyParser.json());
+app.use(requireAuth);
 
 module.exports = app;
 
@@ -87,7 +83,7 @@ app.get("/get", function (req, res) {
  * @returns {void}
  */
 
-app.post("/post", function (req, res) {
+app.post("/post", requirePermission("perm_settings"), function (req, res) {
     upload(req, res, function (err) {
 
         if (err) {

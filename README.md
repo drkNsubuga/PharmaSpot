@@ -36,8 +36,6 @@ PharmaSpot is a cross-platform Point of Sale system designed for pharmacies and 
 
 ✔️ **Product Expiry Date Tracking:** Keep an eye on product expiry dates to prevent sales of expired items.
 
-✔️ **Profit Calculation:** Calculate profit per item and total profit, helping you make informed business decisions.
-
 ✔️ **Low Stock Alerts:** Receive alerts for low stock levels to avoid running out of popular products.
 
 ✔️ **Expiry Date Alerts:** Stay informed about product expiration dates, reducing waste and potential liabilities.
@@ -55,7 +53,7 @@ PharmaSpot is a cross-platform Point of Sale system designed for pharmacies and 
 | **Receipt** |  **Transactions** |
 | <img src="screenshots/receipt.png" alt="PharmaSpot Demo-Receipt" width="80%"/>| <img src="screenshots/transactions.png" alt="PharmaSpot Demo - Transactions" width="80%"/>|
 | **Status Alerts** | **More on the Roadmap** |
-|<img src="screenshots/alerts.png" alt="PharmaSpot Demo - Status Alerts" width="80%"/>| <ul><li>Auto Updates</li><li>Back up</li><li>Restore</li><li>Export to excel</li></ul>
+|<img src="screenshots/alerts.png" alt="PharmaSpot Demo - Status Alerts" width="80%"/>| <ul><li>Bulk import</li><li>Batch tracking</li></ul>
 
 
 ## Getting Started
@@ -66,6 +64,7 @@ PharmaSpot is a cross-platform Point of Sale system designed for pharmacies and 
 
 	- ``username:`` admin
 	- ``password:`` admin
+- Choose your own password when asked. The default password stops working after that.
 
 ## For Developers
 - Clone this project.

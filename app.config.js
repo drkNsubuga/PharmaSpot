@@ -1,6 +1,7 @@
 /*app.config.js*/
 let appConfig = {
-	UPDATE_SERVER: "https://download.pharmaspot.patternsdigital.com",
+	RELEASE_API: "https://api.github.com/repos/drkNsubuga/PharmaSpot/releases/latest",
+	RELEASE_PAGE: "https://github.com/drkNsubuga/PharmaSpot/releases/latest",
 	// about 
 	COPYRIGHT_YEAR: "2022",
 }

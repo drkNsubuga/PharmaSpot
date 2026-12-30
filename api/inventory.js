@@ -1,18 +1,12 @@
 const app = require("express")();
-const server = require("http").Server(app);
 const bodyParser = require("body-parser");
 const Datastore = require("@seald-io/nedb");
-const async = require("async");
 const sanitizeFilename = require('sanitize-filename');
 const multer = require("multer");
 const fs = require("fs");
 const path = require("path");
-const {filterFile} = require('../assets/js/utils');
-const validFileTypes = [
-    "image/jpg",
-    "image/jpeg",
-    "image/png",
-    "image/webp"];
+const { filterFile, imageExtension } = require('../assets/js/utils');
+const { requireAuth, requirePermission } = require("./auth");
 const maxFileSize = 2097152 //2MB = 2*1024*1024
 const validator = require("validator");
 const appName = process.env.APPNAME;
@@ -28,7 +22,7 @@ const dbPath = path.join(
 const storage = multer.diskStorage({
     destination: path.join(appData, appName, "uploads"),
     filename: function (req, file, callback) {
-        callback(null, Date.now()+path.extname(file.originalname));
+        callback(null, Date.now() + imageExtension(file.mimetype));
     },
 });
 
@@ -40,6 +34,7 @@ const upload = multer({
 
 
 app.use(bodyParser.json());
+app.use(requireAuth);
 
 module.exports = app;
 
@@ -121,7 +116,7 @@ app.get("/products", function (req, res) {
  * @param {Object} res response object.
  * @returns {void}
  */
-app.post("/product", function (req, res) {
+app.post("/product", requirePermission("perm_products"), function (req, res) {
     upload(req, res, function (err) {
 
         if (err) {
@@ -151,7 +146,7 @@ app.post("/product", function (req, res) {
     }
 
 
-    if (validator.escape(req.body.remove) === "1") {
+    if (validator.escape(req.body.remove) === "1" && image !== "" && !req.file) {
             try {
                 let imgPath = path.join(
                 appData,
@@ -160,24 +155,20 @@ app.post("/product", function (req, res) {
                 image,
                 );
 
-                if (!req.file) {
-                fs.unlinkSync(imgPath);
+                fs.rmSync(imgPath, { force: true });
                 image = "";
-                }
-                
+
             } catch (err) {
+                // The product can still be saved without removing the old image.
                 console.error(err);
-                res.status(500).json({
-                    error: "Internal Server Error",
-                    message: "An unexpected error occurred.",
-                });
             }
 
         }
 
     let Product = {
         _id: parseInt(validator.escape(req.body.id)),
-        barcode: parseInt(validator.escape(req.body.barcode)),
+        // Kept as text: codes can start with 0 and contain letters.
+        barcode: validator.escape(String(req.body.barcode || "").trim()),
         expirationDate: validator.escape(req.body.expirationDate),
         price: validator.escape(req.body.price),
         category: validator.escape(req.body.category),
@@ -246,7 +237,7 @@ app.post("/product", function (req, res) {
  * @param {Object} res response object.
  * @returns {void}
  */
-app.delete("/product/:productId", function (req, res) {
+app.delete("/product/:productId", requirePermission("perm_products"), function (req, res) {
     inventoryDB.remove(
         {
             _id: parseInt(req.params.productId),
@@ -274,59 +265,49 @@ app.delete("/product/:productId", function (req, res) {
  */
 
 app.post("/product/sku", function (req, res) {
-    let sku = validator.escape(req.body.skuCode);
-    inventoryDB.findOne(
-        {
-            barcode: parseInt(sku),
-        },
-        function (err, doc) {
-            if (err) {
-                console.error(err);
-                res.status(500).json({
-                    error: "Internal Server Error",
-                    message: "An unexpected error occurred.",
-                });
-            } else {
-                res.send(doc);
-            }
-        },
-    );
+    const sku = validator.escape(String(req.body.skuCode || "").trim());
+    // Versions before 1.6 stored barcodes as numbers.
+    const codes = /^\d+$/.test(sku) ? [sku, Number(sku)] : [sku];
+    inventoryDB.findOne({ barcode: { $in: codes } }, function (err, doc) {
+        if (err) {
+            console.error(err);
+            res.status(500).json({
+                error: "Internal Server Error",
+                message: "An unexpected error occurred.",
+            });
+        } else {
+            res.send(doc);
+        }
+    });
 });
+
+// Stock changes run one after another, so two sales cannot overwrite each other.
+let stockQueue = Promise.resolve();
 
 /**
  * Decrement inventory quantities based on a list of products in a transaction.
  *
  * @param {Array} products - List of products in the transaction.
- * @returns {void}
+ * @returns {Promise<void>} resolves when the stock is saved.
  */
 app.decrementInventory = function (products) {
-    async.eachSeries(products, function (transactionProduct, callback) {
-        inventoryDB.findOne(
-            {
-                _id: parseInt(transactionProduct.id),
-            },
-            function (err, product) {
-                if (!product || !product.quantity) {
-                    callback();
-                } else {
-                    let updatedQuantity =
-                        parseInt(product.quantity) -
-                        parseInt(transactionProduct.quantity);
-
-                    inventoryDB.update(
-                        {
-                            _id: parseInt(product._id),
-                        },
-                        {
-                            $set: {
-                                quantity: updatedQuantity,
-                            },
-                        },
-                        {},
-                        callback,
-                    );
-                }
-            },
-        );
+    const job = stockQueue.then(async () => {
+        for (const sold of products) {
+            const product = await inventoryDB.findOneAsync({
+                _id: parseInt(sold.id),
+            });
+            if (!product || !Number(product.quantity)) continue;
+            await inventoryDB.updateAsync(
+                { _id: product._id },
+                {
+                    $set: {
+                        quantity: Number(product.quantity) - Number(sold.quantity),
+                    },
+                },
+                {},
+            );
+        }
     });
+    stockQueue = job.catch(() => {});
+    return job;
 };

@@ -33,8 +33,8 @@ $(document).ready(function () {
    * Calculate and display the balance due.
    */
   $.fn.calculateChange = function () {
-    var payablePrice = $("#payablePrice").val().replace(",", "");
-    var payment = $("#payment").val().replace(",", "");
+    var payablePrice = $("#payablePrice").val().replace(/,/g, "");
+    var payment = $("#payment").val().replace(/,/g, "");
     var change = payablePrice - payment;
     if (change <= 0) {
       $("#change").text(utils.moneyFormat(Math.abs(change.toFixed(2))));
