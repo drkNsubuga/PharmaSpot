@@ -81,7 +81,7 @@
     "gulp-purgecss": "^5.0.0",
     "gulp-rename": "^2.0.0",
     "gulp-uglify": "^3.0.2",
-    "jest": "^29.7.0",
+    "jest": "^30.5.2",
     "nodemon": "^3.0.1"
   },
   "overrides": {
