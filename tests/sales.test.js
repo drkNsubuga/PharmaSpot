@@ -48,6 +48,11 @@ describe("stock after a sale", () => {
     expect(await stock()).toBe(90);
   });
 
+  test("is unchanged when the customer has not paid enough", async () => {
+    await save(sale({ paid: "50.00" }));
+    expect(await stock()).toBe(100);
+  });
+
   test("is correct when many tills sell at once", async () => {
     await Promise.all(Array.from({ length: 9 }, () => save(sale())));
     expect(await stock()).toBe(10);
