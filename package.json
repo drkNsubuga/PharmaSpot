@@ -26,7 +26,7 @@
     "electron-squirrel-startup": "^1.0.0",
     "electron-store": "^8.1.0",
     "express": "^5.2.1",
-    "express-rate-limit": "^6.7.0",
+    "express-rate-limit": "^8.7.6",
     "jquery": "^3.6.3",
     "jsbarcode": "^3.11.5",
     "lodash": "^4.17.24",
