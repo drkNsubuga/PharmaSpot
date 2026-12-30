@@ -25,6 +25,18 @@
                     </div>
                     <button type="submit" class="btn btn-block btn-default">Login</button>
                 </form>
+                <form id="new_password_form" style="display: none">
+                    <p>Please choose your own password to keep this shop safe.</p>
+                    <div class="form-group">
+                        <label for="new_password">New password (at least 6 characters)</label>
+                        <input type="password" id="new_password" class="form-control" required minlength="6" autocomplete="new-password">
+                    </div>
+                    <div class="form-group">
+                        <label for="new_password_repeat">Repeat new password</label>
+                        <input type="password" id="new_password_repeat" class="form-control" required minlength="6" autocomplete="new-password">
+                    </div>
+                    <button type="submit" class="btn btn-block btn-default">Save and continue</button>
+                </form>
             </div>
         </div>
     </div>
@@ -210,7 +222,7 @@
                                     <div class="col-md-10 m-t-5">
                                         <form action="" id="searchBarCode">
                                             <div class="input-group">
-                                                <input type="text" required id="skuCode" name="skuCode" class="form-control number-input" placeholder="Scan barcode or type the number then hit enter" aria-label="barcode" aria-describedby="basic-addon2">
+                                                <input type="text" required id="skuCode" name="skuCode" class="form-control" placeholder="Scan barcode or type the number then hit enter" aria-label="barcode" aria-describedby="basic-addon2">
                                                 <span class="input-group-btn">
                                                     <button type="submit" class="btn btn-default search-barcode-btn"><i class="glyphicon glyphicon-ok"></i></button>
                                                 </span>
@@ -525,7 +537,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="barcode">BarCode</label>
-                                <input type="text" required="required" name="barcode" parsley-trigger="change" placeholder="Enter product barcode" class="form-control number-input" id="barcode">
+                                <input type="text" required="required" name="barcode" parsley-trigger="change" placeholder="Enter product barcode" class="form-control" id="barcode">
                             </div>
                             <div class="form-group">
                                 <label for="product_price">Price</label>

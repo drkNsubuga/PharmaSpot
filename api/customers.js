@@ -1,10 +1,8 @@
 const app = require("express")();
-const server = require("http").Server(app);
 const bodyParser = require("body-parser");
 const Datastore = require("@seald-io/nedb");
-const async = require("async");
+const { requireAuth, requirePermission } = require("./auth");
 const path = require("path");
-const validator = require("validator");
 const appName = process.env.APPNAME;
 const appData = process.env.APPDATA;
 const dbPath = path.join(
@@ -16,6 +14,17 @@ const dbPath = path.join(
 );
 
 app.use(bodyParser.json());
+app.use(requireAuth);
+
+/** IDs are numbers, but older records may use text. */
+const matchId = (id) => ({ _id: { $in: [Number(id), String(id)] } });
+
+const customerFields = (body) => ({
+    name: String(body.name || "").trim(),
+    phone: String(body.phone || "").trim(),
+    email: String(body.email || "").trim(),
+    address: String(body.address || "").trim(),
+});
 
 module.exports = app;
 
@@ -49,9 +58,7 @@ app.get("/customer/:customerId", function (req, res) {
         res.status(500).send("ID field is required.");
     } else {
         customerDB.findOne(
-            {
-                _id: req.params.customerId,
-            },
+            matchId(req.params.customerId),
             function (err, customer) {
                 res.send(customer);
             },
@@ -80,7 +87,10 @@ app.get("/all", function (req, res) {
  * @returns {void}
  */
 app.post("/customer", function (req, res) {
-    var newCustomer = req.body;
+    const newCustomer = {
+        ...customerFields(req.body),
+        _id: Number(req.body._id) || Date.now(),
+    };
     customerDB.insert(newCustomer, function (err, customer) {
         if (err) {
             console.error(err);
@@ -103,9 +113,7 @@ app.post("/customer", function (req, res) {
  */
 app.delete("/customer/:customerId", function (req, res) {
     customerDB.remove(
-        {
-            _id: req.params.customerId,
-        },
+        matchId(req.params.customerId),
         function (err, numRemoved) {
             if (err) {
                 console.error(err);
@@ -128,13 +136,9 @@ app.delete("/customer/:customerId", function (req, res) {
  * @returns {void}
  */
 app.put("/customer", function (req, res) {
-    let customerId = validator.escape(req.body._id);
-
     customerDB.update(
-        {
-            _id: customerId,
-        },
-        req.body,
+        matchId(req.body._id),
+        { $set: customerFields(req.body) },
         {},
         function (err, numReplaced, customer) {
             if (err) {

@@ -1,5 +1,3 @@
-const jsPDF = require("jspdf");
-const html2canvas = require("html2canvas");
 const JsBarcode = require("jsbarcode");
 const macaddress = require("macaddress");
 const notiflix = require("notiflix");
@@ -46,7 +44,6 @@ let host = "localhost";
 let port = process.env.PORT || "3210";
 let img_path = path.join(appData, appName, "uploads", "/");
 let api = "http://" + host + ":" + port + "/api/";
-const bcrypt = require("bcrypt");
 let categories = [];
 let holdOrderList = [];
 let customerOrderList = [];
@@ -93,8 +90,42 @@ const {
   setContentSecurityPolicy,
 } = require("./utils");
 
+//network terminals talk to the shop server instead of this computer
+platform = storage.get("settings");
+const isTerminal = !!platform && platform.app == "Network Point of Sale Terminal";
+if (isTerminal) {
+  api = "http://" + platform.ip + ":" + (platform.port || port) + "/api/";
+}
+
 //set the content security policy of the app
-setContentSecurityPolicy();
+setContentSecurityPolicy(isTerminal ? new URL(api).origin : "");
+
+//every request carries the session token received at login
+$.ajaxPrefilter(function (options, originalOptions, jqXHR) {
+  const session = storage.get("auth");
+  if (session && session.token) {
+    jqXHR.setRequestHeader("X-Access-Token", session.token);
+  }
+});
+
+function endSession() {
+  storage.delete("auth");
+  storage.delete("user");
+  ipcRenderer.send("app-reload", "");
+}
+
+$(document).ajaxError(function (event, jqXHR, options) {
+  if (jqXHR.status === 401 && storage.get("auth")) {
+    endSession();
+  } else if (jqXHR.status === 403) {
+    const reply = jqXHR.responseJSON || {};
+    notiflix.Report.failure(
+      reply.error || "Forbidden",
+      reply.message || "You do not have permission to do this.",
+      "Ok",
+    );
+  }
+});
 
 $(function () {
   function cb(start, end) {
@@ -186,22 +217,14 @@ auth = storage.get("auth");
 user = storage.get("user");
 
 $("#main_app").hide();
-if (auth == undefined) {
+if (auth == undefined || !auth.token) {
   $.get(api + "users/check/", function (data) {});
 
   authenticate();
 } else {
   $("#login").hide();
   $("#main_app").show();
-  platform = storage.get("settings");
-
-  if (platform != undefined) {
-    if (platform.app == "Network Point of Sale Terminal") {
-      const remotePort = platform.port || port;
-      api = "http://" + platform.ip + ":" + remotePort + "/api/";
-      perms = true;
-    }
-  }
+  perms = isTerminal || null;
 
   $.get(api + "users/user/" + user._id, function (data) {
     user = data;
@@ -360,7 +383,7 @@ if (auth == undefined) {
         $("#category,#categories").html(`<option value="0">Select</option>`);
         allCategories.forEach((category) => {
           $("#category,#categories").append(
-            `<option value="${category._id}">${category.name}</option>`,
+            `<option value="${category._id}">${_.escape(category.name)}</option>`,
           );
         });
       });
@@ -431,7 +454,7 @@ if (auth == undefined) {
         processData: false,
         success: function (product) {
           $(".search-barcode-btn").html(searchBarCodeIcon);
-          const expired = isExpired(product.expirationDate);
+          const expired = !!product && isExpired(product.expirationDate);
           if (product._id != undefined && product.quantity >= 1 && !expired) {
             $(this).addProductToCart(product);
             $("#searchBarCode").get(0).reset();
@@ -539,14 +562,13 @@ if (auth == undefined) {
         total_items += parseInt(data.quantity);
       });
       $("#total").text(total_items);
+      if (Number($("#inputDiscount").val()) > total) {
+        $("#inputDiscount").val(0);
+      }
       total = total - $("#inputDiscount").val();
       $("#price").text(validator.unescape(settings.symbol) + moneyFormat(total.toFixed(2)));
 
       subTotal = total;
-
-      if ($("#inputDiscount").val() >= total) {
-        $("#inputDiscount").val(0);
-      }
 
       if (settings.charge_tax) {
         totalVat = (total * vat) / 100;
@@ -639,8 +661,8 @@ if (auth == undefined) {
     };
 
     $.fn.qtDecrement = function (i) {
+      item = cart[i];
       if (item.quantity > 1) {
-        item = cart[i];
         item.quantity = parseInt(item.quantity) - 1;
         $(this).renderTable(cart);
       }
@@ -732,8 +754,8 @@ if (auth == undefined) {
       let discount = $("#inputDiscount").val();
       let customer = JSON.parse($("#customer").val());
       let date = moment(currentTime).format("YYYY-MM-DD HH:mm:ss");
-      let paymentAmount = $("#payment").val().replace(",", "");
-      let changeAmount = $("#change").text().replace(",", "");
+      let paymentAmount = $("#payment").val().replace(/,/g, "");
+      let changeAmount = $("#change").text().replace(/,/g, "");
       let paid =
         $("#payment").val() == "" ? "" : parseFloat(paymentAmount).toFixed(2);
       let change =
@@ -800,7 +822,9 @@ if (auth == undefined) {
         orderNumber = holdOrder;
         method = "PUT";
       } else {
-        orderNumber = Math.floor(Date.now() / 1000);
+        // The till number keeps order numbers unique when tills sell in the same second
+        const till = parseInt(platform && platform.till) || 1;
+        orderNumber = Math.floor(Date.now() / 1000) * 1000 + (till % 1000);
         method = "POST";
       }
 
@@ -829,7 +853,7 @@ if (auth == undefined) {
             Customer : ${
               customer == 0 ? "Walk in customer" : _.escape(customer.name)
             } <br>
-            Cashier : ${user.fullname} <br>
+            Cashier : ${_.escape(user.fullname)} <br>
             Date : ${date}<br>
             </p>
 
@@ -913,8 +937,8 @@ if (auth == undefined) {
         paid: paid,
         change: change,
         _id: orderNumber,
-        till: platform.till,
-        mac: platform.mac,
+        till: (platform && platform.till) || 1,
+        mac: platform && platform.mac,
         user: user.fullname,
         user_id: user._id,
       };
@@ -928,6 +952,8 @@ if (auth == undefined) {
         processData: false,
         success: function (data) {
           cart = [];
+          // the next sale must be a new order
+          holdOrder = 0;
           receipt = DOMPurify.sanitize(receipt,{ ALLOW_UNKNOWN_PROTOCOLS: true });
           $("#viewTransaction").html("");
           $("#viewTransaction").html(receipt);
@@ -1481,6 +1507,7 @@ if (auth == undefined) {
 
     $.fn.editUser = function (index) {
       user_index = index;
+      ownUserEdit = null;
 
       $("#Users").modal("hide");
 
@@ -1631,8 +1658,8 @@ if (auth == undefined) {
 
           counter++;
           user_list += `<tr>
-            <td>${user.fullname}</td>
-            <td>${user.username}</td>
+            <td>${_.escape(user.fullname)}</td>
+            <td>${_.escape(user.username)}</td>
             <td class="${class_name}">${
               state.length > 0 ? login_status : ""
             } <br><small> ${state.length > 0 ? login_time : ""}</small></td>
@@ -1738,7 +1765,7 @@ if (auth == undefined) {
             ${product.stockAlert}
             </td>
             <td>${product.expirationDate}</td>
-            <td>${category.length > 0 ? category[0].name : ""}</td>
+            <td>${category.length > 0 ? _.escape(category[0].name) : ""}</td>
             <td>${product.supplier || ""}</td>
             <td class="nobr"><span class="btn-group"><button onClick="$(this).editProduct(${index})" class="btn btn-warning btn-sm"><i class="fa fa-edit"></i></button><button onClick="$(this).deleteProduct(${
               product._id
@@ -1788,7 +1815,7 @@ if (auth == undefined) {
 
         category_list += `<tr>
      
-            <td>${category.name}</td>
+            <td>${_.escape(category.name)}</td>
             <td><span class="btn-group"><button onClick="$(this).editCategory(${index})" class="btn btn-warning"><i class="fa fa-edit"></i></button><button onClick="$(this).deleteCategory(${category._id})" class="btn btn-danger"><i class="fa fa-trash"></i></button></span></td></tr>`;
       });
 
@@ -1820,10 +1847,7 @@ if (auth == undefined) {
         diagOptions.cancelButtonText,
         () => {
           $.get(api + "users/logout/" + user._id, function (data) {
-            storage.delete("auth");
-            storage.delete("user");
-            ipcRenderer.send("app-reload", "");
-          });
+          }).always(endSession);
         },
       );
     });
@@ -1917,12 +1941,7 @@ if (auth == undefined) {
 
       if (formData.password != formData.pass) {
         notiflix.Report.warning("Oops!", "Passwords do not match!", "Ok");
-      }
-
-      if (
-        bcrypt.compare(formData.password, user.password) ||
-        bcrypt.compare(formData.password, allUsers[user_index].password)
-      ) {
+      } else {
         $.ajax({
           url: api + "users/post",
           type: "POST",
@@ -1981,15 +2000,13 @@ if (auth == undefined) {
 
       for (perm of permissions) {
         var el = "#" + perm;
-        if (allUsers[index][perm] == 1) {
-          $(el).prop("checked", true);
-        } else {
-          $(el).prop("checked", false);
-        }
+        $(el).prop("checked", user[perm] == 1);
       }
     });
 
     $("#add-user").on("click", function () {
+      ownUserEdit = null;
+      $("#user_id").val("");
       if (platform.app != "Network Point of Sale Terminal") {
         $(".perms").show();
       }
@@ -2120,7 +2137,7 @@ function loadTransactions() {
 
         counter++;
         transaction_list += `<tr>
-                                <td>${trans.order}</td>
+                                <td>${_.escape(trans.order)}</td>
                                 <td class="nobr">${moment(trans.date).format(
                                   "DD-MMM-YYYY HH:mm:ss",
                                 )}</td>
@@ -2143,10 +2160,10 @@ function loadTransactions() {
                                 <td>${
                                   trans.paid == ""
                                     ? ""
-                                    : trans.payment_type
+                                    : _.escape(trans.payment_type)
                                 }</td>
-                                <td>${trans.till}</td>
-                                <td>${trans.user}</td>
+                                <td>${_.escape(trans.till)}</td>
+                                <td>${_.escape(trans.user)}</td>
                                 <td>${
                                   trans.paid == ""
                                     ? '<button class="btn btn-dark"><i class="fa fa-search-plus"></i></button>'
@@ -2249,13 +2266,11 @@ function loadSoldProducts() {
     counter++;
 
     sold_list += `<tr>
-            <td>${item.product}</td>
+            <td>${DOMPurify.sanitize(item.product)}</td>
             <td>${item.qty}</td>
             <td>${
-              product[0].stock == 1
-                ? product.length > 0
-                  ? product[0].quantity
-                  : ""
+              product.length > 0 && product[0].stock == 1
+                ? product[0].quantity
                 : "N/A"
             }</td>
             <td>${
@@ -2281,7 +2296,7 @@ function userFilter(users) {
       return usr._id == user;
     });
 
-    $("#users").append(`<option value="${user}">${u[0].fullname}</option>`);
+    $("#users").append(`<option value="${_.escape(user)}">${_.escape(u.length > 0 ? u[0].fullname : "Deleted user")}</option>`);
   });
 }
 
@@ -2289,7 +2304,7 @@ function tillFilter(tills) {
   $("#tills").empty();
   $("#tills").append(`<option value="0">All</option>`);
   tills.forEach((till) => {
-    $("#tills").append(`<option value="${till}">${till}</option>`);
+    $("#tills").append(`<option value="${_.escape(till)}">${_.escape(till)}</option>`);
   });
 }
 
@@ -2482,6 +2497,41 @@ function authenticate() {
   $("#login").show();
 }
 
+let newPasswordToken = null;
+let pendingUser = null;
+
+function startSession(data) {
+  const { token, ...account } = data;
+  storage.set("auth", { auth: true, token: token });
+  storage.set("user", account);
+  ipcRenderer.send("app-reload", "");
+  $("#login").hide();
+}
+
+//The default password must be replaced before the app can be used
+$("body").on("submit", "#new_password_form", function (e) {
+  e.preventDefault();
+  const password = $("#new_password").val();
+  if (password != $("#new_password_repeat").val()) {
+    notiflix.Report.warning("Oops!", "Passwords do not match!", "Ok");
+    return;
+  }
+  $.ajax({
+    url: api + "users/change-password",
+    type: "POST",
+    headers: { "X-Access-Token": newPasswordToken },
+    data: JSON.stringify({ password: password }),
+    contentType: "application/json; charset=utf-8",
+    success: function () {
+      startSession(pendingUser);
+    },
+    error: function (jqXHR) {
+      const reply = jqXHR.responseJSON || {};
+      notiflix.Report.warning("Oops!", reply.message || "Please try again.", "Ok");
+    },
+  });
+});
+
 $("body").on("submit", "#account", function (e) {
   e.preventDefault();
   let formData = $(this).serializeObject();
@@ -2498,16 +2548,36 @@ $("body").on("submit", "#account", function (e) {
       processData: false,
       success: function (data) {
         if (data.auth === true) {
-          storage.set("auth", { auth: true });
-          storage.set("user", data);
-          ipcRenderer.send("app-reload", "");
-          $("#login").hide();
+          if (data.must_change_password) {
+            newPasswordToken = data.token;
+            pendingUser = data;
+            $("#account").hide();
+            $("#new_password_form").show();
+            $("#new_password").trigger("focus");
+          } else {
+            startSession(data);
+          }
         } else {
           notiflix.Report.warning("Oops!", auth_error, "Ok");
         }
       },
-      error: function (data) {
-        console.log(data);
+      error: function (jqXHR) {
+        if (jqXHR.status === 0 && isTerminal) {
+          notiflix.Confirm.show(
+            "Shop server not found",
+            "Check that the main computer is on and connected. You can also stop using this computer as a network terminal.",
+            "Try again",
+            "Disconnect",
+            () => {},
+            () => {
+              storage.delete("settings");
+              endSession();
+            },
+          );
+          return;
+        }
+        const reply = jqXHR.responseJSON || {};
+        notiflix.Report.warning("Oops!", reply.message || "Login failed. Please try again.", "Ok");
       },
     });
   }

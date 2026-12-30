@@ -1,8 +1,7 @@
 const app = require("express")();
-const server = require("http").Server(app);
 const bodyParser = require("body-parser");
 const Datastore =  require('@seald-io/nedb');
-const async = require("async");
+const { requireAuth, requirePermission } = require("./auth");
 const path = require("path");
 const appName = process.env.APPNAME;
 const appData = process.env.APPDATA;
@@ -15,6 +14,7 @@ const dbPath = path.join(
 );
 
 app.use(bodyParser.json());
+app.use(requireAuth);
 
 module.exports = app;
 
@@ -56,9 +56,11 @@ app.get("/all", function (req, res) {
  * @param {Object} res  response object.
  * @returns {void}
  */
-app.post("/category", function (req, res) {
-    let newCategory = req.body;
-    newCategory._id = Math.floor(Date.now() / 1000);
+app.post("/category", requirePermission("perm_categories"), function (req, res) {
+    let newCategory = {
+        _id: Date.now(),
+        name: String(req.body.name || "").trim(),
+    };
     categoryDB.insert(newCategory, function (err, category) {
             if (err) {
                     console.error(err);
@@ -78,7 +80,7 @@ app.post("/category", function (req, res) {
  * @param {Object} res  response object.
  * @returns {void}
  */
-app.delete("/category/:categoryId", function (req, res) {
+app.delete("/category/:categoryId", requirePermission("perm_categories"), function (req, res) {
     categoryDB.remove(
         {
             _id: parseInt(req.params.categoryId),
@@ -103,12 +105,12 @@ app.delete("/category/:categoryId", function (req, res) {
  * @param {Object} res  response object.
  * @returns {void}
  */
-app.put("/category", function (req, res) {
+app.put("/category", requirePermission("perm_categories"), function (req, res) {
     categoryDB.update(
         {
             _id: parseInt(req.body.id),
         },
-        req.body,
+        { $set: { name: String(req.body.name || "").trim() } },
         {},
         function (err, numReplaced, category) {
                 if (err) {

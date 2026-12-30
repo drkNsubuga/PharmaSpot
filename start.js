@@ -4,7 +4,7 @@ const setupEvents = require("./installers/setupEvents");
 if (setupEvents.handleSquirrelEvent()) {
     return;
 }
-const server = require('./server');
+require('./server');
 const { app, BrowserWindow, ipcMain, screen} = require("electron");
 const path = require("path");
 const contextMenu = require("electron-context-menu");
@@ -50,6 +50,7 @@ app.on("browser-window-created", (_, window) => {
 
 app.whenReady().then(() => {
     createWindow();
+    if (isPackaged) menuController.checkForUpdates({ silent: true });
 });
 
 app.on("window-all-closed", () => {
@@ -77,11 +78,8 @@ ipcMain.on("app-quit", (evt, arg) => {
 });
 
 ipcMain.on("app-reload", (event, arg) => {
-    mainWindow.reload();
-});
-
-ipcMain.on("restart-app", () => {
-    autoUpdater.quitAndInstall();
+    // Settings may have switched this computer to or from being the shop server
+    require("./server").applyNetworkSetting(() => mainWindow.reload());
 });
 
 //Context menu

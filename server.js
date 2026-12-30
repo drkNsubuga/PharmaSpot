@@ -2,30 +2,23 @@ const http = require("http");
 const express = require("express")();
 const server = http.createServer(express);
 const bodyParser = require("body-parser");
-const rateLimit = require("express-rate-limit");
 const pkg = require("./package.json");
-const {app} = require('electron');
-process.env.APPDATA = app.getPath('appData');
+const { app } = require("electron");
+const Store = require("electron-store");
+process.env.APPDATA = app.getPath("appData");
 process.env.APPNAME = pkg.name;
 const PORT = Number(process.env.PORT || 3210);
-const limiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100, // 100 requests per window
-});
+const LOCAL_ONLY = "127.0.0.1";
+const ALL_INTERFACES = "0.0.0.0";
 
-console.log("Server started");
-
-express.use(bodyParser.json());
+express.use(bodyParser.json({ limit: "2mb" }));
 express.use(bodyParser.urlencoded({ extended: false }));
-express.use(limiter);
 
-express.all("/*", function (req, res, next) {
+express.use(function (req, res, next) {
+    // Any origin may ask, but every endpoint needs a session token.
     res.header("Access-Control-Allow-Origin", "*");
     res.header("Access-Control-Allow-Methods", "GET,PUT,POST,DELETE,OPTIONS");
-    res.header(
-        "Access-Control-Allow-Headers",
-        "Content-type,Accept,X-Access-Token,X-Key",
-    );
+    res.header("Access-Control-Allow-Headers", "Content-type,Accept,X-Access-Token");
     if (req.method == "OPTIONS") {
         res.status(200).end();
     } else {
@@ -44,25 +37,54 @@ express.use("/api/settings", require("./api/settings"));
 express.use("/api/users", require("./api/users"));
 express.use("/api", require("./api/transactions"));
 
-server.listen(PORT, () => {
-    process.env.PORT = server.address().port;
-    console.log("Listening on PORT", process.env.PORT);
-});
+/** Only a "Network Point of Sale Server" accepts connections from other computers. */
+function wantedHost() {
+    const settings = new Store().get("settings");
+    return settings && settings.app === "Network Point of Sale Server"
+        ? ALL_INTERFACES
+        : LOCAL_ONLY;
+}
+
+let currentHost;
+function listen() {
+    currentHost = wantedHost();
+    server.listen(PORT, currentHost, () => {
+        process.env.PORT = server.address().port;
+        console.log(`Listening on ${currentHost}:${process.env.PORT}`);
+    });
+}
+
+function stop(callback) {
+    server.close(callback);
+    server.closeAllConnections();
+}
+
+/** Re-open the server if the network setting changed. */
+function applyNetworkSetting(callback) {
+    if (wantedHost() === currentHost) return callback();
+    stop(() => {
+        listen();
+        server.once("listening", callback);
+    });
+}
 
 /**
  * Restarts the server process.
  */
 function restartServer() {
-    server.close(() => {
+    stop(() => {
         // Remove cached modules so require() reloads them
-        Object.keys(require.cache).forEach(key => {
-            if (key.includes('api') || key.endsWith('server.js')) {
+        const apiFolder = require("path").join(__dirname, "api");
+        Object.keys(require.cache).forEach((key) => {
+            if (key.startsWith(apiFolder) || key === __filename) {
                 delete require.cache[key];
             }
         });
         // Re-require server.js to restart everything
-        require('./server');
+        require("./server");
     });
 }
 
-module.exports = { restartServer };
+listen();
+
+module.exports = { restartServer, applyNetworkSetting };

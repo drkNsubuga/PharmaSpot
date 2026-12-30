@@ -1,250 +1,188 @@
-let app = require("express")();
-let server = require("http").Server(app);
-let bodyParser = require("body-parser");
-let Datastore = require("@seald-io/nedb");
-let Inventory = require("./inventory");
+const app = require("express")();
+const Datastore = require("@seald-io/nedb");
+const Inventory = require("./inventory");
+const { requireAuth, requirePermission } = require("./auth");
 const path = require("path");
-const appName = process.env.APPNAME;
-const appData = process.env.APPDATA;
 const dbPath = path.join(
-  appData,
-  appName,
+  process.env.APPDATA,
+  process.env.APPNAME,
   "server",
   "databases",
   "transactions.db",
 );
 
-app.use(bodyParser.json());
-
 module.exports = app;
 
-let transactionsDB = new Datastore({
-  filename: dbPath,
-  autoload: true,
-});
-
+const transactionsDB = new Datastore({ filename: dbPath, autoload: true });
 transactionsDB.ensureIndex({ fieldName: "_id", unique: true });
 
-/**
- * GET endpoint: Get the welcome message for the Transactions API.
- *
- * @param {Object} req request object.
- * @param {Object} res response object.
- * @returns {void}
- */
-app.get("/", function (req, res) {
-  res.send("Transactions API");
-});
-
-/**
- * GET endpoint: Get details of all transactions.
- *
- * @param {Object} req request object.
- * @param {Object} res response object.
- * @returns {void}
- */
-app.get("/all", function (req, res) {
-  transactionsDB.find({}, function (err, docs) {
-    res.send(docs);
+function serverError(res, err) {
+  console.error(err);
+  res.status(500).json({
+    error: "Internal Server Error",
+    message: "An unexpected error occurred.",
   });
-});
+}
 
 /**
- * GET endpoint: Get on-hold transactions.
- *
- * @param {Object} req request object.
- * @param {Object} res response object.
- * @returns {void}
+ * A sale is complete when it is not on hold and the payment covers the total.
+ * Amounts arrive as text, so they must be compared as numbers.
  */
-app.get("/on-hold", function (req, res) {
-  transactionsDB.find(
-    { $and: [{ ref_number: { $ne: "" } }, { status: 0 }] },
-    function (err, docs) {
-      if (docs) res.send(docs);
-    },
+function isPaid(transaction) {
+  return (
+    Number(transaction.status) === 1 &&
+    parseFloat(transaction.paid) >= parseFloat(transaction.total)
   );
-});
+}
 
-/**
- * GET endpoint: Get customer orders with a status of 0 and an empty reference number.
- *
- * @param {Object} req request object.
- * @param {Object} res response object.
- * @returns {void}
- */
-app.get("/customer-orders", function (req, res) {
-  transactionsDB.find(
-    { $and: [{ customer: { $ne: "0" } }, { status: 0 }, { ref_number: "" }] },
-    function (err, docs) {
-      if (docs) res.send(docs);
-    },
+function isValid(transaction) {
+  return (
+    !!transaction &&
+    transaction._id !== undefined &&
+    Array.isArray(transaction.items) &&
+    transaction.items.every((item) => Number(item.quantity) > 0)
   );
-});
+}
 
-/**
- * GET endpoint: Get transactions based on date, user, and till parameters.
- *
- * @param {Object} req request object with query parameters.
- * @param {Object} res response object.
- * @returns {void}
- */
-app.get("/by-date", function (req, res) {
-  let startDate = new Date(req.query.start);
-  let endDate = new Date(req.query.end);
+app.use(requireAuth);
 
-  if (req.query.user == 0 && req.query.till == 0) {
-    transactionsDB.find(
-      {
-        $and: [
-          { date: { $gte: startDate.toJSON(), $lte: endDate.toJSON() } },
-          { status: parseInt(req.query.status) },
-        ],
-      },
-      function (err, docs) {
-        if (docs) res.send(docs);
-      },
-    );
-  }
+/** GET: welcome message. */
+app.get("/", (req, res) => res.send("Transactions API"));
 
-  if (req.query.user != 0 && req.query.till == 0) {
-    transactionsDB.find(
-      {
-        $and: [
-          { date: { $gte: startDate.toJSON(), $lte: endDate.toJSON() } },
-          { status: parseInt(req.query.status) },
-          { user_id: parseInt(req.query.user) },
-        ],
-      },
-      function (err, docs) {
-        if (docs) res.send(docs);
-      },
-    );
-  }
-
-  if (req.query.user == 0 && req.query.till != 0) {
-    transactionsDB.find(
-      {
-        $and: [
-          { date: { $gte: startDate.toJSON(), $lte: endDate.toJSON() } },
-          { status: parseInt(req.query.status) },
-          { till: parseInt(req.query.till) },
-        ],
-      },
-      function (err, docs) {
-        if (docs) res.send(docs);
-      },
-    );
-  }
-
-  if (req.query.user != 0 && req.query.till != 0) {
-    transactionsDB.find(
-      {
-        $and: [
-          { date: { $gte: startDate.toJSON(), $lte: endDate.toJSON() } },
-          { status: parseInt(req.query.status) },
-          { till: parseInt(req.query.till) },
-          { user_id: parseInt(req.query.user) },
-        ],
-      },
-      function (err, docs) {
-        if (docs) res.send(docs);
-      },
-    );
+/** GET: all transactions. */
+app.get("/all", requirePermission("perm_transactions"), async (req, res) => {
+  try {
+    res.send(await transactionsDB.findAsync({}));
+  } catch (err) {
+    serverError(res, err);
   }
 });
 
-/**
- * POST endpoint: Create a new transaction.
- *
- * @param {Object} req request object with transaction data in the body.
- * @param {Object} res response object.
- * @returns {void}
- */
-app.post("/new", function (req, res) {
-  let newTransaction = req.body;
+/** GET: orders on hold with a reference. */
+app.get("/on-hold", async (req, res) => {
+  try {
+    res.send(
+      await transactionsDB.findAsync({ status: 0, ref_number: { $ne: "" } }),
+    );
+  } catch (err) {
+    serverError(res, err);
+  }
+});
 
-  transactionsDB.insert(newTransaction, function (err, transaction) {
-    if (err) {
-      console.error(err);
-      res.status(500).json({
-        error: "Internal Server Error",
-        message: "An unexpected error occurred.",
-      });
-    } else {
-      res.sendStatus(200);
+/** GET: orders on hold for a customer, without a reference. */
+app.get("/customer-orders", async (req, res) => {
+  try {
+    res.send(
+      await transactionsDB.findAsync({
+        status: 0,
+        ref_number: "",
+        customer: { $nin: ["0", 0] },
+      }),
+    );
+  } catch (err) {
+    serverError(res, err);
+  }
+});
 
-      if (newTransaction.paid >= newTransaction.total) {
-        Inventory.decrementInventory(newTransaction.items);
-      }
+/** GET: transactions by date range, status, and optionally user and till. */
+app.get("/by-date", requirePermission("perm_transactions"), async (req, res) => {
+  try {
+    const query = {
+      date: {
+        $gte: new Date(req.query.start).toJSON(),
+        $lte: new Date(req.query.end).toJSON(),
+      },
+      status: parseInt(req.query.status),
+    };
+    if (req.query.user != 0) query.user_id = parseInt(req.query.user);
+    if (req.query.till != 0) {
+      // Network terminals save their till number as text.
+      query.till = { $in: [parseInt(req.query.till), String(req.query.till)] };
     }
-  });
+    res.send(await transactionsDB.findAsync(query));
+  } catch (err) {
+    serverError(res, err);
+  }
 });
 
-/**
- * PUT endpoint: Update an existing transaction.
- *
- * @param {Object} req request object with transaction data in the body.
- * @param {Object} res response object.
- * @returns {void}
- */
-app.put("/new", function (req, res) {
-  let oderId = req.body._id;
-  transactionsDB.update(
-    {
-      _id: oderId,
-    },
-    req.body,
-    {},
-    function (err, numReplaced, order) {
-      if (err) {
-        console.error(err);
-        res.status(500).json({
-          error: "Internal Server Error",
-          message: "An unexpected error occurred.",
-        });
-      } else {
-        res.sendStatus(200);
-      }
-    },
-  );
+/** POST: save a new sale or a held order. */
+app.post("/new", async (req, res) => {
+  if (!isValid(req.body)) {
+    return res
+      .status(400)
+      .json({ error: "Invalid order", message: "The order is not valid." });
+  }
+  try {
+    const transaction = await transactionsDB.insertAsync(req.body);
+    if (isPaid(transaction)) {
+      await Inventory.decrementInventory(transaction.items);
+    }
+    res.sendStatus(200);
+  } catch (err) {
+    serverError(res, err);
+  }
 });
 
-/**
- * POST endpoint: Delete a transaction.
- *
- * @param {Object} req request object with transaction data in the body.
- * @param {Object} res response object.
- * @returns {void}
- */
-app.post("/delete", function (req, res) {
-  let transaction = req.body;
-  transactionsDB.remove(
-    {
-      _id: transaction.orderId,
-    },
-    function (err, numRemoved) {
-      if (err) {
-        console.error(err);
-        res.status(500).json({
-          error: "Internal Server Error",
-          message: "An unexpected error occurred.",
-        });
-      } else {
-        res.sendStatus(200);
-      }
-    },
-  );
+/** PUT: update a held order, or complete it. Completed sales cannot be changed. */
+app.put("/new", async (req, res) => {
+  if (!isValid(req.body)) {
+    return res
+      .status(400)
+      .json({ error: "Invalid order", message: "The order is not valid." });
+  }
+  try {
+    // status: 0 in the query makes sure an order can only be completed once.
+    const { numAffected } = await transactionsDB.updateAsync(
+      { _id: req.body._id, status: 0 },
+      req.body,
+      {},
+    );
+    if (!numAffected) {
+      return res.status(409).json({
+        error: "Order closed",
+        message: "This order was already completed or deleted.",
+      });
+    }
+    if (isPaid(req.body)) {
+      await Inventory.decrementInventory(req.body.items);
+    }
+    res.sendStatus(200);
+  } catch (err) {
+    serverError(res, err);
+  }
 });
 
-/**
- * GET endpoint: Get details of a specific transaction by transaction ID.
- *
- * @param {Object} req request object with transaction ID as a parameter.
- * @param {Object} res response object.
- * @returns {void}
- */
-app.get("/:transactionId", function (req, res) {
-  transactionsDB.find({ _id: req.params.transactionId }, function (err, doc) {
-    if (doc) res.send(doc[0]);
-  });
+/** POST: delete a held order. Completed sales are kept. */
+app.post("/delete", async (req, res) => {
+  try {
+    const numRemoved = await transactionsDB.removeAsync(
+      { _id: req.body.orderId, status: 0 },
+      {},
+    );
+    if (!numRemoved) {
+      return res.status(409).json({
+        error: "Order closed",
+        message: "Completed sales cannot be deleted.",
+      });
+    }
+    res.sendStatus(200);
+  } catch (err) {
+    serverError(res, err);
+  }
 });
+
+/** GET: one transaction. */
+app.get(
+  "/:transactionId",
+  requirePermission("perm_transactions"),
+  async (req, res) => {
+    try {
+      const id = req.params.transactionId;
+      res.send(
+        await transactionsDB.findOneAsync({ _id: { $in: [Number(id), id] } }),
+      );
+    } catch (err) {
+      serverError(res, err);
+    }
+  },
+);

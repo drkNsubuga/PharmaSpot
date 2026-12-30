@@ -73,13 +73,23 @@ const getFileHash = (filePath) => {
 };
 
 
+const IMAGE_TYPES = {
+  "image/jpg": ".jpg",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
+
+/** File extension for an accepted image type. The uploaded name is never trusted. */
+const imageExtension = (mimetype) => IMAGE_TYPES[mimetype] || "";
+
 const filterFile = (req, file, callback) => {
     try {
-      const isValidFile = checkFileType(file.mimetype, validFileTypes);
+      const isValidFile = checkFileType(file.mimetype, Object.keys(IMAGE_TYPES));
       if (isValidFile) {
         return callback(null, true);
       } else {
-        return callback(new Error(`Invalid file type. Only JPEG, PNG, GIF, and WEBP files are allowed.`), false);
+        return callback(new Error(`Invalid file type. Only JPEG, PNG and WEBP files are allowed.`), false);
       }
     } catch (err) {
       return callback(new Error(`An error occurred: ${err}`),false);
@@ -88,10 +98,13 @@ const filterFile = (req, file, callback) => {
 
 /*Security*/
 
-const setContentSecurityPolicy = () => {
+/**
+ * @param {string} [serverOrigin] - address of the shop server, for network terminals.
+ */
+const setContentSecurityPolicy = (serverOrigin = "") => {
   let scriptHash = getFileHash(path.join(__dirname,"../dist","js","bundle.min.js"))
   let styleHash = getFileHash(path.join(__dirname,"../dist","css","bundle.min.css"));
-  let content = `default-src 'self'; img-src 'self' data:;script-src 'self' 'unsafe-eval' 'unsafe-inline' sha256-${scriptHash}; style-src 'self' 'unsafe-inline' sha256-${styleHash};font-src 'self';base-uri 'self'; form-action 'self'; ;connect-src 'self' http://localhost:${PORT};`;
+  let content = `default-src 'self'; img-src 'self' data:;script-src 'self' 'unsafe-eval' 'unsafe-inline' sha256-${scriptHash}; style-src 'self' 'unsafe-inline' sha256-${styleHash};font-src 'self';base-uri 'self'; form-action 'self';connect-src 'self' http://localhost:${PORT} ${serverOrigin};`;
   let metaTag = document.createElement("meta");
   metaTag.setAttribute("http-equiv", "Content-Security-Policy");
   metaTag.setAttribute("content", content);
@@ -107,5 +120,7 @@ module.exports = {
   daysToExpire,
   checkFileExists,
   checkFileType,
+  filterFile,
+  imageExtension,
   setContentSecurityPolicy
 };
