@@ -15,7 +15,7 @@ class Session {
     const s = new Session(); s.id = 0; s.wait = new Map(); s.ws = new WebSocket(url);
     await new Promise((r, j) => { s.ws.onopen = r; s.ws.onerror = () => j(new Error("ws " + url)); });
     s.ws.onmessage = (e) => { const m = JSON.parse(e.data);
-      if (m.id) { s.wait.get(m.id)?.(m); s.wait.delete(m.id); }
+      const done = s.wait.get(m.id); s.wait.delete(m.id); if (typeof done === "function") done(m);
       if (m.method === "Runtime.exceptionThrown") errors.push((m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).slice(0, 400)); };
     return s;
   }
@@ -33,10 +33,12 @@ async function until(what, fn, ms = 40000) { const end = Date.now() + ms; let la
   while (Date.now() < end) { try { const v = await fn(); if (v) return v; last = v; } catch (e) { last = e.message; } await sleep(250); }
   throw new Error(`FAILED: waited for ${what} (last: ${JSON.stringify(last)})`); }
 const see = (what, js, ms) => until(what, () => page.eval(js), ms).then((v) => { ok(what); return v; });
-const visible = (s) => `(()=>{const e=document.querySelector(${JSON.stringify(s)});return !!e&&e.getClientRects().length>0})()`;
-const fill = (s, v) => page.eval(`(()=>{const e=document.querySelector(${JSON.stringify(s)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}))})()`);
-const click = (s) => page.eval(`document.querySelector(${JSON.stringify(s)}).click()`);
-const submit = (s) => page.eval(`document.querySelector(${JSON.stringify(s)}).requestSubmit()`);
+// Writes a value into code that runs inside the app, with nothing left that could end the script early.
+const js = (value) => JSON.stringify(value).replace(/[<>\/\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+const visible = (s) => `(()=>{const e=document.querySelector(${js(s)});return !!e&&e.getClientRects().length>0})()`;
+const fill = (s, v) => page.eval(`(()=>{const e=document.querySelector(${js(s)});e.value=${js(v)};e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+const click = (s) => page.eval(`document.querySelector(${js(s)}).click()`);
+const submit = (s) => page.eval(`document.querySelector(${js(s)}).requestSubmit()`);
 async function shot(name) { try { const r = await page.send("Page.captureScreenshot", { format: "jpeg", quality: 70 });
   fs.writeFileSync(path.join(OUT, `${mode}-${String(++shots).padStart(2, "0")}-${name}.jpg`), Buffer.from(r.data, "base64")); } catch (e) { console.log("  (no screenshot)", e.message); } }
 
@@ -65,7 +67,7 @@ async function login(password, first) {
 }
 async function shopSettings(type) {
   await see("settings asked on first run", visible("#settingsModal"));
-  await page.eval(`(()=>{const a=document.querySelector("#app");a.value=${JSON.stringify(type)};a.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+  await page.eval(`(()=>{const a=document.querySelector("#app");a.value=${js(type)};a.dispatchEvent(new Event("change",{bubbles:true}))})()`);
   await sleep(800); await page.eval("window.__old=1");
   for (const [k, v] of Object.entries({ store: "Test Pharmacy", address_one: "Plot 1", address_two: "Kampala", symbol: "USh", percentage: "0", footer: "Thank you" })) await fill("#settings_form #" + k, v);
   await click("#settings_form #save_settings");
@@ -93,9 +95,9 @@ const reachable = async (h) => { try { return (await fetch(`http://${h}:3210/`, 
 
 async function backupAndRestore() {
   const file = path.join(OUT, "backup.zip").replace(/\\/g, "/");
-  await inMain(`const d=electron.dialog;globalThis.__log=[];d.showSaveDialog=async()=>({canceled:false,filePath:${JSON.stringify(file)}});d.showOpenDialog=async()=>({canceled:false,filePaths:[${JSON.stringify(file)}]});
+  await inMain(`const d=electron.dialog;globalThis.__log=[];d.showSaveDialog=async()=>({canceled:false,filePath:${js(file)}});d.showOpenDialog=async()=>({canceled:false,filePaths:[${js(file)}]});
     d.showMessageBox=async(...a)=>{__log.push(a.at(-1).title);return{response:0}};d.showErrorBox=(t,m)=>{__log.push("ERROR "+t+": "+m)};`);
-  const menu = (l) => inMain(`electron.Menu.getApplicationMenu().items.find(i=>i.label==="File").submenu.items.find(i=>i.label===${JSON.stringify(l)}).click()`);
+  const menu = (l) => inMain(`electron.Menu.getApplicationMenu().items.find(i=>i.label==="File").submenu.items.find(i=>i.label===${js(l)}).click()`);
   const said = (t) => until(t, async () => { const l = await main.eval("globalThis.__log"); const e = l.find((x) => x.startsWith("ERROR")); if (e) { console.log("  " + e); process.exitCode = 1; } return l.includes(t); }).then(() => ok(t));
   await menu("Backup"); await said("Backup Successful"); assert(fs.statSync(file).size > 500, "backup file written");
   await sell("0012345ABC", 8, "after-backup");
