@@ -88,6 +88,6 @@
     "readdir-glob": {
       "minimatch": "^11.0.31"
     },
-    "tar": "^8.2.3"
+    "node-gyp": "^13.0.2"
   }
 }
