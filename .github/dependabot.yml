@@ -10,6 +10,10 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    # 1.x gets security fixes only. This does not block security updates.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
