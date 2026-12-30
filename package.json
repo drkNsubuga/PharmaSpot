@@ -27,7 +27,7 @@
     "electron-store": "^8.1.0",
     "express": "^5.2.1",
     "express-rate-limit": "^6.7.0",
-    "jquery": "^3.6.3",
+    "jquery": "^4.1.0",
     "jsbarcode": "^3.11.5",
     "lodash": "^4.17.24",
     "macaddress": "^0.5.3",
