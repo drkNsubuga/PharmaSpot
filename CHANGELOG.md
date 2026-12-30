@@ -30,6 +30,7 @@
 - Discounts above half the total are recorded correctly.
 - Network terminals can connect to the shop server, and tills are no longer blocked during busy periods.
 - The settings of a network terminal can be saved. Before, the Save button did nothing.
+- A failed barcode search shows a message. Before, the scan button kept spinning.
 - Barcodes can start with zero and contain letters.
 - Customers can be edited, and permissions can be removed from users.
 - Editing a user without typing a password keeps the current password.

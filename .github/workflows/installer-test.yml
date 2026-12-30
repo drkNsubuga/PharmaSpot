@@ -1,0 +1,87 @@
+# Installs the app on clean Windows, Mac and Linux machines and uses it like a cashier.
+# Runs for every version tag. Check it before publishing the draft release.
+name: Installer test
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "24" }
+      - run: npm ci
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq fakeroot rpm dpkg
+      - run: npm run make
+      - run: find out/make -type f -exec ls -la {} +
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: |
+            out/make/**/*.exe
+            out/make/**/*.msi
+            out/make/**/*.dmg
+            out/make/**/*.deb
+            out/make/**/*.rpm
+          retention-days: 7
+          if-no-files-found: error
+
+  test:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: setup, os: windows-latest, from: Windows }
+          - { kind: msi, os: windows-latest, from: Windows }
+          - { kind: upgrade, os: windows-latest, from: Windows }
+          - { kind: dmg, os: macos-latest, from: macOS }
+          - { kind: deb, os: ubuntu-24.04, from: Linux }
+          - { kind: network, os: ubuntu-24.04, from: Linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "24" }
+      - uses: actions/download-artifact@v4
+        with: { name: "installers-${{ matrix.from }}", path: dl }
+      - name: Run
+        run: bash scripts/installer-test/run.sh ${{ matrix.kind }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "result-${{ matrix.kind }}", path: smoke-out, retention-days: 7 }
+
+  rpm:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    timeout-minutes: 15
+    steps:
+      - run: dnf install -yq nodejs git xorg-x11-server-Xvfb findutils
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with: { name: installers-Linux, path: dl }
+      - run: bash scripts/installer-test/run.sh rpm
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: result-rpm, path: smoke-out, retention-days: 7 }

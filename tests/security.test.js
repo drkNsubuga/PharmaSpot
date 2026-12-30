@@ -95,6 +95,31 @@ test("the administrator account cannot be deleted", async () => {
   expect((await api.call("DELETE", "users/user/1", { token: admin })).status).toBe(400);
 });
 
+test("two users cannot share a username", async () => {
+  await addUser({ username: "twin" });
+  expect((await addUser({ username: "twin" })).status).toBe(400);
+});
+
+test("removing a permission works at once, without a new login", async () => {
+  const { data: user } = await addUser({ username: "demoted", perm_categories: "on" });
+  const { token } = (await login("demoted", "cashier-1")).data;
+  const add = () => api.call("POST", "categories/category", { token, body: { name: "x" } });
+  expect((await add()).status).toBe(200);
+  await api.call("POST", "users/post", {
+    token: admin, body: { id: String(user._id), fullname: "Demoted", username: "demoted", password: "" },
+  });
+  expect((await add()).status).toBe(403);
+});
+
+test("a session ends after 12 idle hours", async () => {
+  const { token } = (await login("admin", "s3cure-pass")).data;
+  const later = Date.now() + 13 * 60 * 60 * 1000;
+  const clock = jest.spyOn(Date, "now").mockReturnValue(later);
+  const { status } = await api.call("GET", "inventory/products", { token });
+  clock.mockRestore();
+  expect(status).toBe(401);
+});
+
 test("password guessing is limited", async () => {
   let last;
   for (let i = 0; i < 25; i++) last = await login("admin", "wrong");

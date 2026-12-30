@@ -488,24 +488,17 @@ if (auth == undefined || !auth.token) {
             );
           }
         },
-        error: function (err) {
-          if (err.status === 422) {
-            $(this).showValidationError(data);
-            $("#basic-addon2").append(
-              $("<i>", { class: "glyphicon glyphicon-remove" }),
-            );
-          } else if (err.status === 404) {
-            $("#basic-addon2").empty();
-            $("#basic-addon2").append(
-              $("<i>", { class: "glyphicon glyphicon-remove" }),
-            );
-          } else {
-            $(this).showServerError();
-            $("#basic-addon2").empty();
-            $("#basic-addon2").append(
-              $("<i>", { class: "glyphicon glyphicon-warning-sign" }),
-            );
-          }
+        error: function (jqXHR) {
+          $(".search-barcode-btn").html(searchBarCodeIcon);
+          // 401 and 403 are already handled for every request
+          if (jqXHR.status === 401 || jqXHR.status === 403) return;
+          notiflix.Report.failure(
+            "Could not search",
+            jqXHR.status === 0
+              ? "The shop server is not responding. Check that the main computer is on and connected."
+              : "Something went wrong. Please try again.",
+            "Ok",
+          );
         },
       });
     }
