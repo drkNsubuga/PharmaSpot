@@ -1,0 +1,12 @@
+[package]
+name = "pharmaspot-devserver"
+description = "Runs the real core behind the web build, for tests and demos. Never shipped."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pharmaspot-core.workspace = true
+serde_json.workspace = true
+tiny_http = "0.12"

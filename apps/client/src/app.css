@@ -1,0 +1,146 @@
+@import 'tailwindcss';
+
+/* Sizes are in rem, so everything grows with the user's own text-size setting. */
+:root {
+	color-scheme: light;
+	--bg: #f1f4f8;
+	--surface: #ffffff;
+	--line: #dce3eb;
+	--edge: #75849a;
+	--ink: #14202e;
+	--muted: #4b5a6d;
+	--brand: #1450e0;
+	--on-brand: #ffffff;
+	--soft: #e8eefe;
+	--good: #2f6f0c;
+	--good-bg: #e8f5de;
+	--warn: #7a4800;
+	--warn-bg: #fdf0da;
+	--bad: #b3261e;
+	--bad-bg: #fce8e6;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		color-scheme: dark;
+		--bg: #0c121a;
+		--surface: #141c27;
+		--line: #2a3747;
+		--edge: #7d8da3;
+		--ink: #e8eef5;
+		--muted: #a9b8c9;
+		--brand: #8fb0ff;
+		--on-brand: #0a1a40;
+		--soft: #1a2a52;
+		--good: #8ad957;
+		--good-bg: #1c3010;
+		--warn: #f2bd6b;
+		--warn-bg: #352812;
+		--bad: #ff9d94;
+		--bad-bg: #3b1a18;
+	}
+}
+
+@theme inline {
+	--color-*: initial;
+	--color-bg: var(--bg);
+	--color-surface: var(--surface);
+	--color-line: var(--line);
+	--color-edge: var(--edge);
+	--color-ink: var(--ink);
+	--color-muted: var(--muted);
+	--color-brand: var(--brand);
+	--color-on-brand: var(--on-brand);
+	--color-soft: var(--soft);
+	--color-good: var(--good);
+	--color-good-bg: var(--good-bg);
+	--color-warn: var(--warn);
+	--color-warn-bg: var(--warn-bg);
+	--color-bad: var(--bad);
+	--color-bad-bg: var(--bad-bg);
+	--color-white: #ffffff;
+	--color-transparent: transparent;
+	--color-current: currentColor;
+	--color-accent: #5eba24;
+	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--breakpoint-md: 760px;
+}
+
+@layer base {
+	body {
+		background: var(--bg);
+		color: var(--ink);
+		line-height: 1.35;
+	}
+	button:not(:disabled),
+	summary {
+		cursor: pointer;
+	}
+	:focus-visible {
+		outline: 3px solid var(--brand);
+		outline-offset: 2px;
+	}
+	h1 {
+		font-size: 1.5rem;
+		font-weight: 700;
+	}
+	h2 {
+		font-size: 1.125rem;
+		font-weight: 700;
+	}
+	input::placeholder {
+		color: var(--muted);
+		opacity: 1;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		* {
+			transition: none !important;
+			animation: none !important;
+		}
+	}
+}
+
+@layer components {
+	.field {
+		@apply h-11 w-full min-w-0 rounded-xl border-[1.5px] border-edge bg-surface px-3;
+	}
+	.card {
+		@apply rounded-2xl border border-line bg-surface;
+	}
+	.note {
+		@apply rounded-xl px-3.5 py-3;
+	}
+	/* A data table that turns into cards on a phone. Give each cell a data-label. */
+	.rows {
+		@apply w-full border-separate border-spacing-0;
+	}
+	.rows :is(th, td) {
+		@apply border-b border-line px-2 py-2.5 text-start align-middle first:ps-4 last:pe-4;
+	}
+	.rows thead th {
+		@apply text-sm font-semibold text-muted;
+	}
+	.rows tbody th {
+		@apply font-normal;
+	}
+	.rows tbody tr:last-child > * {
+		@apply border-b-0;
+	}
+	@media (max-width: 759px) {
+		.rows thead {
+			@apply sr-only;
+		}
+		.rows tbody tr {
+			@apply flex flex-wrap gap-x-3 gap-y-2 border-b border-line px-3.5 py-3 last:border-b-0;
+		}
+		.rows tbody :is(th, td) {
+			@apply grow basis-1/4 border-b-0 p-0;
+		}
+		.rows tbody th {
+			@apply basis-full;
+		}
+		.rows td[data-label]::before {
+			@apply block text-[0.8125rem] text-muted;
+			content: attr(data-label);
+		}
+	}
+}

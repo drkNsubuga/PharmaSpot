@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/devserver", "apps/client/src-tauri"]
+
+[workspace.package]
+version = "2.0.0-alpha.1"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+pharmaspot-core = { path = "crates/core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.dev]
+debug = "line-tables-only" # keeps the target folder small
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+[profile.dev.package.argon2] # hashing PINs is too slow to test without this
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

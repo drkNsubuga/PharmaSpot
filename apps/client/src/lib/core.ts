@@ -1,0 +1,84 @@
+import type { Approval } from './bindings/Approval.ts';
+import type { Cart } from './bindings/Cart.ts';
+import type { CashCheck } from './bindings/CashCheck.ts';
+import type { Counted } from './bindings/Counted.ts';
+import type { Delivery } from './bindings/Delivery.ts';
+import type { DeliveryInput } from './bindings/DeliveryInput.ts';
+import type { Difference } from './bindings/Difference.ts';
+import type { Error as CoreError } from './bindings/Error.ts';
+import type { Held } from './bindings/Held.ts';
+import type { Pay } from './bindings/Pay.ts';
+import type { Product } from './bindings/Product.ts';
+import type { ProductInput } from './bindings/ProductInput.ts';
+import type { Quote } from './bindings/Quote.ts';
+import type { Receipt } from './bindings/Receipt.ts';
+import type { RefundDone } from './bindings/RefundDone.ts';
+import type { RefundInput } from './bindings/RefundInput.ts';
+import type { Scanned } from './bindings/Scanned.ts';
+import type { Setup } from './bindings/Setup.ts';
+import type { Shop } from './bindings/Shop.ts';
+import type { Status } from './bindings/Status.ts';
+import type { StockDetail } from './bindings/StockDetail.ts';
+import type { Today } from './bindings/Today.ts';
+
+/** Every command of the core: [arguments, answer]. Keep in step with crates/core/src/api.rs. */
+interface Api {
+	status: [object, Status];
+	setup: [{ input: Setup }, string];
+	save_shop: [{ shop: Shop }, Shop];
+	owner_unlock: [{ pin: string }, null];
+	owner_lock: [object, null];
+	/** Does nothing except ask for the PIN when it is needed. */
+	owner_confirm: [object, null];
+	owner_recover: [{ code: string; pin: string }, string];
+	owner_change_pin: [{ pin: string }, null];
+	search: [{ query: string; limit: number }, Product[]];
+	scan: [{ code: string }, Scanned];
+	product: [{ id: string }, Product];
+	save_product: [{ input: ProductInput }, Product];
+	sale_quote: [{ cart: Cart }, Quote];
+	sale_complete: [{ id: string; cart: Cart; pay: Pay }, Receipt];
+	hold: [{ cart: Cart }, null];
+	held: [object, Held[]];
+	resume: [{ id: string }, Cart];
+	receipts: [{ query: string }, Receipt[]];
+	refund: [{ input: RefundInput }, RefundDone];
+	stock_list: [{ query: string }, Product[]];
+	stock_detail: [{ id: string }, StockDetail];
+	count_compare: [{ lines: Counted[] }, Difference[]];
+	count_apply: [{ lines: Counted[]; reason: string }, Difference[]];
+	delivery_count: [{ input: DeliveryInput }, string];
+	deliveries: [object, Delivery[]];
+	delivery_recount: [{ id: string }, null];
+	delivery_approve: [{ input: Approval }, null];
+	cash_check: [object, CashCheck];
+	day_close: [{ counted: number; leave: number; note: string }, number];
+	report_today: [object, Today];
+}
+
+export type { CoreError };
+export const isCoreError = (e: unknown): e is CoreError =>
+	typeof e === 'object' && e !== null && 'code' in e && 'about' in e;
+
+/** In the app this reaches Rust through Tauri. The web build talks to crates/devserver. */
+async function send(name: string, args: object): Promise<unknown> {
+	if ('__TAURI_INTERNALS__' in window) {
+		const { invoke } = await import('@tauri-apps/api/core');
+		return invoke('core', { name, args });
+	}
+	const shop = new URLSearchParams(location.search).get('shop') ?? sessionStorage.getItem('shop') ?? 'demo';
+	sessionStorage.setItem('shop', shop);
+	const reply = await fetch('/call', { method: 'POST', headers: { 'x-shop': shop }, body: JSON.stringify({ name, args }) });
+	const body = await reply.json();
+	if (!reply.ok) throw body;
+	return body;
+}
+
+let last: Promise<unknown> = Promise.resolve();
+
+/** Commands run one after another, in the order the screen asked. So "lock" can never be overtaken by "show profit". */
+export function call<K extends keyof Api>(name: K, args: Api[K][0]): Promise<Api[K][1]> {
+	const mine = last.then(() => send(name, args));
+	last = mine.catch(() => {});
+	return mine as Promise<Api[K][1]>;
+}

@@ -1,0 +1,37 @@
+{
+	"name": "pharmaspot-client",
+	"version": "2.0.0-alpha.1",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib": "./src/lib/index.js",
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"check": "node ../../scripts/check.mjs",
+		"demo": "vite build && cargo run -q -p pharmaspot-devserver -- build",
+		"tauri": "tauri",
+		"prepare": "svelte-kit sync || echo ''"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
+		"@playwright/test": "^1.66.1",
+		"@sveltejs/adapter-static": "^4.0.2",
+		"@sveltejs/kit": "^3.2.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@tailwindcss/vite": "^4.3.5",
+		"@tauri-apps/cli": "^2.13.1",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.8"
+	},
+	"license": "AGPL-3.0-only",
+	"dependencies": {
+		"@tauri-apps/api": "^2.13.0"
+	}
+}

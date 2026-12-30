@@ -1,0 +1,266 @@
+import { call, isCoreError } from '../../core.ts';
+import type { Cart } from '../../bindings/Cart.ts';
+import type { CartLine } from '../../bindings/CartLine.ts';
+import type { Product } from '../../bindings/Product.ts';
+import type { Quote } from '../../bindings/Quote.ts';
+import type { Receipt } from '../../bindings/Receipt.ts';
+import { asOwner, ownerDid } from '../../owner.svelte.ts';
+import { attempt } from '../../problem.svelte.ts';
+import { app, month } from '../../shop.svelte.ts';
+import { errorText, ltr, t } from '../../text.svelte.ts';
+
+interface Message {
+	tone: 'info' | 'good' | 'warn' | 'bad';
+	title: string;
+	text: string;
+	action?: string;
+	run?: () => void;
+}
+
+export const fullName = (p: Product) => ltr(`${p.name} ${p.strength}`.trim());
+const DRAFT = 'sale';
+const LOOKS_LIKE_BARCODE = /^\d{6,}$/;
+
+/** The sale on the screen. The core works out every price and rule. */
+class CurrentSale {
+	lines = $state<CartLine[]>([]);
+	percent = $state(0);
+	amount = $state(0);
+	quote = $state<Quote | null>(null);
+	mode = $state<'cart' | 'pay' | 'done'>('cart');
+	receipt = $state<Receipt | null>(null);
+	message = $state<Message | null>(null);
+	query = $state('');
+	results = $state<Product[]>([]);
+	selected = $state(-1);
+	/** Set by the page: puts the cursor back in the search box. */
+	focus = () => {};
+
+	/** Stays the same until the cart changes, so paying again after a power cut never charges twice. */
+	#id = '';
+	#opened = false;
+	/** What the last scan, tap or typed quantity started. */
+	#work: Promise<unknown> = Promise.resolve();
+	#asked = 0;
+	#searched = 0;
+
+	get cart(): Cart {
+		return { lines: $state.snapshot(this.lines), percent: this.percent, amount: this.amount };
+	}
+
+	/** Shows the sale. It survives visits to other pages, and the power going off. */
+	async open() {
+		this.search();
+		this.focus();
+		if (this.#opened) return this.price();
+		this.#opened = true;
+		const saved = JSON.parse(localStorage.getItem(DRAFT) ?? 'null') as { id: string; cart: Cart } | null;
+		if (!saved?.cart.lines.length) return;
+		await this.#show(saved.cart);
+		if (!this.quote) return this.clear(); // a product that is gone
+		this.#id = saved.id;
+		this.#save();
+		this.message = { tone: 'info', title: t('sale_back'), text: t('sale_back_help') };
+	}
+
+	#save() {
+		localStorage.setItem(DRAFT, JSON.stringify({ id: this.#id, cart: this.cart }));
+	}
+
+	/** False when a newer search has replaced this one. */
+	async search(): Promise<boolean> {
+		const turn = ++this.#searched;
+		this.selected = -1;
+		const found = await attempt(() => call('search', { query: this.query, limit: 60 }));
+		if (!found || turn !== this.#searched) return false;
+		this.results = found;
+		this.selected = -1;
+		return true;
+	}
+
+	/** Enter adds a product only when exactly one matches, or when the cashier picked it. */
+	submit() {
+		return (this.#work = this.#submit());
+	}
+
+	async #submit() {
+		if (this.selected >= 0) return this.#add(this.results[this.selected]);
+		const q = this.query.trim();
+		if (!q) return;
+		if (LOOKS_LIKE_BARCODE.test(q)) return this.#scan(q);
+		// Enter pressed twice adds once: the second press replaces the first.
+		if (!(await this.search())) return;
+		if (this.results.length === 1) await this.#add(this.results[0]);
+		else if (this.results.length > 1) this.message = { tone: 'info', title: t('many_match', { count: this.results.length }), text: t('many_match_help') };
+	}
+
+	scan(code: string) {
+		return (this.#work = this.#scan(code));
+	}
+
+	async #scan(code: string) {
+		this.query = '';
+		try {
+			const hit = await call('scan', { code });
+			await this.#add(hit.product, hit.unit);
+		} catch (e) {
+			if (!isCoreError(e)) throw e;
+			this.message = { tone: 'bad', title: errorText(e), text: t('sale_safe') };
+		}
+		this.search();
+		this.focus();
+	}
+
+	add(p: Product, unit?: number) {
+		return (this.#work = this.#add(p, unit));
+	}
+
+	async #add(p: Product, unit = Math.min(1, p.units.length - 1)) {
+		this.selected = -1;
+		if (this.query) {
+			this.query = '';
+			this.search();
+		}
+		this.focus();
+		const name = fullName(p);
+		if (p.alert === 'expired') {
+			this.message = { tone: 'bad', title: t('cannot_sell', { name }), text: t('expired_help', { shelf: ltr(p.shelf || '–') }) };
+			return;
+		}
+		if (this.mode === 'done') this.clear();
+		const before = $state.snapshot(this.lines);
+		const same = this.lines.find((l) => l.product_id === p.id && l.unit === unit);
+		if (same) same.qty += 1;
+		else this.lines.unshift({ key: 1 + Math.max(0, ...this.lines.map((l) => l.key)), product_id: p.id, unit, qty: 1 });
+		this.mode = 'cart';
+		await this.price();
+		const undo = { action: t('undo'), run: () => this.restore(before) };
+		this.message =
+			p.stock <= 0
+				? { tone: 'warn', title: t('added', { name }), text: t('zero_help'), ...undo }
+				: { tone: 'good', title: t('added', { name }), text: p.batch ? t('take_batch', { batch: ltr(p.batch), expires: month(p.expires), shelf: ltr(p.shelf || '–') }) : '', ...undo };
+	}
+
+	async restore(lines: CartLine[]) {
+		this.lines = lines;
+		this.message = null;
+		await this.price();
+		this.focus();
+	}
+
+	/** Lines are found by their key, never by position: a fast second click must not hit another line. */
+	#line(key: number) {
+		return this.lines.find((l) => l.key === key);
+	}
+
+	setQty(key: number, qty: number) {
+		const line = this.#line(key);
+		if (line) line.qty = qty;
+		return this.price();
+	}
+
+	setUnit(key: number, unit: number) {
+		const line = this.#line(key);
+		if (!line || line.unit === unit) return;
+		const same = this.lines.find((l) => l.product_id === line.product_id && l.unit === unit);
+		if (same) line.qty += same.qty;
+		line.unit = unit;
+		if (same) this.lines = this.lines.filter((l) => l.key !== same.key);
+		return this.price();
+	}
+
+	remove(key: number, name: string) {
+		const before = $state.snapshot(this.lines);
+		this.lines = this.lines.filter((l) => l.key !== key);
+		if (this.lines.length === before.length) return;
+		this.message = { tone: 'info', title: t('removed', { name }), text: '', action: t('undo'), run: () => this.restore(before) };
+		return this.price();
+	}
+
+	price() {
+		return (this.#work = this.#price());
+	}
+
+	async #price() {
+		const turn = ++this.#asked;
+		this.#id = '';
+		this.#save();
+		const quote = this.lines.length ? await attempt(() => call('sale_quote', { cart: this.cart })) : null;
+		if (turn === this.#asked) this.quote = quote;
+	}
+
+	async discount(percent: number, amount: number): Promise<boolean> {
+		const cart = { ...this.cart, percent, amount };
+		const quote = await attempt(() => call('sale_quote', { cart }));
+		if (!quote) return false;
+		if (quote.owner_needed && !(await ownerDid(t('why_discount', { limit: app.shop?.discount_limit ?? 0 })))) return false;
+		[this.percent, this.amount] = [percent, amount];
+		await this.price();
+		return true;
+	}
+
+	/** Waits for the last item, so a quick F9 is never lost and never pays an old total. */
+	async startPay() {
+		for (let work; work !== this.#work; ) await (work = this.#work);
+		if (!this.quote || this.mode !== 'cart') return;
+		this.#id ||= crypto.randomUUID();
+		this.#save();
+		this.mode = 'pay';
+	}
+
+	async finish(method: string, given: number, reference: string) {
+		const pay = () => call('sale_complete', { id: this.#id, cart: this.cart, pay: { method, given, reference } });
+		const receipt = await attempt(() => asOwner(t('why_discount', { limit: app.shop?.discount_limit ?? 0 }), pay));
+		if (!receipt) return;
+		this.clear();
+		this.receipt = receipt;
+		this.mode = 'done';
+		call('owner_lock', {});
+		this.search();
+		this.focus();
+	}
+
+	clear() {
+		this.lines = [];
+		this.percent = this.amount = 0;
+		this.quote = this.receipt = this.message = null;
+		this.mode = 'cart';
+		this.#id = '';
+		this.#asked++; // an answer still on its way belongs to the old cart
+		this.#save();
+	}
+
+	/** The till is free at once, so the next customer does not wait for the disk. */
+	async hold() {
+		const cart = this.cart;
+		this.clear();
+		this.message = { tone: 'info', title: t('held_title'), text: t('held_help') };
+		this.focus();
+		try {
+			await call('hold', { cart });
+			await app.refresh();
+		} catch (e) {
+			if (!isCoreError(e)) throw e;
+			this.#show(cart);
+			this.message = { tone: 'bad', title: errorText(e), text: t('hold_failed') };
+		}
+	}
+
+	/** Brings back the sale that was held last. */
+	async resume() {
+		const [last] = (await attempt(() => call('held', {}))) ?? [];
+		const cart = last && (await attempt(() => call('resume', { id: last.id })));
+		if (!cart) return;
+		this.focus();
+		await Promise.all([this.#show(cart), app.refresh()]);
+	}
+
+	#show(cart: Cart) {
+		this.clear();
+		[this.lines, this.percent, this.amount] = [cart.lines, cart.percent, cart.amount];
+		return this.price();
+	}
+}
+
+export const sale = new CurrentSale();
+export type Sale = CurrentSale;

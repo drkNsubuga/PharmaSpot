@@ -1,0 +1,325 @@
+//! Products: saving, scanning and searching.
+use crate::{App, Error, Result, audit, new_id, stock, time};
+use jiff::civil::Date;
+use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Unit {
+    /// "Tablet", "Strip" or "Box".
+    pub name: String,
+    /// How many base units it holds. The first unit is the base unit, so its size is 1.
+    pub size: i64,
+    pub price: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProductInput {
+    /// None for a new product.
+    pub id: Option<String>,
+    pub name: String,
+    pub strength: String,
+    pub form: String,
+    pub brand: String,
+    pub shelf: String,
+    /// Warn when fewer base units than this are left.
+    pub low: i64,
+    /// "warn" or "block": what happens when the count says zero.
+    pub zero_rule: String,
+    pub units: Vec<Unit>,
+    pub barcodes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct Product {
+    pub id: String,
+    pub name: String,
+    pub strength: String,
+    pub form: String,
+    pub brand: String,
+    pub shelf: String,
+    pub low: i64,
+    pub zero_rule: String,
+    pub units: Vec<Unit>,
+    pub barcodes: Vec<String>,
+    /// Base units that may be sold. Can be below zero.
+    pub stock: i64,
+    /// The batch to take first, and when it expires.
+    pub batch: String,
+    pub expires: String,
+    /// "", "soon", "low", "zero", "recount" or "expired".
+    pub alert: String,
+    pub months_left: Option<i32>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Scanned {
+    pub product: Product,
+    pub unit: usize,
+}
+
+/// What search needs to know about a product, kept in memory.
+pub struct Entry {
+    id: String,
+    name: String,
+    amount: f64,
+    words: Vec<String>,
+}
+
+fn text(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
+    let mut p = db
+        .query_row(
+            "SELECT id, name, strength, form, brand, shelf, low, zero_rule, recount FROM product WHERE id = ?1",
+            [id],
+            |r| {
+                let recount: bool = r.get(8)?;
+                Ok(Product {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    strength: r.get(2)?,
+                    form: r.get(3)?,
+                    brand: r.get(4)?,
+                    shelf: r.get(5)?,
+                    low: r.get(6)?,
+                    zero_rule: r.get(7)?,
+                    units: vec![],
+                    barcodes: vec![],
+                    stock: 0,
+                    batch: String::new(),
+                    expires: String::new(),
+                    alert: if recount { "recount".into() } else { String::new() },
+                    months_left: None,
+                })
+            },
+        )
+        .optional()?
+        .ok_or_else(|| Error::new("no_product"))?;
+    p.units = db
+        .prepare_cached("SELECT name, size, price FROM product_unit WHERE product_id = ?1 ORDER BY pos")?
+        .query_map([id], |r| Ok(Unit { name: r.get(0)?, size: r.get(1)?, price: r.get(2)? }))?
+        .collect::<rusqlite::Result<_>>()?;
+    p.barcodes = db
+        .prepare_cached("SELECT code FROM product_barcode WHERE product_id = ?1 ORDER BY code")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let state = stock::state(db, id, today)?;
+    p.stock = state.sellable;
+    p.months_left = time::months_left(&state.next_expires, today);
+    if p.alert.is_empty() {
+        p.alert = match () {
+            () if state.only_expired => "expired",
+            () if state.sellable <= 0 => "zero",
+            () if p.months_left.is_some_and(|m| m <= 2) => "soon",
+            () if state.sellable < p.low => "low",
+            () => "",
+        }
+        .into();
+    }
+    p.batch = state.next_batch;
+    p.expires = state.next_expires;
+    Ok(p)
+}
+
+/// Lower case, without accents that people leave out when typing.
+fn fold(s: &str) -> String {
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'à' | 'â' | 'ä' | 'á' | 'ã' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' | 'í' => 'i',
+            'ô' | 'ö' | 'ó' | 'õ' => 'o',
+            'ù' | 'û' | 'ü' | 'ú' => 'u',
+            'ç' => 'c',
+            c => c,
+        })
+        .collect()
+}
+
+/// "Amox500" and "amox 500mg" both become ["amox", "500", …].
+fn words(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    let mut last = ' ';
+    for c in fold(s).chars() {
+        let kind = |c: char| if c.is_numeric() || c == '.' || c == '%' { 1 } else { i32::from(c.is_alphanumeric()) * 2 };
+        if kind(c) != 0 {
+            if kind(c) != kind(last) || out.is_empty() {
+                out.push(String::new());
+            }
+            if let Some(w) = out.last_mut() {
+                w.push(c);
+            }
+        }
+        last = c;
+    }
+    out
+}
+
+/// One wrong, missing, extra or swapped letter, for words long enough to be sure.
+fn nearly(typed: &str, word: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (typed.chars().collect(), word.chars().collect());
+    if a.len() < 5 || !a[0].is_alphabetic() || b.len() + 1 < a.len() {
+        return false;
+    }
+    let i = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let starts = |rest: &[char], from: usize| b.get(from..).is_some_and(|b| b.starts_with(rest));
+    let from = |n: usize| a.get(n..).unwrap_or(&[]);
+    starts(from(i + 1), i + 1)
+        || starts(from(i), i + 1)
+        || starts(from(i + 1), i)
+        || (a.get(i) == b.get(i + 1) && a.get(i + 1) == b.get(i) && starts(from(i + 2), i + 2))
+}
+
+impl App {
+    pub fn product(&self, id: &str) -> Result<Product> {
+        find(&self.db, id, self.today()?)
+    }
+
+    /// Every word must match the start of the name, strength, form or brand, in any order.
+    /// Words with a typing mistake count only when nothing matches exactly: "aspir" must not show spironolactone.
+    pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Product>> {
+        let today = self.today()?;
+        self.search_ids(query, limit)?.iter().map(|id| find(&self.db, id, today)).collect()
+    }
+
+    pub(crate) fn search_ids(&self, query: &str, limit: usize) -> Result<Vec<&str>> {
+        let typed = words(query);
+        let index = match self.search_index.get() {
+            Some(index) => index,
+            None => {
+                let index = self.build_index()?;
+                self.search_index.get_or_init(|| index)
+            }
+        };
+        let hits = |same: fn(&str, &str) -> bool| -> Vec<&Entry> {
+            index.iter().filter(|e| typed.iter().all(|t| e.words.iter().any(|w| same(t, w)))).take(limit).collect()
+        };
+        let mut found = hits(|t, w| w.starts_with(t));
+        if found.is_empty() {
+            found = hits(|t, w| w.starts_with(t) || nearly(t, w));
+        }
+        Ok(found.iter().map(|e| e.id.as_str()).collect())
+    }
+
+    /// Sorted by name, then lowest strength first, by number and not by letters.
+    fn build_index(&self) -> Result<Vec<Entry>> {
+        let mut index = self
+            .db
+            .prepare("SELECT id, name, strength, form, brand FROM product")?
+            .query_map([], |r| {
+                let (name, strength): (String, String) = (r.get(1)?, r.get(2)?);
+                Ok(Entry {
+                    id: r.get(0)?,
+                    amount: words(&strength).first().and_then(|w| w.parse().ok()).unwrap_or(0.0),
+                    words: words(&format!("{name} {strength} {} {}", r.get::<_, String>(3)?, r.get::<_, String>(4)?)),
+                    name: fold(&name),
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        index.sort_by(|a, b| a.name.cmp(&b.name).then(a.amount.total_cmp(&b.amount)).then(a.id.cmp(&b.id)));
+        Ok(index)
+    }
+
+    pub fn scan(&self, code: &str) -> Result<Scanned> {
+        let hit: Option<(String, usize)> = self
+            .db
+            .query_row("SELECT product_id, unit_pos FROM product_barcode WHERE code = ?1", [code.trim()], |r| {
+                Ok((r.get(0)?, r.get::<_, i64>(1)? as usize))
+            })
+            .optional()?;
+        let (id, unit) = hit.ok_or_else(|| Error::about("unknown_barcode", code.trim()))?;
+        Ok(Scanned { product: self.product(&id)?, unit })
+    }
+
+    /// Anyone may add a product. Changing one, and so its prices, needs the owner.
+    pub fn save_product(&mut self, p: ProductInput) -> Result<Product> {
+        if p.id.is_some() {
+            self.require_owner()?;
+        }
+        let (name, strength) = (text(&p.name), text(&p.strength));
+        if name.is_empty() {
+            return Err(Error::new("name_needed"));
+        }
+        if !["warn", "block"].contains(&p.zero_rule.as_str()) || p.low < 0 {
+            return Err(Error::new("bad_request"));
+        }
+        let sizes_ok = p.units.first().is_some_and(|u| u.size == 1) && p.units.windows(2).all(|w| w[1].size > w[0].size);
+        if !sizes_ok || p.units.iter().any(|u| u.price <= 0 || u.name.trim().is_empty()) {
+            return Err(Error::new("units_wrong"));
+        }
+        let now = self.now();
+        let today = self.today()?;
+        let id = p.id.clone().unwrap_or_else(new_id);
+        let tx = self.db.transaction()?;
+        let twin: Option<String> = tx
+            .query_row(
+                "SELECT name || ' ' || strength FROM product WHERE lower(name) = lower(?1)
+                 AND lower(replace(strength, ' ', '')) = lower(replace(?2, ' ', ''))
+                 AND lower(form) = lower(?3) AND lower(brand) = lower(?4) AND id <> ?5",
+                (&name, &strength, p.form.trim(), &text(&p.brand), &id),
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(twin) = twin {
+            return Err(Error::about("already_have", twin.trim()));
+        }
+        tx.execute(
+            "INSERT INTO product (id, name, strength, form, brand, shelf, low, zero_rule, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT (id) DO UPDATE SET name = ?2, strength = ?3, form = ?4, brand = ?5, shelf = ?6, low = ?7, zero_rule = ?8",
+            (&id, &name, &strength, p.form.trim(), &text(&p.brand), p.shelf.trim(), p.low, &p.zero_rule, now),
+        )?;
+        tx.execute("DELETE FROM product_unit WHERE product_id = ?1", [&id])?;
+        tx.execute("DELETE FROM product_barcode WHERE product_id = ?1", [&id])?;
+        for (pos, u) in p.units.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO product_unit VALUES (?1, ?2, ?3, ?4, ?5)",
+                (&id, pos as i64, u.name.trim(), u.size, u.price),
+            )?;
+        }
+        // A scan adds the strip if there is one: the usual thing to sell.
+        let unit = if p.units.len() > 1 { 1 } else { 0 };
+        for code in p.barcodes.iter().map(|c| c.trim()).filter(|c| !c.is_empty()) {
+            let owner: Option<String> = tx
+                .query_row("SELECT p.name || ' ' || p.strength FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE code = ?1", [code], |r| r.get(0))
+                .optional()?;
+            if let Some(owner) = owner {
+                return Err(Error::about("barcode_used", owner.trim()));
+            }
+            tx.execute("INSERT INTO product_barcode VALUES (?1, ?2, ?3)", (code, &id, unit))?;
+        }
+        audit(&tx, now, if p.id.is_some() { "product_changed" } else { "product_added" }, &format!("{name} {strength}"))?;
+        let saved = find(&tx, &id, today)?;
+        tx.commit()?;
+        self.search_index.take();
+        Ok(saved)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typing_mistakes() {
+        for (typed, word) in [("paracetmol", "paracetamol"), ("amoxycillin", "amoxicillin"), ("parcaetamol", "paracetamol"), ("ibuprofenn", "ibuprofen")] {
+            assert!(nearly(typed, word), "{typed} should find {word}");
+        }
+        assert!(!nearly("met", "metformin"), "short words must match exactly");
+        assert!(!nearly("metronidazole", "metformin"));
+    }
+
+    #[test]
+    fn words_split_letters_from_numbers() {
+        assert_eq!(words("Amox500mg 2.5%"), ["amox", "500", "mg", "2.5%"]);
+    }
+}
