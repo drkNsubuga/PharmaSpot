@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const glob = require('glob');
 const pkg = require("./package.json");
 
@@ -53,6 +54,15 @@ module.exports = {
 
   // Fix issue with packaging Linux apps (node_gyp_bins)
   hooks: {
+    // Packaging changes the app after Electron signed it, and macOS calls an app with a
+    // broken signature "damaged". This repairs it without needing an Apple account.
+    postPackage(config, { platform, outputPaths }) {
+      if (platform !== 'darwin' || process.platform !== 'darwin') return;
+      for (const folder of outputPaths) {
+        const app = path.join(folder, `${pkg.productName}.app`);
+        execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' });
+      }
+    },
     packageAfterPrune(config, buildPath) {
       if (process.platform === 'linux') {
         const dirs = glob.sync(

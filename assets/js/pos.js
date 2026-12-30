@@ -1920,7 +1920,7 @@ if (auth == undefined || !auth.token) {
           "Ok",
         );
       } else {
-        if (isNumeric(formData.till)) {
+        if (/^\d+$/.test(formData.till)) {
           formData["app"] = $("#app").find("option:selected").text();
           formData["port"] = port;
           storage.set("settings", formData);
