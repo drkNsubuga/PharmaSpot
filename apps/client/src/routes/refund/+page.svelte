@@ -7,7 +7,7 @@
 	import { asOwner } from '#lib/owner.svelte.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { onScan } from '#lib/scanner.ts';
-	import { clockTime, money, shortDay } from '#lib/shop.svelte.ts';
+	import { clockTime, dayMonth, money } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
 	import { printReceipt } from '#lib/features/sell/print.svelte.ts';
 	import { unitLow } from '#lib/units.ts';
@@ -64,7 +64,7 @@
 	<div class="flex flex-wrap gap-2.5" role="group" aria-label={t('receipts')}>
 		{#each list.slice(0, 6) as r (r.id)}
 			<button type="button" aria-pressed={r.id === receipt?.id} onclick={() => pick(r)} class="flex grow basis-56 flex-col rounded-xl border-[1.5px] px-3.5 py-2.5 text-start {r.id === receipt?.id ? 'border-brand bg-soft text-brand' : 'border-edge bg-surface'}">
-				<b>{ltr(r.number)}</b><span class="text-[0.9375rem]">{shortDay(r.at)}, {clockTime(r.at)} · {money(r.total)} · {method(r.method)}</span>
+				<b>{ltr(r.number)}</b><span class="text-[0.9375rem]">{dayMonth(r.at)}, {clockTime(r.at)} · {money(r.total)} · {method(r.method)}</span>
 				{#if r.refunded}<span class="text-sm font-semibold">{t('refunded', { money: money(r.refunded) })}</span>{/if}
 			</button>
 		{:else}<p class="p-3">{query ? t('no_receipt_match') : t('no_receipts')}</p>{/each}

@@ -12,7 +12,7 @@
 	import Note from '#lib/ui/Note.svelte';
 	import { packs } from '#lib/features/stock/packs.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
-	import { money, month, shortDay } from '#lib/shop.svelte.ts';
+	import { dayMonth, money, month } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
 	import { formName, reasonName, unitLow } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -90,7 +90,7 @@
 				{#each shown as p (p.id)}
 					<tr class={detail?.product.id === p.id ? 'bg-soft' : ''}>
 						<th scope="row"><button type="button" aria-pressed={detail?.product.id === p.id} onclick={() => open(p)} class="-ms-2.5 flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-[0.625rem] px-2.5 text-start"><b>{fullName(p)}</b> {formName(p.form)} <Tag product={p} /></button></th>
-						<td data-label={t('in_stock')}>{packs(p, p.stock)}</td><td data-label={t('next_expiry')}>{month(p.expires)}</td><td data-label={t('shelf')}>{ltr(p.shelf || '–')}</td>
+						<td data-label={t('in_stock')}>{#if p.expired_stock}<span>{t('stock_to_sell', { amount: packs(p, p.stock) })}<b class="block text-bad">{t('stock_expired', { amount: packs(p, p.expired_stock) })}</b></span>{:else}{packs(p, p.stock)}{/if}</td><td data-label={t('next_expiry')}>{month(p.expires)}</td><td data-label={t('shelf')}>{ltr(p.shelf || '–')}</td>
 					</tr>
 				{/each}
 			</tbody>
@@ -113,7 +113,7 @@
 						{:else if b.qty > 0}<div class="flex flex-wrap justify-end gap-1"><Button kind="quiet" aria-label={t('batch_correct_title', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => { correcting = b.id; throwing = ''; }}>{t('batch_correct')}</Button><Button kind={b.expired ? 'plain' : 'quiet'} class="self-end" aria-label={t('throw_batch', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => { throwing = b.id; correcting = ''; }}>{t('throw_away')}…</Button></div>{/if}{:else}<p class="text-muted">{t('no_batches')}</p>{/each}
 				</section>
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('what_changed')}</h3>
-					{#each detail.movements as m, i (i)}<div class="flex gap-3 border-b border-line py-2"><span class="w-16 shrink-0 text-muted">{shortDay(m.at)}</span><span class="flex-1">{t(`move_${m.kind}` as Key)}{m.note ? `: ${reasonName(m.note)}` : ''}</span><b class="text-end">{m.qty > 0 ? '+' : '−'}{packs(p, Math.abs(m.qty))}</b></div>{/each}
+					{#each detail.movements as m, i (i)}<div class="flex gap-3 border-b border-line py-2"><span class="w-20 shrink-0 text-muted">{dayMonth(m.at)}</span><span class="flex-1">{t(`move_${m.kind}` as Key)}{m.note ? `: ${reasonName(m.note)}` : ''}</span><b class="text-end">{m.qty > 0 ? '+' : '−'}{packs(p, Math.abs(m.qty))}</b></div>{/each}
 				</section>
 				<div class="mt-auto flex flex-col gap-2.5">
 					{#if gone}<Button kind="main" onclick={() => retire(p, false)}>{t('retired_bring_back')}</Button><p class="text-muted">{t('retired_code')}</p>

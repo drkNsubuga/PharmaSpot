@@ -19,7 +19,7 @@
 	<h2 id="popular" class="mb-1.5 text-base">{t('sold_most')}</h2>
 	<ul aria-labelledby="popular" class="mb-4 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
 		{#each shown as p (p.id)}
-			<li class="flex"><button type="button" onclick={() => sale.add(p)} class="card flex min-h-24 w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2.5 text-start leading-tight hover:border-brand active:scale-[0.98] motion-reduce:active:scale-100"><b>{ltr(p.name)}<br />{ltr(p.strength)}</b><span class="text-sm text-muted">{formName(p.form)}</span><Tag product={p} /><span class="mt-auto flex w-full items-end justify-between gap-2 pt-1"><b class="tabular-nums">{money(usual(p).price)}</b><Picture product={p} class="h-14 w-[4.5rem]" /></span></button></li>
+			<li class="flex"><button type="button" onclick={() => sale.add(p)} class="card flex min-h-24 w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2.5 text-start leading-tight hover:border-brand active:scale-[0.98] motion-reduce:active:scale-100"><b>{ltr(p.name)}<br />{ltr(p.strength)}</b><span class="text-sm text-muted">{formName(p.form)}</span><Tag product={p} /><Picture product={p} class="mt-1 h-14 w-[4.5rem] self-end" /><b class="mt-auto pt-1 tabular-nums">{money(usual(p).price)}</b></button></li>
 		{/each}
 	</ul>
 	<h2 class="mb-1.5 text-base">{t('all_products')}</h2>

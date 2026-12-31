@@ -11,6 +11,8 @@ use ts_rs::TS;
 
 pub struct State {
     pub sellable: i64,
+    /// Out of date, but still on the shelf.
+    pub expired: i64,
     pub next_batch: String,
     pub next_expires: String,
     /// Everything on the shelf is out of date.
@@ -87,6 +89,7 @@ pub fn state(db: &Connection, product: &str, today: Date) -> Result<State> {
     let next = all.iter().find(|b| !b.expired && b.qty > 0);
     Ok(State {
         sellable: all.iter().filter(|b| !b.expired).map(|b| b.qty).sum(),
+        expired: all.iter().filter(|b| b.expired && b.qty > 0).map(|b| b.qty).sum(),
         only_expired: next.is_none() && all.iter().any(|b| b.expired && b.qty > 0),
         next_batch: next.map(|b| b.code.clone()).unwrap_or_default(),
         next_expires: next.map(|b| b.expires.clone()).unwrap_or_default(),

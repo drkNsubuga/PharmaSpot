@@ -57,7 +57,8 @@ const scale = () => 10 ** (app.shop?.decimals ?? 0);
 export const amount = (minor: number) =>
 	(minor / scale()).toLocaleString('en-US', { minimumFractionDigits: app.shop?.decimals ?? 0 });
 
-export const money = (minor: number) => ltr(`${minor < 0 ? '−' : ''}${app.shop?.currency ?? ''} ${amount(Math.abs(minor))}`);
+/** The code and the number stay on one line: the space between them does not break. */
+export const money = (minor: number) => ltr(`${minor < 0 ? '−' : ''}${app.shop?.currency ?? ''}\u00a0${amount(Math.abs(minor))}`);
 
 /** "12.50" → 1250. Extra decimals are refused, never dropped: returns null for anything unclear. */
 export function parseMoney(text: string): number | null {
@@ -96,7 +97,10 @@ export function handedOver(total: number): number[] {
 const zone = () => app.shop?.time_zone;
 /** Dates with words, or with am and pm, read in the direction of the language: no `ltr` around them. */
 export const clockTime = (at: number) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone: zone() });
+/** "Wed 30", for a week in a chart. */
 export const shortDay = (at: number) => new Date(at).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', timeZone: zone() });
+/** "30 Dec", and "30 Dec 2026" when that is long ago. */
+export const dayMonth = (at: number) => new Date(at).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(Date.now() - at > 300 * 86_400_000 && { year: 'numeric' }), timeZone: zone() });
 export const fullDate = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone() }));
 export const longDay = (at: number) => new Date(at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone() });
 export const fullDay = (at: number, time = false) => new Date(at).toLocaleString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', ...(time && { hour: '2-digit', minute: '2-digit' }), timeZone: zone() });

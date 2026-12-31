@@ -40,3 +40,35 @@ test('the notes to count belong to the currency, not to the country', async ({ t
 	await expect(page.getByRole('main')).toContainText('TZS 10,000');
 	await expect(page.getByRole('main')).not.toContainText('50,000'); // Tanzania has no such note
 });
+
+test('an amount never breaks over two lines, also beside a picture', async ({ till, page }) => {
+	(till as { shop: string }).shop = `busy-${till.shop}`;
+	await till.open();
+	const [p] = await till.core('search', { query: 'paracetamol', limit: 1 });
+	await till.core('owner_unlock', { pin: '2468' });
+	const dot = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+	await till.core('save_product', { input: { ...p, units: [p.units[0], { ...p.units[1], price: 1_250_000 }], picture: dot } });
+	await till.core('owner_lock');
+	for (const width of [1366, 1120, 1024, 390]) {
+		await page.setViewportSize({ width, height: 768 });
+		await till.open();
+		const tile = page.getByRole('list', { name: 'Sold most here' }).getByRole('button', { name: /Paracetamol/ });
+		await expect(tile.locator('img')).toBeVisible();
+		await expect(tile).toContainText('UGX 1,250,000');
+		const wrong = await page.evaluate(() => {
+			const out: string[] = [];
+			const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+			for (let n; (n = walk.nextNode()); ) {
+				const at = n.textContent!.search(/UGX\s[\d,]+/);
+				if (at < 0 || !n.parentElement!.checkVisibility()) continue;
+				const range = document.createRange();
+				range.setStart(n, at);
+				range.setEnd(n, at + /UGX\s[\d,]+/.exec(n.textContent!)![0].length);
+				if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(n.textContent!);
+			}
+			for (const b of document.querySelectorAll('li button')) if (b.scrollWidth > b.clientWidth + 1) out.push(`too wide: ${b.textContent}`);
+			return out;
+		});
+		expect(wrong, `at ${width}`).toEqual([]);
+	}
+});

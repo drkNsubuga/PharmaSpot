@@ -40,7 +40,7 @@ test('the cashier counts, and the owner closes each day later', async ({ till, p
 	await till.press('Close this day');
 	await expect(main).toContainText('Gave wrong change');
 	await expect(main).toContainText('Started with\u2066UGX 12,000');
-	await expect(main).toContainText(/UGX 2,000.? (short|missing)|Short by .?UGX 2,000/i);
+	await expect(main).toContainText(/UGX\s2,000.? short/i);
 	await till.press('Close this day');
 	await expect(main).toContainText('Every day is closed');
 	await expect(main).toContainText('UGX 22,000');
@@ -70,7 +70,7 @@ test('the owner checks prices that staff typed', async ({ till, page }) => {
 	await till.click(page.getByRole('link', { name: 'Reports', exact: true }));
 	await till.pin();
 	const jobs = page.getByRole('region', { name: 'What to do next' }).or(page.getByRole('main')).first();
-	await expect(jobs).toContainText(/Added by staff: .?UGX 1.? per tablet/);
+	await expect(jobs).toContainText(/Added by staff: .?UGX\s1.? per tablet/);
 	await till.click(page.getByRole('listitem').filter({ hasText: 'Cheap cream' }).getByRole('link', { name: 'Check' }));
 	const side = page.getByRole('complementary');
 	await expect(side).toContainText('Cheap cream');

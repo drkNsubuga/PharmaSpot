@@ -2,7 +2,7 @@
 	"menu": "Main menu",
 	"nav_sell": "Sell",
 	"nav_stock": "Stock",
-	"nav_purchases": "Purchases",
+	"nav_purchases": "Deliveries",
 	"nav_reports": "Reports",
 	"nav_more": "More",
 	"nav_receive": "Receive a delivery",
@@ -667,5 +667,9 @@
 	"why_second": "Choosing where copies go is for the owner.",
 	"error_second_failed": "A copy could not be made in that folder. Is it connected, and is there space? ({about})",
 	"error_second_same": "The copies are already in that folder. Choose another place, best outside this computer.",
-	"error_counts_waiting": "First compare the counts that wait."
+	"error_counts_waiting": "First compare the counts that wait.",
+	"more_daily": "Every day",
+	"more_setup": "Set up and help",
+	"stock_to_sell": "{amount} to sell",
+	"stock_expired": "{amount} expired"
 }

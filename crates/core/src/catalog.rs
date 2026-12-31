@@ -51,6 +51,8 @@ pub struct Product {
     pub barcodes: Vec<String>,
     /// Base units that may be sold. Can be below zero.
     pub stock: i64,
+    /// Base units that are out of date and still on the shelf.
+    pub expired_stock: i64,
     /// The batch to take first, and when it expires.
     pub batch: String,
     pub expires: String,
@@ -112,6 +114,7 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
                     units: vec![],
                     barcodes: vec![],
                     stock: 0,
+                    expired_stock: 0,
                     batch: String::new(),
                     expires: String::new(),
                     alert: if recount { "recount".into() } else { String::new() },
@@ -133,6 +136,7 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
         .collect::<rusqlite::Result<_>>()?;
     let state = stock::state(db, id, today)?;
     p.stock = state.sellable;
+    p.expired_stock = state.expired;
     p.months_left = time::months_left(&state.next_expires, today);
     if p.alert.is_empty() {
         p.alert = match () {

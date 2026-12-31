@@ -293,6 +293,21 @@ fn a_new_pack_does_not_change_what_was_already_counted() {
 }
 
 #[test]
+fn expired_stock_is_counted_apart_from_what_can_be_sold() {
+    let mut s = Shop::new();
+    let p = s.product("Hydrocortisone", "1%");
+    s.receive(&p, "H1", "12/2026", 1, 1000);
+    s.receive(&p, "H2", "05/2028", 2, 1000);
+    let seen = |s: &mut Shop| {
+        let p = s.ok("product", json!({"id": p}));
+        (p["stock"].as_i64().unwrap(), p["expired_stock"].as_i64().unwrap())
+    };
+    assert_eq!(seen(&mut s), (300, 0));
+    s.wait(3 * DAY); // January
+    assert_eq!(seen(&mut s), (200, 100));
+}
+
+#[test]
 fn a_wrong_expiry_date_or_batch_can_be_corrected() {
     let mut s = Shop::new();
     let p = s.product("Paracetamol", "500 mg");
