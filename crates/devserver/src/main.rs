@@ -1,5 +1,6 @@
 //! `pharmaspot-devserver <folder with the web build> [port]`
 //! Each value of the `x-shop` header gets its own empty shop in memory; "demo…" gets sample products, "busy…" also nine days of sales.
+//! `/clock` moves the clock of one shop by a number of days, for tests of a wrong date.
 mod demo;
 
 use pharmaspot_core::App;
@@ -9,7 +10,7 @@ use std::{
     fs,
     path::{Component, Path, PathBuf},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicI64, Ordering::Relaxed},
     },
     time::Instant,
@@ -23,31 +24,52 @@ fn header(name: &str, value: &str) -> Header {
     Header::from_bytes(name, value).expect("valid header")
 }
 
-fn answer(shops: &mut HashMap<String, App>, request: &mut Request) -> Result<Value, Value> {
-    let bad = |e: String| json!({"code": "bad_request", "about": e});
-    let shop = request.headers().iter().find(|h| h.field.equiv("x-shop")).map_or("demo".into(), |h| h.value.to_string());
-    let body: Value = serde_json::from_reader(request.as_reader()).map_err(|e| bad(e.to_string()))?;
-    let app = match shops.get_mut(&shop) {
-        Some(app) => app,
-        None => {
-            let (started, start) = (Instant::now(), Arc::new(AtomicI64::new(NOW)));
-            let read = start.clone();
-            let mut app = App::in_memory(Box::new(move || read.load(Relaxed) + started.elapsed().as_millis() as i64)).map_err(|e| bad(e.to_string()))?;
-            app.keep_backups_in(std::env::temp_dir().join("pharmaspot-devserver").join(&shop));
-            if shop.starts_with("demo") || shop.starts_with("busy") {
-                start.store(NOW - 40 * 86_400_000, Relaxed); // so one batch has expired since it arrived
-                demo::fill(&mut app).map_err(|e| bad(e.to_string()))?;
-                if shop.starts_with("busy") {
-                    for day in (1..=9).rev() {
-                        start.store(NOW - day * 86_400_000, Relaxed);
-                        demo::trade(&mut app, day as usize).map_err(|e| bad(e.to_string()))?;
-                    }
+/// A shop and the clock it reads.
+struct Shop {
+    app: App,
+    start: Arc<AtomicI64>,
+}
+
+/// Every shop has its own lock, so preparing one never keeps the others waiting.
+type Shops = Mutex<HashMap<String, Arc<Mutex<Option<Shop>>>>>;
+
+fn new_shop(name: &str) -> pharmaspot_core::Result<Shop> {
+    let (started, start) = (Instant::now(), Arc::new(AtomicI64::new(NOW)));
+    let read = start.clone();
+    let mut app = App::in_memory(Box::new(move || read.load(Relaxed) + started.elapsed().as_millis() as i64))?;
+    let backups = std::env::temp_dir().join("pharmaspot-devserver").join(name);
+    if name.starts_with("demo") || name.starts_with("busy") {
+        start.store(NOW - 40 * 86_400_000, Relaxed); // so one batch has expired since it arrived
+        demo::fill(&mut app)?;
+        if name.starts_with("busy") {
+            for day in (1..=9).rev() {
+                start.store(NOW - day * 86_400_000, Relaxed);
+                if day == 1 {
+                    app.keep_backups_in(backups.clone()); // one copy is enough to show, and writing them is slow
                 }
-                start.store(NOW, Relaxed);
+                demo::trade(&mut app, day as usize)?;
             }
-            shops.entry(shop).or_insert(app)
         }
-    };
+        start.store(NOW, Relaxed);
+    }
+    app.keep_backups_in(backups);
+    Ok(Shop { app, start })
+}
+
+fn answer(shops: &Shops, request: &mut Request) -> Result<Value, Value> {
+    let bad = |e: String| json!({"code": "bad_request", "about": e});
+    let name = request.headers().iter().find(|h| h.field.equiv("x-shop")).map_or("demo".into(), |h| h.value.to_string());
+    let body: Value = serde_json::from_reader(request.as_reader()).map_err(|e| bad(e.to_string()))?;
+    let shop = shops.lock().map_err(|e| bad(e.to_string()))?.entry(name.clone()).or_default().clone();
+    let mut shop = shop.lock().map_err(|e| bad(e.to_string()))?;
+    if shop.is_none() {
+        *shop = Some(new_shop(&name).map_err(|e| bad(e.to_string()))?);
+    }
+    let Shop { app, start } = shop.as_mut().expect("just made");
+    if request.url() == "/clock" {
+        start.store(NOW + body["days"].as_i64().unwrap_or(0) * 86_400_000, Relaxed);
+        return Ok(Value::Null);
+    }
     app.call(body["name"].as_str().unwrap_or_default(), &body["args"]).map_err(|e| json!(e))
 }
 
@@ -73,20 +95,26 @@ fn main() {
     let server = Server::http(format!("127.0.0.1:{port}")).expect("port is free");
     let _ = fs::remove_dir_all(std::env::temp_dir().join("pharmaspot-devserver"));
     println!("http://127.0.0.1:{port}");
-    let mut shops = HashMap::new();
-    for mut request in server.incoming_requests() {
-        let sent = if *request.method() == Method::Post && request.url() == "/call" {
-            let (status, body) = match answer(&mut shops, &mut request) {
-                Ok(v) => (200, v),
-                Err(e) => (422, e),
-            };
-            request.respond(Response::from_string(body.to_string()).with_status_code(status).with_header(header("content-type", "application/json")))
-        } else {
-            let page = file(&root, request.url());
-            request.respond(page)
-        };
-        if let Err(e) = sent {
-            eprintln!("{e}");
+    let shops = Shops::default();
+    std::thread::scope(|s| {
+        for request in server.incoming_requests() {
+            s.spawn(|| serve(&root, &shops, request));
         }
+    });
+}
+
+fn serve(root: &Path, shops: &Shops, mut request: Request) {
+    let sent = if *request.method() == Method::Post && ["/call", "/clock"].contains(&request.url()) {
+        let (status, body) = match answer(shops, &mut request) {
+            Ok(v) => (200, v),
+            Err(e) => (422, e),
+        };
+        request.respond(Response::from_string(body.to_string()).with_status_code(status).with_header(header("content-type", "application/json")))
+    } else {
+        let page = file(root, request.url());
+        request.respond(page)
+    };
+    if let Err(e) = sent {
+        eprintln!("{e}");
     }
 }

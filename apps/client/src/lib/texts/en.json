@@ -527,5 +527,22 @@
 	"error_already_done": "This was already done. Open the page again to see it.",
 	"error_backup_failed": "The copy could not be made. Check that the disk is not full. ({about})",
 	"error_backup_broken": "This file is damaged or is not a PharmaSpot backup. Choose another.",
-	"error_newer_database": "This shop was opened with a newer PharmaSpot. Please update this computer."
+	"error_newer_database": "This shop was opened with a newer PharmaSpot. Please update this computer.",
+	"clock_behind": "The date on this computer is wrong.",
+	"clock_behind_help": "It says {computer}. You can go on selling: expired medicine stays blocked.",
+	"clock_last": "PharmaSpot was last used here on {last}. If that date is the wrong one, the owner can go back.",
+	"clock_correct": "Correct the date",
+	"clock_ahead": "Is this date right?",
+	"clock_ahead_help": "PharmaSpot was last used here on {last}. With a wrong date, good medicine would count as expired and sales would get a wrong day.",
+	"clock_yes": "Yes, the date is right",
+	"clock_no": "No, how do I correct it?",
+	"clock_how": "Correct the date of this computer",
+	"clock_step_open": "Open the date and time settings of this computer.",
+	"clock_step_set": "Correct the date, the time and the time zone.",
+	"clock_step_back": "Come back here. PharmaSpot notices it by itself.",
+	"clock_battery": "Is it wrong again every morning? Then the small battery inside the computer is empty. A technician can replace it.",
+	"clock_is_right": "The date is right (owner)",
+	"why_clock": "With an earlier date, expired medicine could be sold again.",
+	"error_clock_ahead": "First check the date of this computer.",
+	"error_clock_impossible": "PharmaSpot 2 did not exist on this date, so it cannot be right. Correct it first."
 }

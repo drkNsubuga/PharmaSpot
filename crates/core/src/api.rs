@@ -15,8 +15,13 @@ impl App {
     /// Keep in step with `Api` in apps/client/src/lib/core.ts.
     pub fn call(&mut self, name: &str, a: &Value) -> Result<Value> {
         let text = |n: &str| arg::<String>(a, n);
+        // A wrong date blocks good medicine and spoils the records, so first somebody looks at it.
+        if !["status", "clock_right", "logo"].contains(&name) && self.clock_doubt().is_some_and(|d| d.ahead) {
+            return Err(Error::new("clock_ahead"));
+        }
         match name {
             "status" => out(self.status()?),
+            "clock_right" => out(self.clock_right()?),
             "setup" => out(self.setup(arg(a, "input")?)?),
             "save_shop" => out(self.save_shop(arg(a, "shop")?)?),
             "logo" => out(self.logo()?),

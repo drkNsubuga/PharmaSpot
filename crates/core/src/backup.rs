@@ -92,7 +92,8 @@ impl App {
 
     /// The app calls this every few minutes. It makes the first copy of each day.
     pub fn backup_if_due(&self) -> Result<()> {
-        if settings::get(&self.db, "shop")?.is_none() {
+        // A copy with a wrong date in its name would count as the newest one for a long time.
+        if settings::get(&self.db, "shop")?.is_none() || self.clock_doubt().is_some_and(|d| d.ahead) {
             return Ok(());
         }
         let today = format!("PharmaSpot {}", self.today()?);

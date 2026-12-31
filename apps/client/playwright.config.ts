@@ -8,7 +8,7 @@ const address = 'http://127.0.0.1:4174';
 export default defineConfig({
 	testDir: 'tests',
 	fullyParallel: true,
-	workers: 4,
+	workers: process.env.CI ? 4 : 3, // four browsers can fill the memory of a small laptop
 	timeout: 20_000,
 	reporter: [['line']],
 	use: { baseURL: address, channel: 'chrome', locale: 'en-GB', timezoneId: 'Africa/Kampala' },

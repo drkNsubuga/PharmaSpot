@@ -6,7 +6,11 @@ let audio: AudioContext | undefined;
 export function sound(kind: 'added' | 'look') {
 	if (!theme.sounds) return;
 	try {
-		audio ??= new AudioContext();
+		if (!audio) {
+			const fresh = (audio = new AudioContext());
+			// A speaker was unplugged: the next sound starts again, with the speaker that is there then.
+			fresh.addEventListener('error', () => audio === fresh && (audio = undefined));
+		}
 		if (audio.state === 'suspended') void audio.resume();
 		for (const [i, pitch] of (kind === 'added' ? [1320] : [330, 262]).entries()) {
 			const [tone, volume] = [audio.createOscillator(), audio.createGain()];
