@@ -1,11 +1,16 @@
 import { tick } from 'svelte';
 import type { Receipt } from '../../bindings/Receipt.ts';
+import type { Shop } from '../../bindings/Shop.ts';
+import { call } from '../../core.ts';
 
-/** The receipt on the paper. PrintedReceipt.svelte draws it; the screen never shows it. */
-export const paper = $state<{ receipt: Receipt | null }>({ receipt: null });
+/** What goes on paper. PrintedReceipt.svelte draws it; the screen never shows it. */
+export const paper = $state<{ receipt: Receipt | null; shop: Shop | null; logo: string }>({ receipt: null, shop: null, logo: '' });
 
-export async function printReceipt(receipt: Receipt) {
-	paper.receipt = receipt;
+/** `trying` prints with settings that are not saved yet. */
+export async function printReceipt(receipt: Receipt, trying?: { shop: Shop; logo: string }) {
+	paper.logo = trying ? trying.logo : await call('logo', {}).catch(() => '');
+	[paper.receipt, paper.shop] = [receipt, trying?.shop ?? null];
 	await tick();
+	await Promise.all([...document.querySelectorAll<HTMLImageElement>('.paper img')].map((i) => i.decode().catch(() => {})));
 	window.print();
 }

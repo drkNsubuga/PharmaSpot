@@ -5,7 +5,7 @@ A refund always starts from the receipt, and needs the owner's PIN.
 ![A refund for one strip](images/refund.png)
 
 1. On **Sell**, choose **Receipts**.
-2. Find the sale: type the receipt number, a medicine or the amount.
+2. Find the sale: type the receipt number, a medicine or the amount. Or scan the barcode on the receipt: that works on the **Sell** page too.
 3. Under **Return**, choose how many come back.
 4. Choose the reason.
 5. Choose what happens to the medicine (see below).

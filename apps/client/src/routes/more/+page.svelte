@@ -6,10 +6,11 @@
 	import { theme } from '#lib/theme.svelte.ts';
 	import Page from '#lib/ui/Page.svelte';
 	const places: [string, IconName, Key, Key][] = [
-		['/refund', 'receipt', 'receipts_refunds', 'receipts_refunds_help'],
+		['/refund', 'search', 'receipts_refunds', 'receipts_refunds_help'],
 		['/more/cash', 'cash', 'cash_up', 'cash_up_help'],
 		['/stock/count', 'count', 'count_stock', 'count_sub'],
 		['/more/backup', 'backup', 'backups', 'backups_help'],
+		['/more/receipt', 'receipt', 'receipt', 'receipt_card_help'],
 		['/more/move', 'purchases', 'move_title', 'move_card_help'],
 		['/more/settings', 'settings', 'settings', 'settings_help']
 	];

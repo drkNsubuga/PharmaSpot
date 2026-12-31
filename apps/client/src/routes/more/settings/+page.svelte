@@ -6,6 +6,7 @@
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { amount, app, parseMoney } from '#lib/shop.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
+	import Currency from '#lib/features/shop/Currency.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import MoneyField from '#lib/ui/MoneyField.svelte';
@@ -26,6 +27,7 @@
 		const next = { ...$state.snapshot(shop), float_amount: parseMoney(float) ?? 0 };
 		if (await attempt(() => asOwner(t('why_settings'), () => call('save_shop', { shop: next })))) {
 			await app.refresh();
+			float = amount(app.shop!.float_amount);
 			saved = t('settings_saved');
 		}
 	}
@@ -40,12 +42,12 @@
 		<form onsubmit={save} class="card flex max-w-3xl flex-col gap-5 p-5">
 			<div class="flex flex-wrap gap-3">
 				<label class="flex grow-2 basis-56 flex-col gap-1"><span class="text-sm font-semibold">{t('shop_name')}</span><input class="field" bind:value={shop.name} /></label>
-				<label class="flex grow basis-40 flex-col gap-1"><span class="text-sm font-semibold">{t('shop_phone')}</span><input class="field" inputmode="tel" bind:value={shop.phone} /></label>
 			</div>
-			<label class="flex flex-col gap-1"><span class="text-sm font-semibold">{t('receipt_footer')}</span><input class="field" bind:value={shop.footer} /></label>
+			<div class="flex flex-col gap-1.5"><Currency bind:country={shop.country} bind:currency={shop.currency} bind:decimals={shop.decimals} /><p class="text-muted">{t('currency_help')}</p></div>
+			<p><b>{t('receipt')}:</b> <a href="/more/receipt" class="inline-flex min-h-11 items-center font-semibold text-brand underline">{t('receipt_card_help')}</a></p>
 			<div class="flex flex-col gap-2"><b>{t('discount_limit')}</b><Chips label={t('discount_limit')} options={[[0, t('none')], [5, ltr('5%')], [10, ltr('10%')], [15, ltr('15%')]]} bind:value={shop.discount_limit} /></div>
 			<label class="flex w-56 flex-col gap-1"><span class="text-sm font-semibold">{t('float_amount')}</span><MoneyField bind:value={float} /></label>
-			<Button kind="main" type="submit" class="self-start" disabled={!shop.name.trim() || parseMoney(float) === null}>{t('save')}</Button>
+			<Button kind="main" type="submit" class="self-start" disabled={!shop.name.trim() || !shop.currency.trim() || parseMoney(float) === null}>{t('save')}</Button>
 		</form>
 		<form onsubmit={(e) => { e.preventDefault(); changePin(); }} class="card flex max-w-3xl flex-wrap items-end gap-3 p-5">
 			<label class="flex flex-col gap-1"><span class="text-sm font-semibold">{t('pin_new')}</span><input class="field w-44 text-center text-xl tracking-[0.35em]" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" bind:value={pin} /></label>

@@ -16,14 +16,24 @@ fn kind(content: &[u8]) -> Option<&'static str> {
     }
 }
 
+fn read(picture: &str) -> Result<(&'static str, Vec<u8>)> {
+    let content = BASE64_STANDARD.decode(picture).ok().filter(|c| c.len() <= LARGEST);
+    content.and_then(|c| kind(&c).map(|k| (k, c))).ok_or_else(|| Error::new("not_a_picture"))
+}
+
+/// Checks a picture in base64 and makes it ready for an `<img>`.
+pub fn data_address(picture: &str) -> Result<String> {
+    let (kind, content) = read(picture)?;
+    Ok(format!("data:{kind};base64,{}", BASE64_STANDARD.encode(content)))
+}
+
 /// `picture` is base64. Empty removes the picture.
 pub fn save(db: &Connection, product: &str, picture: &str, at: i64) -> Result<()> {
     if picture.is_empty() {
         db.execute("DELETE FROM product_picture WHERE product_id = ?1", [product])?;
         return Ok(());
     }
-    let content = BASE64_STANDARD.decode(picture).ok().filter(|c| c.len() <= LARGEST);
-    let (content, kind) = content.and_then(|c| kind(&c).map(|k| (c, k))).ok_or_else(|| Error::new("not_a_picture"))?;
+    let (kind, content) = read(picture)?;
     let before: i64 = db.query_row("SELECT at FROM product_picture WHERE product_id = ?1", [product], |r| r.get(0)).optional()?.unwrap_or(0);
     db.execute(
         "INSERT INTO product_picture VALUES (?1, ?2, ?3, ?4)

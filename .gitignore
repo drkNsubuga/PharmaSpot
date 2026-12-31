@@ -7,3 +7,4 @@ apps/client/src-tauri/gen
 *.local
 .env*
 apps/client/.playwright-cli
+apps/client/build-test

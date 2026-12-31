@@ -18,6 +18,22 @@ Choose a product to see its batches and everything that changed its stock: deliv
 
 The buttons above the list show only the products with one of these labels.
 
+## Throw medicine away
+
+Expired, damaged or recalled medicine must leave your stock, and the loss should be on record.
+
+1. Under **Stock**, choose the product.
+2. Beside the batch, choose **Throw away**.
+3. Choose how much, and the reason.
+4. Choose **Throw away**, and type the owner's PIN.
+
+![Throwing away an expired batch](images/throw-away.png)
+
+Other batches of the same medicine stay as they are. The owner sees the loss of the month under [Reports](reports.md).
+
+> [!IMPORTANT]
+> Follow the rules for medicine waste in your country. Do not put medicine in the normal rubbish.
+
 ## Count a shelf
 
 Counting one shelf a day is easier than counting the whole shop once a year. You can start without a PIN.

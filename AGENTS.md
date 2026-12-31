@@ -9,6 +9,7 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 - **Never copy code, markup, styles or images from PharmaSpot 1.x.** Its upstream has no licence.
 - All money, stock and permission rules live in `crates/core`. Screens only show what the core says.
 - Money is whole minor units, quantities are whole base units (one tablet). No floating point.
+- `Reports` never compares a part of a day with a whole one.
 - Never change a released step in `MIGRATIONS` (`crates/core/src/lib.rs`). Add a new one.
 - Stock changes only through `stock::record`. Completed sales are never edited; add a refund instead.
 - Protected commands start with `self.require_owner()?`. In a screen, wrap them in `asOwner` or `ownerDid`.
@@ -38,7 +39,7 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 ## Commands (in `apps/client`)
 
 - `npm run check`: everything, prints only failures. Run it before every commit.
-- `npm run demo`: the app in a browser with sample products, at http://127.0.0.1:4173. The PIN is 2468.
+- `npm run demo`: the app in a browser with sample products (tests use another port, so both can run; set `WEB_BUILD=build-test` to also keep their files apart), at http://127.0.0.1:4173. The PIN is 2468.
 - `npm run tauri dev`: the desktop app.
 - `npm run tauri build`: the installer for your system. On Windows, `npm run desktop` then sells something in the real app.
 

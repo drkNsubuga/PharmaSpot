@@ -19,6 +19,8 @@ impl App {
             "status" => out(self.status()?),
             "setup" => out(self.setup(arg(a, "input")?)?),
             "save_shop" => out(self.save_shop(arg(a, "shop")?)?),
+            "logo" => out(self.logo()?),
+            "save_logo" => out(self.save_logo(&text("content")?)?),
             "owner_unlock" => out(self.owner_unlock(&text("pin")?)?),
             "owner_confirm" => out(self.require_owner()?),
             "owner_lock" => {
@@ -42,6 +44,7 @@ impl App {
             "refund" => out(self.refund(arg(a, "input")?)?),
             "stock_list" => out(self.stock_list(&text("query")?)?),
             "stock_detail" => out(self.stock_detail(&text("id")?)?),
+            "dispose" => out(self.dispose(&text("batch")?, arg(a, "qty")?, &text("reason")?)?),
             "count_compare" => out(self.count_compare(arg(a, "lines")?)?),
             "count_apply" => out(self.count_apply(arg(a, "lines")?, &text("reason")?)?),
             "delivery_count" => out(self.delivery_count(arg(a, "input")?)?),
