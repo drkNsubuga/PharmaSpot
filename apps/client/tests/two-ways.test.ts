@@ -201,6 +201,8 @@ for (const lang of ['en', 'sw', 'fr', 'ar', 'x-long'])
 			await till.open(`/refund?find=${sale.number}`, lang);
 			await page.locator('main button').first().click();
 			await page.emulateMedia({ media: 'print' });
+			// Letters are wider on some computers, and nothing may run off the paper there.
+			await page.addStyleTag({ content: '.paper * { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
 			await page.setViewportSize({ width: 800, height: 740 });
 			const paid = page.locator('section.paper');
 			await expect(paid).toContainText(/7,000[^]*5,000[^]*MP248177350011223344556677/);

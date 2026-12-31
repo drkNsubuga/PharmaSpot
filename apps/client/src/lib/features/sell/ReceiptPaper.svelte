@@ -39,7 +39,7 @@
 	{/if}
 	{#each r.paid as p (p.method)}
 		<p class="flex justify-between gap-2"><span>{methodName(p.method)}</span><span class="shrink-0">{money(p.given)}</span></p>
-		{#if p.reference}<p class="flex justify-between gap-2"><span class="shrink-0">{t('transaction_id')}</span><span class="text-end">{ltr(p.reference)}</span></p>{/if}
+		{#if p.reference}<p class="flex flex-wrap justify-between gap-x-2"><span>{t('transaction_id')}</span><span class="ms-auto max-w-full text-end [overflow-wrap:anywhere]">{ltr(p.reference)}</span></p>{/if}
 	{/each}
 	{#if r.change}<p class="flex justify-between"><span>{t('change')}</span><span>{money(r.change)}</span></p>{/if}
 	{#if r.refunded}<p class="font-bold">{t('refunded', { money: money(r.refunded) })}</p>{/if}
