@@ -7,7 +7,11 @@ test('a half-counted delivery waits while a customer is served', async ({ till, 
 	await till.scan('8901007');
 	await page.getByLabel(/Batch of/).fill('M91');
 	await page.getByLabel(/Expiry of/).fill('0427');
+	// A new line leaves the boxes of the other lines alone.
+	const before = await page.getByLabel(/Quantity of .*Metformin/).elementHandle();
 	await till.scan('8901011');
+	await expect(page.getByLabel(/Batch of .*Paracetamol/), 'the scan moves the cursor to the new line').toBeFocused();
+	expect(await before!.evaluate((box) => box.isConnected)).toBe(true);
 	await page.getByLabel(/Quantity of .*Metformin/).fill('10');
 	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
 	await till.press(/Artemether/);

@@ -2,11 +2,16 @@
 import type { Best } from "./Best";
 import type { Day } from "./Day";
 import type { Expired } from "./Expired";
+import type { NewProduct } from "./NewProduct";
 import type { Paid } from "./Paid";
 import type { Product } from "./Product";
 import type { Shelf } from "./Shelf";
 
-export type Today = { 
+export type Today = { cash_waiting: number, new_products: Array<NewProduct>, 
+/**
+ * Days since a copy last went to the second folder. None: no second folder was chosen.
+ */
+copy_outside_days: number | null, 
 /**
  * Paid from the drawer today, for expenses and suppliers.
  */

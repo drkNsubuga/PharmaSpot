@@ -38,7 +38,8 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 - **Shows the owner the evening at a glance:** was today good, what needs you, is the data safe.
 - **Prints your receipt:** logo, address, tax number, 58 or 80 mm rolls or A4.
 - **Speaks English, Swahili, French and Arabic.** The last three still need a check by a native speaker. [Can you help?](https://github.com/drkNsubuga/PharmaSpot/issues)
-- **Backs up every day** and checks each copy. A restore can be undone.
+- **Runs without the owner.** Staff count the drawer, and the owner compares each day later.
+- **Backs up every day,** also to a USB stick or cloud folder, and checks each copy. A restore can be undone.
 - **Tells you about new versions,** and has a page for help. Nothing about your shop is ever sent.
 
 | Stock | On a phone-sized screen | Payment |

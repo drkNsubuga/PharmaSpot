@@ -99,6 +99,10 @@ pub struct Receipt {
 pub struct Held {
     pub id: String,
     pub at: i64,
+    /// The first product, how many lines there are, and the total. So people find the right one.
+    pub first: String,
+    pub lines: usize,
+    pub total: i64,
     pub cart: Cart,
 }
 
@@ -299,7 +303,21 @@ impl App {
             .prepare_cached("SELECT id, at, body FROM held_sale ORDER BY at DESC, id DESC")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
             .collect::<rusqlite::Result<_>>()?;
-        rows.into_iter().map(|(id, at, body)| Ok(Held { id, at, cart: serde_json::from_str(&body)? })).collect()
+        let today = self.today()?;
+        rows.into_iter()
+            .map(|(id, at, body)| {
+                let cart: Cart = serde_json::from_str(&body)?;
+                let quote = quote(&self.db, &cart, today).ok();
+                let first = quote.as_ref().and_then(|q| q.lines.first()).map(|l| format!("{} {}", l.product.name, l.product.strength).trim().to_string());
+                Ok(Held { id, at, first: first.unwrap_or_default(), lines: cart.lines.len(), total: quote.map_or(0, |q| q.total), cart })
+            })
+            .collect()
+    }
+
+    /// The customer did not come back.
+    pub fn held_drop(&mut self, id: &str) -> Result<()> {
+        self.db.execute("DELETE FROM held_sale WHERE id = ?1", [id])?;
+        Ok(())
     }
 
     /// Brings a held sale back and removes it from the list.

@@ -16,6 +16,7 @@ mod stock;
 mod time;
 mod v1;
 
+pub use backup::CopyOut;
 pub use error::{Error, Result};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -23,7 +24,7 @@ use std::path::{Path, PathBuf};
 /// Of the database tables. Raise it together with a migration.
 const VERSION: i64 = MIGRATIONS.len() as i64;
 /// Each brings the database from the version before it to its own. Never change one that has been released: add another.
-const MIGRATIONS: [&str; 7] = [
+const MIGRATIONS: [&str; 8] = [
     include_str!("schema.sql"),
     include_str!("migration-2.sql"),
     include_str!("migration-3.sql"),
@@ -31,6 +32,7 @@ const MIGRATIONS: [&str; 7] = [
     include_str!("migration-5.sql"),
     include_str!("migration-6.sql"),
     include_str!("migration-7.sql"),
+    include_str!("migration-8.sql"),
 ];
 
 /// One open shop database, plus whether the owner is unlocked right now.

@@ -12,9 +12,9 @@
 	import Note from '#lib/ui/Note.svelte';
 	import { packs } from '#lib/features/stock/packs.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
-	import { month, shortDay } from '#lib/shop.svelte.ts';
+	import { money, month, shortDay } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
-	import { formName, reasonName } from '#lib/units.ts';
+	import { formName, reasonName, unitLow } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import Page from '#lib/ui/Page.svelte';
@@ -36,13 +36,22 @@
 
 	const filters = ['expired', 'soon', 'zero', 'low', 'recount'] as const;
 	const gone = $derived(!!detail && retired.some((p) => p.id === detail!.product.id));
-	const shown = $derived(filter === 'retired' ? retired : filter === 'all' ? list : list.filter((p) => p.alert === filter));
-	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string]), ...(retired.length ? [['retired', t('filter_retired', { count: retired.length })] as [string, string]] : [])]);
+	const shown = $derived(filter === 'retired' ? retired : filter === 'new' ? list.filter((p) => p.unchecked) : filter === 'all' ? list : list.filter((p) => p.alert === filter));
+	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string]), ...(list.some((p) => p.unchecked) ? [['new', t('filter_new', { count: list.filter((p) => p.unchecked).length })] as [string, string]] : []), ...(retired.length ? [['retired', t('filter_retired', { count: retired.length })] as [string, string]] : [])]);
 
 	const load = async () => {
 		list = (await attempt(() => call('stock_list', { query }))) ?? [];
 		retired = (await attempt(() => call('retired', {}))) ?? [];
 	};
+	/** The owner looked at a price that staff typed, or at all of them. */
+	async function priceRight(ids: string[]) {
+		if (!(await ownerDid(t('why_product'), () => call('products_checked', { ids })))) return;
+		const now = detail?.product.id;
+		await load();
+		if (filter === 'new' && !shown.length) filter = 'all';
+		const next = shown.find((p) => p.id === now) ?? shown[0];
+		if (next) await open(next, false);
+	}
 	async function retire(p: Product, away: boolean) {
 		if (!(await ownerDid(t('why_retire'), () => call('product_retire', { id: p.id, retired: away })))) return;
 		if (away) sale.lines = sale.lines.filter((l) => l.product_id !== p.id); // an open sale cannot have it any more
@@ -62,7 +71,7 @@
 	onMount(async () => {
 		await load();
 		const wanted = page.url.searchParams.get('filter');
-		if (filters.some((f) => f === wanted)) filter = wanted!;
+		if (filters.some((f) => f === wanted) || (wanted === 'new' && list.some((p) => p.unchecked))) filter = wanted!;
 		const first = list.find((p) => p.id === page.url.searchParams.get('id')) ?? shown[0];
 		if (first) open(first, false);
 	});
@@ -71,8 +80,9 @@
 <Page title={t('nav_stock')} sideLabel={t('details')}>
 	{#snippet tools()}<Button href="/stock/count">{t('count_stock')}</Button><Button href="/stock/product">{t('add_product')}</Button>{/snippet}
 	{#if message}<Note tone="good">{message}</Note>{/if}
+	{#if filter === 'new'}<Note action={t('prices_right')} onaction={() => priceRight([])}>{t('prices_new')}</Note>{/if}
 	<div class="flex"><SearchField bind:value={query} label={t('stock_search')} oninput={load} onsubmit={load} /></div>
-	<Chips label={t('show')} {options} bind:value={filter} pick={(f) => { message = ''; const p = f === 'retired' ? retired[0] : list.find((x) => f === 'all' || x.alert === f); if (p) open(p, false); }} />
+	<Chips label={t('show')} {options} bind:value={filter} pick={(f) => { message = ''; const p = f === 'retired' ? retired[0] : f === 'new' ? list.find((x) => x.unchecked) : list.find((x) => f === 'all' || x.alert === f); if (p) open(p, false); }} />
 	<div class="card overflow-x-auto">
 		<table class="rows">
 			<thead><tr><th scope="col" class="w-[46%]">{t('product')}</th><th scope="col">{t('in_stock')}</th><th scope="col">{t('next_expiry')}</th><th scope="col">{t('shelf')}</th></tr></thead>
@@ -93,6 +103,7 @@
 				{const p = $derived(detail.product)}
 				<Picture product={p} name={t('picture_of', { name: fullName(p) })} class="h-40 w-full" />
 				<div><h2 class="text-[1.375rem]">{fullName(p)}</h2><span class="text-muted">{[formName(p.form), `${t('shelf')} ${ltr(p.shelf || '–')}`].filter(Boolean).join(', ')}</span></div>
+				{#if p.unchecked && !gone}<div class="note flex flex-col gap-3 bg-soft"><span>{t('price_new')} {#each p.units as u (u.name)}<b class="block tabular-nums">{t('price_each', { price: money(u.price), unit: unitLow(u.name) })}</b>{/each}</span><Button onclick={() => priceRight([p.id])}>{t('price_right')}</Button></div>{/if}
 				{#if gone}<div class="note bg-soft">{t('retired_note')}</div>
 				{:else if p.alert}<div class="note {p.alert === 'expired' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{t(`advice_${p.alert}` as Key)}</div>{/if}
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('batches')}</h3>

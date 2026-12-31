@@ -42,11 +42,13 @@ impl App {
             "pictures" => out(self.pictures(arg(a, "ids")?)?),
             "save_product" => out(self.save_product(arg(a, "input")?)?),
             "product_retire" => out(self.product_retire(&text("id")?, arg(a, "retired")?)?),
+            "products_checked" => out(self.products_checked(arg(a, "ids")?)?),
             "retired" => out(self.retired()?),
             "sale_quote" => out(self.sale_quote(arg(a, "cart")?)?),
             "sale_complete" => out(self.sale_complete(&text("id")?, arg(a, "cart")?, arg(a, "pay")?)?),
             "hold" => out(self.hold(arg(a, "cart")?)?),
             "held" => out(self.held()?),
+            "held_drop" => out(self.held_drop(&text("id")?)?),
             "resume" => out(self.resume(&text("id")?)?),
             "receipts" => out(self.receipts(&text("query")?)?),
             "refund" => out(self.refund(arg(a, "input")?)?),
@@ -65,10 +67,21 @@ impl App {
             "cash_moves" => out(self.cash_moves()?),
             "cash_undo" => out(self.cash_undo(&text("id")?)?),
             "cash_check" => out(self.cash_check()?),
+            "cash_send" => out(self.cash_send(&text("id")?, arg(a, "counted")?, &text("note")?)?),
+            "cash_waiting" => out(self.cash_waiting()?),
+            "cash_approve" => out(self.cash_approve(&text("id")?, &text("note")?)?),
             "day_close" => out(self.day_close(arg(a, "counted")?, arg(a, "leave")?, &text("note")?)?),
             "report_today" => out(self.report_today()?),
             "backups" => out(self.backups()?),
-            "backup_now" => out(self.backup_now()?),
+            "backup_now" => {
+                let name = self.backup_now()?;
+                // Somebody is waiting for the answer, so the second folder gets it now. A missing stick is shown on the page.
+                if let Some(done) = self.copy_out_due()?.and_then(|c| c.run().ok()) {
+                    self.copied_out(&done)?;
+                }
+                out(name)
+            }
+            "backup_second" => out(self.backup_second(&text("folder")?)?),
             "restore" => out(self.restore(&text("name")?)?),
             "v1_read" => out(self.v1_read(arg(a, "file")?)?),
             "v1_next_picture" => out(self.v1_next_picture()?),

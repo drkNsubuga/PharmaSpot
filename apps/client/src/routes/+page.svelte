@@ -16,7 +16,7 @@
 
 	/** On a phone the sale opens as a sheet from the total at the bottom. */
 	let opened = $state(false);
-	const empty = $derived(sale.mode === 'cart' && !sale.lines.length);
+	const empty = $derived(sale.mode === 'cart' && !sale.lines.length && !sale.choosing);
 	const sheet = $derived(opened && !empty);
 	$effect(() => {
 		if (empty) opened = false; // so the next product does not open it by surprise
@@ -73,7 +73,7 @@
 		<div class="sticky bottom-0 -mx-3.5 -mb-3.5 border-t border-line bg-surface p-3 md:hidden">
 			{#if sale.lines.length}
 				<Button kind="main" onclick={view} class="flex w-full items-center gap-3"><span>{t('items', { count: sale.lines.length })}</span><span class="flex-1 text-end tabular-nums" data-testid="bar-total">{money(sale.quote?.total ?? 0)}</span><span>{t('view_sale')}</span></Button>
-			{:else}<Button class="w-full" onclick={() => sale.resume()}>{t('resume', { count: app.held })}</Button>{/if}
+			{:else}<Button class="w-full" onclick={async () => { await sale.resume(); if (sale.choosing) view(); }}>{t('resume', { count: app.held })}</Button>{/if}
 		</div>
 	{/if}
 

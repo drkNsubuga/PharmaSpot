@@ -8,6 +8,7 @@
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { app, longDay, money, shortDay } from '#lib/shop.svelte.ts';
 	import { expiresIn, locale, ltr, t, type Key } from '#lib/text.svelte.ts';
+	import { unitLow } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon, { type IconName } from '#lib/ui/Icon.svelte';
 	import Note from '#lib/ui/Note.svelte';
@@ -38,8 +39,11 @@
 			if (all.length > 3) list.push({ icon: 'stock', title: t('and_more', { count: all.length - 3 }), text: t(`filter_${filter}` as Key, { count: all.length }), action: t('job_see'), href: `/stock?filter=${filter}` });
 		};
 		const shelf = (s: string) => (s ? t('on_shelf', { shelf: ltr(s) }) : '');
+		if (r.cash_waiting) list.push({ icon: 'cash', title: t('cash_waiting', { count: ltr(r.cash_waiting) }), text: t('job_cash'), action: t('cash_compare'), href: '/more/cash/waiting' });
 		if (r.deliveries_waiting) list.push({ icon: 'purchases', title: t('deliveries_waiting', { count: r.deliveries_waiting }), text: t('job_delivery'), action: t('job_check'), href: '/receive' });
 		some(r.expired, 'expired', (e) => ({ icon: 'stop', urgent: true, title: ltr(e.name), text: [t('job_expired'), shelf(e.shelf)].filter(Boolean).join(' · '), action: t('throw_away'), href: `/stock?id=${e.product_id}` }));
+		list.push(...r.new_products.slice(0, 3).map((p) => ({ icon: 'stock' as IconName, title: ltr(p.name), text: t('job_new', { money: money(p.price), unit: unitLow(p.unit) }), action: t('job_check'), href: `/stock?filter=new&id=${p.product_id}` })));
+		if (r.new_products.length > 3) list.push({ icon: 'stock', title: t('and_more', { count: r.new_products.length - 3 }), text: t('filter_new', { count: r.new_products.length }), action: t('job_check'), href: '/stock?filter=new' });
 		const of = (alert: string) => r!.attention.filter((p) => p.alert === alert);
 		some(of('recount'), 'recount', (p) => ({ icon: 'count', title: fullName(p), text: t('job_recount'), action: t('job_count'), href: `/stock/count?shelf=${encodeURIComponent(p.shelf)}` }));
 		some(of('soon'), 'soon', (p) => ({ icon: 'warn', title: fullName(p), text: [expiresIn(p.months_left ?? 0), t('job_soon')].join('. '), action: t('job_see'), href: `/stock?id=${p.id}` }));
@@ -47,6 +51,8 @@
 		if (low) list.push({ icon: 'stock', title: t('job_low', { count: low }), text: t('job_low_help'), action: t('job_see'), href: '/stock?filter=low' });
 		if (zero) list.push({ icon: 'stock', title: t('job_zero', { count: zero }), text: t('job_zero_help'), action: t('job_see'), href: '/stock?filter=zero' });
 		if (r.shelf) list.push({ icon: 'count', title: t('job_shelf', { shelf: ltr(r.shelf.shelf) }), text: t('job_shelf_help', { count: r.shelf.days }), action: t('job_count'), href: `/stock/count?shelf=${encodeURIComponent(r.shelf.shelf)}` });
+		const outside = r.copy_outside_days;
+		if (outside === null || outside > 7) list.push({ icon: 'backup', urgent: outside !== null, title: t(outside === null ? 'job_outside' : 'job_outside_old', { count: outside ?? 0 }), text: t('job_outside_help'), action: t('job_see'), href: '/more/backup' });
 		if (version.next) list.push({ icon: 'help', title: t('version_new', { version: ltr(version.next) }), text: t('version_new_help'), action: t('job_see'), href: '/more/help' });
 		return list;
 	});

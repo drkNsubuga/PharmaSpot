@@ -59,6 +59,8 @@ pub struct Product {
     pub months_left: Option<i32>,
     /// Changes when the picture changes. 0: no picture.
     pub picture: i64,
+    /// Staff added it, and the owner has not looked at the price yet.
+    pub unchecked: bool,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -93,7 +95,7 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
     let mut p = db
         .query_row(
             "SELECT id, name, strength, form, brand, shelf, low, zero_rule, recount,
-                    coalesce((SELECT at FROM product_picture WHERE product_id = product.id), 0)
+                    coalesce((SELECT at FROM product_picture WHERE product_id = product.id), 0), unchecked
              FROM product WHERE id = ?1",
             [id],
             |r| {
@@ -115,6 +117,7 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
                     alert: if recount { "recount".into() } else { String::new() },
                     months_left: None,
                     picture: r.get(9)?,
+                    unchecked: r.get(10)?,
                 })
             },
         )
@@ -213,6 +216,20 @@ fn twin(db: &Connection, id: &str, name: &str, strength: &str, form: &str, brand
 impl App {
     pub fn product(&self, id: &str) -> Result<Product> {
         find(&self.db, id, self.today()?)
+    }
+
+    /// The owner looked at the prices of products that staff added. Without ids: all of them.
+    pub fn products_checked(&mut self, ids: Vec<String>) -> Result<()> {
+        self.require_owner()?;
+        let now = self.now();
+        let tx = self.db.transaction()?;
+        let done = if ids.is_empty() {
+            tx.execute("UPDATE product SET unchecked = 0 WHERE unchecked = 1", [])?
+        } else {
+            ids.iter().map(|id| tx.execute("UPDATE product SET unchecked = 0 WHERE id = ?1 AND unchecked = 1", [id])).sum::<rusqlite::Result<usize>>()?
+        };
+        audit(&tx, now, "products_checked", &done.to_string())?;
+        Ok(tx.commit()?)
     }
 
     /// Takes a product off Sell and Stock, or brings it back. Old receipts and reports keep it.
@@ -351,6 +368,7 @@ impl App {
         if p.id.is_some() {
             self.require_owner()?;
         }
+        let by_staff = p.id.is_none() && !self.owner_unlocked();
         let (name, strength) = (text(&p.name), text(&p.strength));
         if name.is_empty() {
             return Err(Error::new("name_needed"));
@@ -370,10 +388,10 @@ impl App {
             return Err(Error::about("already_have", twin));
         }
         tx.execute(
-            "INSERT INTO product (id, name, strength, form, brand, shelf, low, zero_rule, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-             ON CONFLICT (id) DO UPDATE SET name = ?2, strength = ?3, form = ?4, brand = ?5, shelf = ?6, low = ?7, zero_rule = ?8",
-            (&id, &name, &strength, p.form.trim(), &text(&p.brand), p.shelf.trim(), p.low, &p.zero_rule, now),
+            "INSERT INTO product (id, name, strength, form, brand, shelf, low, zero_rule, created_at, unchecked)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             ON CONFLICT (id) DO UPDATE SET unchecked = 0, name = ?2, strength = ?3, form = ?4, brand = ?5, shelf = ?6, low = ?7, zero_rule = ?8",
+            (&id, &name, &strength, p.form.trim(), &text(&p.brand), p.shelf.trim(), p.low, &p.zero_rule, now, by_staff),
         )?;
         tx.execute("DELETE FROM product_unit WHERE product_id = ?1", [&id])?;
         tx.execute("DELETE FROM product_barcode WHERE product_id = ?1", [&id])?;

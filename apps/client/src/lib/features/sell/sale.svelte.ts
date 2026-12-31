@@ -2,6 +2,7 @@ import { goto } from '$app/navigation';
 import { printReceipt } from './print.svelte.ts';
 import { sound } from '../../sound.ts';
 import { call, isCoreError } from '../../core.ts';
+import type { Held } from '../../bindings/Held.ts';
 import type { Cart } from '../../bindings/Cart.ts';
 import type { CartLine } from '../../bindings/CartLine.ts';
 import type { Product } from '../../bindings/Product.ts';
@@ -35,6 +36,8 @@ class CurrentSale {
 	/** While payment opens, digits are kept here, so a fast cashier loses none. Null when it is not opening. */
 	early: string | null = null;
 	message = $state<Message | null>(null);
+	/** Sales on hold, while the cashier chooses one. */
+	choosing = $state<Held[] | null>(null);
 	query = $state('');
 	results = $state<Product[]>([]);
 	popular = $state<Product[]>([]);
@@ -150,6 +153,7 @@ class CurrentSale {
 			this.message = { tone: 'bad', title: t('error_no_price', { about: name }), text: t('no_price_help'), action: t('edit'), run: () => goto(`/stock/product?id=${p.id}`) };
 			return;
 		}
+		this.choosing = null;
 		if (this.mode === 'done') this.clear();
 		const before = $state.snapshot(this.lines);
 		const same = this.lines.find((l) => l.product_id === p.id && l.unit === unit);
@@ -285,13 +289,36 @@ class CurrentSale {
 		}
 	}
 
-	/** Brings back the sale that was held last. */
+	/** One sale on hold comes back at once. With more, the cashier chooses. */
 	async resume() {
-		const [last] = (await attempt(() => call('held', {}))) ?? [];
-		const cart = last && (await attempt(() => call('resume', { id: last.id })));
+		const held = (await attempt(() => call('held', {}))) ?? [];
+		if (held.length === 1) return this.bringBack(held[0].id);
+		if (this.mode === 'done') this.clear();
+		this.choosing = held.length ? held : null;
+	}
+
+	async bringBack(id: string) {
+		const cart = await attempt(() => call('resume', { id }));
+		this.choosing = null;
 		if (!cart) return;
 		this.focus();
 		await Promise.all([this.#show(cart), app.refresh()]);
+	}
+
+	/** The customer did not come back. */
+	async dropHeld(id: string) {
+		await attempt(() => call('held_drop', { id }));
+		this.choosing = this.choosing?.filter((h) => h.id !== id) ?? null;
+		if (!this.choosing?.length) this.choosing = null;
+		await app.refresh();
+	}
+
+	/** Takes everything off at once, and can be undone. */
+	empty() {
+		const before = this.cart;
+		this.clear();
+		this.message = { tone: 'info', title: t('sale_emptied'), text: '', action: t('undo'), run: () => this.#show(before) };
+		this.focus();
 	}
 
 	#show(cart: Cart) {

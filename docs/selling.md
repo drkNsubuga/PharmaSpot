@@ -59,7 +59,15 @@ After the sale, choose **Print receipt**. To print an older one, open **Receipts
 
 ## Put a sale on hold
 
-The customer forgot their money? Choose **Hold sale** and serve the next person. Later, choose **Resume held** beside **Current sale**.
+The customer forgot their money? Choose **Hold sale** and serve the next person. Later, choose **Resume held** beside **Current sale**. With more than one sale on hold, you choose from a list with the time, the first product and the total.
+
+![Three sales on hold](images/held.png)
+
+**Remove** takes a sale off the list when the customer does not come back.
+
+## Empty a sale
+
+The customer changed their mind? Choose **Empty the sale** below the last product. **Undo** brings everything back.
 
 ## Expired medicine
 

@@ -12,6 +12,10 @@ version: string,
  */
 shop: Shop | null, owner_unlocked: boolean, deliveries_waiting: number, held_sales: number, 
 /**
+ * Drawers that were counted while the owner was away.
+ */
+cash_waiting: number, 
+/**
  * Set while the computer's clock looks wrong.
  */
 clock: ClockDoubt | null, };

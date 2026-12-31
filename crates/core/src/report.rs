@@ -46,9 +46,23 @@ pub struct Shelf {
     pub days: i64,
 }
 
+/// Added by staff. The owner should look at the price.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct NewProduct {
+    pub product_id: String,
+    pub name: String,
+    pub unit: String,
+    pub price: i64,
+}
+
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct Today {
+    pub cash_waiting: i64,
+    pub new_products: Vec<NewProduct>,
+    /// Days since a copy last went to the second folder. None: no second folder was chosen.
+    pub copy_outside_days: Option<i64>,
     /// Paid from the drawer today, for expenses and suppliers.
     pub paid_out: i64,
     pub at: i64,
@@ -156,7 +170,18 @@ impl App {
         let newest = self.backups().ok().and_then(|b| b.list.into_iter().find(|b| b.name.starts_with("PharmaSpot ")));
         let backup: String = newest.map(|b| b.name.trim_start_matches("PharmaSpot ").chars().take(15).collect()).unwrap_or_default();
         let paid_out = one("SELECT coalesce(-sum(amount), 0) FROM cash_move WHERE kind IN ('expense', 'supplier') AND at >= ?1 AND at < ?2", span)?;
+        let new_products = self
+            .db
+            .prepare(
+                "SELECT p.id, trim(p.name || ' ' || p.strength), u.name, u.price FROM product p JOIN product_unit u ON u.product_id = p.id
+                 WHERE p.unchecked = 1 AND p.archived = 0 AND u.pos = (SELECT min(1, max(pos)) FROM product_unit WHERE product_id = p.id) ORDER BY p.created_at DESC, p.id DESC",
+            )?
+            .query_map([], |r| Ok(NewProduct { product_id: r.get(0)?, name: r.get(1)?, unit: r.get(2)?, price: r.get(3)? }))?
+            .collect::<rusqlite::Result<_>>()?;
         Ok(Today {
+            cash_waiting: self.count("SELECT count(*) FROM cash_count WHERE approved_at IS NULL")?,
+            new_products,
+            copy_outside_days: self.copy_outside_at()?.map(|at| (self.now() - at).max(0) / 86_400_000),
             paid_out,
             at: span.0,
             sales,

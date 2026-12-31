@@ -15,4 +15,5 @@ open = { version = "5.4", features = ["shellexecute-on-windows"] }
 pharmaspot-core.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"

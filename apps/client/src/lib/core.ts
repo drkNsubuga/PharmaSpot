@@ -4,6 +4,7 @@ import type { Cart } from './bindings/Cart.ts';
 import type { CashCheck } from './bindings/CashCheck.ts';
 import type { CashInput } from './bindings/CashInput.ts';
 import type { CashMove } from './bindings/CashMove.ts';
+import type { CashWaiting } from './bindings/CashWaiting.ts';
 import type { Counted } from './bindings/Counted.ts';
 import type { Delivery } from './bindings/Delivery.ts';
 import type { DeliveryInput } from './bindings/DeliveryInput.ts';
@@ -55,11 +56,14 @@ interface Api {
 	/** Takes a product off Sell and Stock, or brings it back. */
 	product_retire: [{ id: string; retired: boolean }, null];
 	retired: [object, Product[]];
+	/** The owner looked at prices that staff typed. No ids: all of them. */
+	products_checked: [{ ids: string[] }, null];
 	sale_quote: [{ cart: Cart }, Quote];
 	sale_complete: [{ id: string; cart: Cart; pay: Pay }, Receipt];
 	hold: [{ cart: Cart }, null];
 	held: [object, Held[]];
 	resume: [{ id: string }, Cart];
+	held_drop: [{ id: string }, null];
 	receipts: [{ query: string }, Receipt[]];
 	refund: [{ input: RefundInput }, RefundDone];
 	stock_list: [{ query: string }, Product[]];
@@ -80,11 +84,17 @@ interface Api {
 	/** Since the last cash-up, newest first. */
 	cash_moves: [object, CashMove[]];
 	cash_undo: [{ id: string }, null];
+	/** Counted while the owner is away. It never says whether the count is right. */
+	cash_send: [{ id: string; counted: number; note: string }, null];
+	cash_waiting: [object, CashWaiting[]];
+	cash_approve: [{ id: string; note: string }, null];
 	cash_check: [object, CashCheck];
 	day_close: [{ counted: number; leave: number; note: string }, number];
 	report_today: [object, Today];
 	backups: [object, Backups];
 	backup_now: [object, string];
+	/** Another folder that gets every copy. "": no longer. */
+	backup_second: [{ folder: string }, null];
 	restore: [{ name: string }, null];
 	/** PharmaSpot 1.x: a backup in base64, or null to look for it on this computer. */
 	v1_read: [{ file: string | null }, V1Summary | null];
@@ -103,6 +113,12 @@ export const isDesktop = () => '__TAURI_INTERNALS__' in window;
 export async function openPage(address: string): Promise<void> {
 	const { invoke } = await import('@tauri-apps/api/core');
 	await invoke('open_page', { address });
+}
+
+/** The system asks for a folder. Only the installed app can do this. */
+export async function pickFolder(): Promise<string | null> {
+	const { invoke } = await import('@tauri-apps/api/core');
+	return invoke('pick_folder');
 }
 
 /** In the app this reaches Rust through Tauri. The web build talks to crates/devserver. */
