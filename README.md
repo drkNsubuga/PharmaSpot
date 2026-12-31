@@ -86,4 +86,4 @@ Built with [Rust](https://www.rust-lang.org), [SQLite](https://sqlite.org), [Tau
 
 ## Licence
 
-Version 2.0 is free software under the [AGPL-3.0](LICENSE). Version 1.x stays under the MIT licence. It was adapted from [Store-POS](https://github.com/tngoman/Store-POS); 2.0 contains none of its code.
+Version 2.0 is free software under the [AGPL-3.0](LICENSE). Version 1.x stays under the MIT licence. It was adapted from [Store-POS](https://github.com/tngoman/Store-POS).
