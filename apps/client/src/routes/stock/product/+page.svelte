@@ -8,6 +8,8 @@
 	import { onScan } from '#lib/scanner.ts';
 	import { amount, money, parseMoney } from '#lib/shop.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
+	import type { Product } from '#lib/bindings/Product.ts';
+	import { picture, small, wantPicture } from '#lib/picture.svelte.ts';
 	import { sale } from '#lib/features/sell/sale.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
@@ -22,11 +24,28 @@
 	const blank = () => ({ name: '', strength: '', brand: '', form: 'tablet', shelf: '', low: '', zero: 'warn', code: page.url.searchParams.get('code') ?? '', price: '', strip: '10', stripPrice: '', box: '', boxPrice: '' });
 	let f = $state(blank());
 	let saved = $state('');
+	/** What is saved, and the new picture: base64, "" to remove, null to keep. */
+	let old = $state<Product | null>(null);
+	let fresh = $state<string | null>(null);
+	let pictureWrong = $state('');
+	let file = $state<HTMLInputElement>();
+	let over = $state(false);
+	const shownPicture = $derived(fresh ? `data:image/jpeg;base64,${fresh}` : fresh === null && old ? picture(old) : undefined);
+	$effect(() => {
+		if (old) wantPicture(old);
+	});
+	async function take(files: FileList | null | undefined) {
+		if (!files?.length) return;
+		const next = await small(files[0]);
+		pictureWrong = next ? '' : t('error_not_a_picture');
+		if (next) fresh = next;
+	}
 
 	onMount(() => {
 		if (id)
 			attempt(() => call('product', { id })).then((p) => {
 				if (!p) return;
+				old = p;
 				const [, strip, box] = p.units;
 				f = { name: p.name, strength: p.strength, brand: p.brand, form: p.form, shelf: p.shelf, low: String(p.low / (strip?.size ?? 1)), zero: p.zero_rule, code: p.barcodes[0] ?? '', price: amount(p.units[0].price), strip: String(strip?.size ?? ''), stripPrice: strip ? amount(strip.price) : '', box: String(box?.size ?? ''), boxPrice: box ? amount(box.price) : '' };
 			});
@@ -49,7 +68,7 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		const input = { id, name: f.name, strength: f.strength, form: f.form, brand: f.brand, shelf: f.shelf, low: Math.round(Number(f.low || 0) * (usual.name === 'Strip' ? usual.size : 1)), zero_rule: f.zero, units, barcodes: f.code ? [f.code] : [] };
+		const input = { id, name: f.name, strength: f.strength, form: f.form, brand: f.brand, shelf: f.shelf, low: Math.round(Number(f.low || 0) * (usual.name === 'Strip' ? usual.size : 1)), zero_rule: f.zero, units, barcodes: f.code ? [f.code] : [], picture: fresh };
 		const p = await attempt(() => asOwner(t('why_product'), () => call('save_product', { input })));
 		if (!p) return;
 		if (id) return goto(`/stock?id=${id}`);
@@ -59,12 +78,15 @@
 		}
 		saved = `${p.name} ${p.strength}`;
 		f = { ...blank(), form: f.form, strip: f.strip, code: '' };
+		fresh = null;
 	}
 </script>
 
 {#snippet text(label: string, key: 'name' | 'strength' | 'brand' | 'shelf' | 'code' | 'low', size: string, mode?: 'numeric')}
 	<label class="flex min-w-0 flex-col gap-1 {size}"><span class="text-sm font-semibold">{label}</span><input class="field" bind:value={f[key]} inputmode={mode} autocomplete="off" /></label>
 {/snippet}
+
+<svelte:window onpaste={(e) => take(e.clipboardData?.files)} />
 
 <Page title={id ? t('edit_product') : t('add_product')} sideLabel={t('preview')}>
 	{#if saved}<Note tone="good" title={t('product_saved', { name: ltr(saved) })} action={t('nav_receive')} onaction={() => goto('/receive')}>{t('product_saved_help')}</Note>{/if}
@@ -88,6 +110,16 @@
 		<div class="flex flex-1 flex-col gap-4 p-5 md:p-6">
 			<h2>{t('shelf_label')}</h2>
 			<div class="flex flex-col items-center gap-2 rounded-md border border-edge bg-white px-4 py-5 text-center text-[#14202e]"><b>{f.name ? ltr(`${f.name} ${f.strength}`) : t('medicine_name')}</b><span class="tracking-widest text-[#4b5a6d]">{ltr(f.code || '–')}</span><strong class="text-2xl">{money(usual.price)}</strong><span class="text-[#4b5a6d]">{t('per', { unit: usual.name.toLowerCase() })}</span></div>
+			<div class="flex flex-col gap-2">
+				<h2>{t('picture_optional')}</h2>
+				<input bind:this={file} type="file" accept="image/*" class="sr-only" tabindex="-1" aria-label={t('picture_choose')} onchange={(e) => { take(e.currentTarget.files); e.currentTarget.value = ''; }} />
+				<!-- Dropping is an extra: the button does the same. -->
+				<div role="group" aria-label={t('picture_optional')} ondragover={(e) => { e.preventDefault(); over = true; }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; take(e.dataTransfer?.files); }} class="flex flex-col items-center gap-3 rounded-xl border-[1.5px] border-dashed p-4 text-center {over ? 'border-brand bg-soft' : 'border-edge'}">
+					{#if shownPicture}<img src={shownPicture} alt={t('picture_of', { name: f.name || t('medicine_name') })} class="max-h-32 max-w-full rounded-lg bg-white object-contain" />{:else}<p class="text-muted">{t('picture_help')}</p>{/if}
+					<div class="flex flex-wrap justify-center gap-2"><Button onclick={() => file?.click()}>{shownPicture ? t('picture_change') : t('picture_choose')}</Button>{#if shownPicture}<Button kind="quiet" onclick={() => (fresh = '')}>{t('remove')}</Button>{/if}</div>
+				</div>
+				<FieldError id="picture-wrong" text={pictureWrong} />
+			</div>
 			<div class="mt-auto"><Button kind="main" type="submit" form="product" disabled={!f.name.trim() || !f.price || !!boxWrong} class="w-full">{t('save_product')}</Button></div>
 		</div>
 	{/snippet}

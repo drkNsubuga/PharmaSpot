@@ -18,6 +18,9 @@
 	});
 </script>
 
+<!-- A picture dropped beside its box must not replace the whole app. -->
+<svelte:window ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
+
 {#if failed}
 	<main class="m-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6"><h1>{t('cannot_open')}</h1><p>{t('cannot_open_help')}</p><p class="text-muted select-all">{failed}</p></main>
 {:else if app.ready}

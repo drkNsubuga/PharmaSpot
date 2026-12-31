@@ -10,7 +10,7 @@
 		"frontendDist": "../build"
 	},
 	"app": {
-		"windows": [{ "title": "PharmaSpot", "width": 1280, "height": 800, "minWidth": 360, "minHeight": 600 }],
+		"windows": [{ "title": "PharmaSpot", "width": 1280, "height": 800, "minWidth": 360, "minHeight": 600, "dragDropEnabled": false }],
 		"security": {
 			"csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
 		}

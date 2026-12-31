@@ -13,4 +13,8 @@ low: number,
 /**
  * "warn" or "block": what happens when the count says zero.
  */
-zero_rule: string, units: Array<Unit>, barcodes: Array<string>, };
+zero_rule: string, units: Array<Unit>, barcodes: Array<string>, 
+/**
+ * A new picture in base64, "" to remove it, or None to keep what is there.
+ */
+picture: string | null, };

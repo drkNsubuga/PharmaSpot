@@ -3,7 +3,7 @@
 //! 1.x kept each table in a text file with one JSON object per line. A later line with the same `_id` replaces an
 //! earlier one. A backup is a zip that holds `backup.zip` and its SHA-256.
 use crate::{
-    App, Error, Result, audit, new_id,
+    App, Error, Result, audit, new_id, picture,
     sale::share,
     settings,
     stock::{self, Move},
@@ -39,6 +39,7 @@ pub struct V1Summary {
     pub products: usize,
     pub sales: usize,
     pub sales_total: i64,
+    pub pictures: usize,
     pub first_at: Option<i64>,
     pub last_at: Option<i64>,
     pub notes: Vec<V1Note>,
@@ -53,6 +54,7 @@ struct Product {
     low: i64,
     expires: String,
     archived: bool,
+    picture: String,
 }
 
 struct Line {
@@ -73,7 +75,29 @@ struct Sale {
     lines: Vec<Line>,
 }
 
+/// Where the old pictures are. They are read one by one, because together they can be very large.
+pub enum Pictures {
+    Zip(Vec<u8>),
+    Folder(PathBuf),
+}
+
+/// Pictures still to be brought over: product and file name.
+pub struct Waiting {
+    from: Pictures,
+    list: Vec<(String, String)>,
+    all: usize,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct V1Picture {
+    pub content: String,
+    pub left: usize,
+    pub all: usize,
+}
+
 pub struct V1 {
+    from: Pictures,
     summary: V1Summary,
     products: Vec<Product>,
     sales: Vec<Sale>,
@@ -82,6 +106,7 @@ pub struct V1 {
 }
 
 const LARGEST: u64 = 1 << 30;
+const LARGEST_PICTURE: u64 = 20 << 20;
 
 fn unzip(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>> {
     let broken = |_| Error::new("v1_broken");
@@ -101,22 +126,44 @@ fn unzip(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>> {
 }
 
 /// The tables in a backup file, by name.
-fn from_backup(bytes: &[u8]) -> Result<HashMap<String, String>> {
-    let outer = unzip(bytes)?;
-    let inner = match (outer.get("backup.zip"), outer.get("sha256.txt")) {
+fn from_backup(bytes: &[u8]) -> Result<(HashMap<String, String>, Pictures)> {
+    let mut outer = unzip(bytes)?;
+    let (zip, inner) = match (outer.remove("backup.zip"), outer.get("sha256.txt")) {
         (Some(zip), Some(sum)) => {
-            let real: String = Sha256::digest(zip).iter().map(|b| format!("{b:02x}")).collect();
+            let real: String = Sha256::digest(&zip).iter().map(|b| format!("{b:02x}")).collect();
             if String::from_utf8_lossy(sum).trim() != real {
                 return Err(Error::new("v1_broken"));
             }
-            unzip(zip)?
+            let inner = unzip(&zip)?;
+            (zip, inner)
         }
         _ => return Err(Error::new("v1_broken")),
     };
     let table = |(name, content): (String, Vec<u8>)| {
         Some((name.strip_prefix("databases/")?.strip_suffix(".db")?.to_string(), String::from_utf8_lossy(&content).into_owned()))
     };
-    Ok(inner.into_iter().filter_map(table).collect())
+    Ok((inner.into_iter().filter_map(table).collect(), Pictures::Zip(zip)))
+}
+
+impl Pictures {
+    /// None when the file is missing or far too large. The name is a plain file name: `V1::read` checked it.
+    fn read(&self, name: &str) -> Option<Vec<u8>> {
+        let mut content = vec![];
+        match self {
+            Self::Folder(folder) => fs::File::open(folder.join(name)).ok()?.take(LARGEST_PICTURE + 1).read_to_end(&mut content).ok()?,
+            Self::Zip(zip) => {
+                let mut zip = zip::ZipArchive::new(Cursor::new(zip)).ok()?;
+                zip.by_name(&format!("uploads/{name}")).ok()?.take(LARGEST_PICTURE + 1).read_to_end(&mut content).ok()?
+            }
+        };
+        Some(content).filter(|c| !c.is_empty() && c.len() as u64 <= LARGEST_PICTURE)
+    }
+}
+
+/// Only a file directly in the folder: no path, no "..".
+fn file_name(v: &Value) -> String {
+    let name = plain(v);
+    if name.starts_with('.') || name.contains(['/', '\\', ':']) { String::new() } else { name }
 }
 
 fn from_folder(folder: &Path) -> Result<HashMap<String, String>> {
@@ -240,13 +287,14 @@ fn product(row: &Value, decimals: u8, notes: &mut Notes) -> Product {
         low: plain(&row["minStock"]).parse().unwrap_or(0).max(0),
         expires: month(&row["expirationDate"]),
         archived: false,
+        picture: file_name(&row["img"]),
         old_id,
         name,
     }
 }
 
 impl V1 {
-    fn read(tables: &HashMap<String, String>, shop: &settings::Shop, today: jiff::civil::Date) -> Result<Self> {
+    fn read(tables: &HashMap<String, String>, from: Pictures, shop: &settings::Shop, today: jiff::civil::Date) -> Result<Self> {
         let table = |name: &str| rows(tables.get(name).map_or("", String::as_str));
         if !tables.contains_key("inventory") {
             return Err(Error::new("v1_broken"));
@@ -296,6 +344,7 @@ impl V1 {
                         low: 0,
                         expires: String::new(),
                         archived: true,
+                        picture: String::new(),
                     });
                     products.len() - 1
                 });
@@ -340,12 +389,13 @@ impl V1 {
             shop: plain(&old["store"]),
             products: products.iter().filter(|p| !p.archived).count(),
             sales: sales.len(),
+            pictures: products.iter().filter(|p| !p.picture.is_empty()).count(),
             sales_total: sales.iter().map(|s| s.total).sum(),
             first_at: sales.first().map(|s| s.at),
             last_at: sales.last().map(|s| s.at),
             notes: notes.0,
         };
-        Ok(Self { summary, products, sales, phone: plain(&old["contact"]), footer: plain(&old["footer"]) })
+        Ok(Self { from, summary, products, sales, phone: plain(&old["contact"]), footer: plain(&old["footer"]) })
     }
 }
 
@@ -358,12 +408,16 @@ impl App {
     /// Reads 1.x and shows what would come over. Changes nothing. `file` is a backup in base64; without it, this
     /// looks for 1.x on this computer and answers None when it is not there.
     pub fn v1_read(&mut self, file: Option<String>) -> Result<Option<V1Summary>> {
-        let tables = match (file, &self.v1_folder) {
+        let (tables, pictures) = match (file, &self.v1_folder) {
             (Some(file), _) => from_backup(&base64::prelude::BASE64_STANDARD.decode(file).map_err(|_| Error::new("v1_broken"))?)?,
-            (None, Some(folder)) if folder.join("inventory.db").is_file() => from_folder(folder)?,
+            (None, Some(folder)) if folder.join("inventory.db").is_file() => {
+                // server/databases and uploads are both in the folder of 1.x.
+                let uploads = folder.ancestors().nth(2).unwrap_or(folder).join("uploads");
+                (from_folder(folder)?, Pictures::Folder(uploads))
+            }
             _ => return Ok(None),
         };
-        let v1 = V1::read(&tables, &settings::shop(&self.db)?, self.today()?)?;
+        let v1 = V1::read(&tables, pictures, &settings::shop(&self.db)?, self.today()?)?;
         let summary = v1.summary.clone();
         self.v1 = Some(v1);
         Ok(Some(summary))
@@ -431,7 +485,34 @@ impl App {
         audit(&tx, now, "moved_from_v1", &format!("{} products, {} sales", v1.summary.products, v1.summary.sales))?;
         tx.commit()?;
         self.search_index.take();
+        let list: Vec<_> = ids.into_iter().zip(v1.products).filter(|(_, p)| !p.picture.is_empty()).map(|(id, p)| (id, p.picture)).collect();
+        self.v1_pictures = Some(Waiting { from: v1.from, all: list.len(), list });
         Ok(v1.summary)
+    }
+
+    /// The next old picture as it was, for the screen to make small. None when there are no more.
+    pub fn v1_next_picture(&mut self) -> Result<Option<V1Picture>> {
+        self.require_owner()?;
+        let Some(waiting) = &mut self.v1_pictures else { return Ok(None) };
+        while let Some((_, name)) = waiting.list.last() {
+            if let Some(content) = waiting.from.read(name) {
+                let content = base64::prelude::BASE64_STANDARD.encode(content);
+                return Ok(Some(V1Picture { content, left: waiting.list.len(), all: waiting.all }));
+            }
+            waiting.list.pop();
+        }
+        self.v1_pictures = None;
+        Ok(None)
+    }
+
+    /// Saves the small version of the picture that `v1_next_picture` gave. Empty: it was not a picture, skip it.
+    pub fn v1_save_picture(&mut self, content: &str) -> Result<()> {
+        self.require_owner()?;
+        let next = self.v1_pictures.as_mut().and_then(|w| w.list.pop());
+        match next {
+            Some((product, _)) if !content.is_empty() => picture::save(&self.db, &product, content, self.now()),
+            _ => Ok(()),
+        }
     }
 }
 

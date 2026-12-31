@@ -22,7 +22,7 @@ PharmaSpot 2.0 brings over your products, prices, stock, expiry dates and old sa
 
 ![What will come over, before anything changes](images/move.png)
 
-If one part cannot be saved, nothing is saved. You never get half a shop.
+If one part cannot be saved, nothing is saved. You never get half a shop. Pictures follow afterwards, one by one, while you look around.
 
 ## After you move
 
@@ -38,11 +38,11 @@ Then improve your products when you have time. Choose one under **Stock**, then 
 
 | | |
 |---|---|
-| Products, prices, barcodes, stock, expiry dates | Yes |
+| Products, prices, barcodes, stock, expiry dates, pictures | Yes |
 | Old sales and receipts | Yes. Find them by their old number. You can refund them. |
 | Best sellers | Yes, counted from your old sales |
 | Phone number and message on the receipt | Yes |
-| Customers, categories, suppliers and pictures | Not yet. They stay in 1.x and in your backup. |
+| Customers, categories and suppliers | Not yet. They stay in 1.x and in your backup. |
 | Users and passwords | No. 2.0 has [the owner's PIN](owner.md) instead. |
 
 ## What is different

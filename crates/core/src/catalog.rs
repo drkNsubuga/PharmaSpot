@@ -1,5 +1,5 @@
 //! Products: saving, scanning and searching.
-use crate::{App, Error, Result, audit, new_id, settings, stock, time};
+use crate::{App, Error, Result, audit, new_id, picture, settings, stock, time};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -31,6 +31,9 @@ pub struct ProductInput {
     pub zero_rule: String,
     pub units: Vec<Unit>,
     pub barcodes: Vec<String>,
+    /// A new picture in base64, "" to remove it, or None to keep what is there.
+    #[serde(default)]
+    pub picture: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -54,6 +57,8 @@ pub struct Product {
     /// "", "soon", "low", "zero", "recount" or "expired".
     pub alert: String,
     pub months_left: Option<i32>,
+    /// Changes when the picture changes. 0: no picture.
+    pub picture: i64,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -77,26 +82,33 @@ fn text(s: &str) -> String {
 
 pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
     let mut p = db
-        .query_row("SELECT id, name, strength, form, brand, shelf, low, zero_rule, recount FROM product WHERE id = ?1", [id], |r| {
-            let recount: bool = r.get(8)?;
-            Ok(Product {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                strength: r.get(2)?,
-                form: r.get(3)?,
-                brand: r.get(4)?,
-                shelf: r.get(5)?,
-                low: r.get(6)?,
-                zero_rule: r.get(7)?,
-                units: vec![],
-                barcodes: vec![],
-                stock: 0,
-                batch: String::new(),
-                expires: String::new(),
-                alert: if recount { "recount".into() } else { String::new() },
-                months_left: None,
-            })
-        })
+        .query_row(
+            "SELECT id, name, strength, form, brand, shelf, low, zero_rule, recount,
+                    coalesce((SELECT at FROM product_picture WHERE product_id = product.id), 0)
+             FROM product WHERE id = ?1",
+            [id],
+            |r| {
+                let recount: bool = r.get(8)?;
+                Ok(Product {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    strength: r.get(2)?,
+                    form: r.get(3)?,
+                    brand: r.get(4)?,
+                    shelf: r.get(5)?,
+                    low: r.get(6)?,
+                    zero_rule: r.get(7)?,
+                    units: vec![],
+                    barcodes: vec![],
+                    stock: 0,
+                    batch: String::new(),
+                    expires: String::new(),
+                    alert: if recount { "recount".into() } else { String::new() },
+                    months_left: None,
+                    picture: r.get(9)?,
+                })
+            },
+        )
         .optional()?
         .ok_or_else(|| Error::new("no_product"))?;
     p.units = db
@@ -324,6 +336,9 @@ impl App {
                 return Err(Error::about("barcode_used", owner.trim()));
             }
             tx.execute("INSERT INTO product_barcode VALUES (?1, ?2, ?3)", (code, &id, unit))?;
+        }
+        if let Some(new) = &p.picture {
+            picture::save(&tx, &id, new, now)?;
         }
         audit(&tx, now, if p.id.is_some() { "product_changed" } else { "product_added" }, &format!("{name} {strength}"))?;
         let saved = find(&tx, &id, today)?;

@@ -1,4 +1,5 @@
 /** Ways a till can sell the wrong medicine or take the wrong money. The first prototype failed most of these. */
+import { fileURLToPath } from 'node:url';
 import { test, expect } from './till.ts';
 
 test('Enter on an empty search, or twice, adds nothing extra', async ({ till }) => {
@@ -377,4 +378,60 @@ test('the history of a product shows what left and what came', async ({ till, pa
 	await expect(details).toContainText('Sold');
 	await expect(details).toContainText('−\u20661 × strip');
 	await expect(details).not.toContainText('below zero');
+});
+
+test('a picture is made small, shown where people choose, and only the owner changes it', async ({ till, page }) => {
+	(till as { shop: string }).shop = `busy-${till.shop}`;
+	const photo = fileURLToPath(new URL('../../../docs/images/sell.png', import.meta.url));
+	const id = (await (await till.open(), till.core('search', { query: 'paracetamol', limit: 1 })))[0].id;
+	await till.open('/stock/product?id=' + id);
+	await expect(page.getByLabel('Medicine name')).toHaveValue('Paracetamol');
+	const choose = page.getByLabel('Choose a picture');
+	await choose.setInputFiles({ name: 'box.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+	await expect(page.getByRole('complementary')).toContainText('not a picture that PharmaSpot can open');
+	await choose.setInputFiles(photo);
+	await expect(page.getByRole('img', { name: 'Picture of Paracetamol' })).toBeVisible();
+	await till.press('Save product');
+	await till.pin();
+	await expect(page).toHaveURL(/\/stock\?id/);
+	await expect(page.getByRole('complementary').getByRole('img', { name: /Picture of .*Paracetamol/ })).toBeVisible();
+	const saved: string = (await till.core('pictures', { ids: [id] }))[id];
+	expect(saved).toMatch(/^data:image\/jpeg/);
+	expect(saved.length, 'a small file').toBeLessThan(40_000);
+
+	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
+	const tile = page.getByRole('list', { name: 'Sold most here' }).getByRole('button').first();
+	await expect(tile.locator('img')).toBeVisible();
+	await expect(tile, 'the name and strength are never replaced').toContainText('500 mg');
+	const others = page.getByRole('list', { name: 'Sold most here' }).getByRole('button').nth(1);
+	await expect(others.locator('img')).toHaveCount(0);
+
+	await till.open('/stock/product?id=' + id);
+	await till.press('Remove');
+	await till.press('Save product');
+	await till.pin();
+	await expect(page).toHaveURL(/\/stock\?id/);
+	expect(await till.core('pictures', { ids: [id] })).toEqual({});
+});
+
+test('a picture can be pasted or dropped', async ({ till, page }) => {
+	await till.open('/stock/product');
+	await page.getByLabel('Medicine name').fill('Balm');
+	const give = (how: 'paste' | 'drop') =>
+		page.evaluate(async (how) => {
+			const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 600 });
+			const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done));
+			const data = new DataTransfer();
+			data.items.add(new File([blob!], 'x.png', { type: 'image/png' }));
+			if (how === 'paste') window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data }));
+			else document.querySelector('[aria-label="Picture, optional"]')!.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+		}, how);
+	const picture = page.getByRole('img', { name: 'Picture of Balm' });
+	for (const how of ['paste', 'drop'] as const) {
+		await give(how);
+		await expect(picture, how).toBeVisible();
+		expect(await picture.evaluate((i: HTMLImageElement) => [i.naturalWidth, i.naturalHeight])).toEqual([320, 213]);
+		await till.press('Remove');
+		await expect(picture).toHaveCount(0);
+	}
 });
