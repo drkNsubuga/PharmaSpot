@@ -51,6 +51,10 @@ Did you make a mistake? Choose **Undo** beside the line. It stays in the list, c
 
 The owner sees every line at the cash-up, and on the [Reports](reports.md) page how much was paid from the drawer today.
 
+## Old cash-ups
+
+The owner finds every closed day again under **More**, [**History**](history.md#cash-ups).
+
 ## What is counted
 
 Only cash is counted here. Mobile money and card are in [Reports](reports.md).

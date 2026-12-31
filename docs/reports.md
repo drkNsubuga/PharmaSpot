@@ -11,7 +11,7 @@ Open **Reports** and type the owner's PIN. In a minute you know three things: wa
 - **Customers:** the number of sales today.
 - **Sold in time this month:** medicine that had two months or less before it expired. Without your care, some of it would be waste.
 
-Below, you see the last seven days, how customers paid, and the best sellers of today.
+Below, you see the last seven days, how customers paid, and the best sellers of today. For any other day, open [History](history.md).
 
 “No known cost” means that something was sold that never came in as a [delivery](deliveries.md). The real profit is then lower than shown.
 

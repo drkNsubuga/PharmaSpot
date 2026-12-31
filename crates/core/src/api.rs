@@ -76,6 +76,12 @@ impl App {
             "cash_approve" => out(self.cash_approve(&text("id")?, &text("note")?)?),
             "day_close" => out(self.day_close(arg(a, "counted")?, arg(a, "leave")?, &text("note")?)?),
             "report_today" => out(self.report_today()?),
+            "past_totals" => out(self.past_totals(&text("period")?, &text("from")?, &text("to")?)?),
+            "past_sales" => out(self.past_sales(&text("from")?, &text("to")?, arg(a, "after")?)?),
+            "past_sale" => out(self.past_sale(&text("id")?)?),
+            "past_cash_ups" => out(self.past_cash_ups(arg(a, "after")?)?),
+            "past_deliveries" => out(self.past_deliveries(arg(a, "after")?)?),
+            "past_changes" => out(self.past_changes(&text("kind")?, arg(a, "after")?)?),
             "backups" => out(self.backups()?),
             "backup_now" => {
                 let name = self.backup_now()?;

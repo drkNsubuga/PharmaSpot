@@ -95,6 +95,20 @@ pub struct Today {
 }
 
 impl App {
+    /// How customers paid from the first moment until the second, after refunds.
+    pub(crate) fn paid(&self, span: (i64, i64)) -> Result<Vec<Paid>> {
+        Ok(self
+            .db
+            .prepare(
+                "SELECT method, sum(amount) FROM (
+                   SELECT p.method, p.amount FROM sale s CROSS JOIN payment p ON s.id = p.sale_id WHERE s.at >= ?1 AND s.at < ?2
+                   UNION ALL SELECT method, -total FROM refund WHERE at >= ?1 AND at < ?2)
+                 GROUP BY method ORDER BY 2 DESC",
+            )?
+            .query_map(span, |r| Ok(Paid { method: r.get(0)?, amount: r.get(1)? }))?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn report_today(&mut self) -> Result<Today> {
         self.require_owner()?;
         let zone = settings::shop(&self.db)?.time_zone;
@@ -114,16 +128,7 @@ impl App {
         let span = time::day_bounds(today, &zone)?;
         let cost = one("SELECT coalesce(sum(l.cost), 0) FROM sale_line l JOIN sale s ON s.id = l.sale_id WHERE s.at >= ?1 AND s.at < ?2", span)?
             - one("SELECT coalesce(sum(l.cost), 0) FROM refund_line l JOIN refund r ON r.id = l.refund_id WHERE r.at >= ?1 AND r.at < ?2", span)?;
-        let paid = self
-            .db
-            .prepare(
-                "SELECT method, sum(amount) FROM (
-                   SELECT p.method, p.amount FROM sale s CROSS JOIN payment p ON s.id = p.sale_id WHERE s.at >= ?1 AND s.at < ?2
-                   UNION ALL SELECT method, -total FROM refund WHERE at >= ?1 AND at < ?2)
-                 GROUP BY method ORDER BY 2 DESC",
-            )?
-            .query_map(span, |r| Ok(Paid { method: r.get(0)?, amount: r.get(1)? }))?
-            .collect::<rusqlite::Result<_>>()?;
+        let paid = self.paid(span)?;
         let sales = net(span)?;
         let before = time::day_bounds(today - 7.days(), &zone)?;
         let that_day = one("SELECT count(*) FROM sale WHERE at >= ?1 AND at < ?2", before)?;
