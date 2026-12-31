@@ -167,7 +167,10 @@ impl App {
         let tx = self.db.transaction()?;
         let old = shop(&tx)?.decimals;
         if new.decimals != old {
-            let used: i64 = tx.query_row("SELECT (SELECT count(*) FROM sale) + (SELECT count(*) FROM stock_movement)", [], |r| r.get(0))?;
+            let used: i64 =
+                tx.query_row("SELECT (SELECT count(*) FROM sale) + (SELECT count(*) FROM stock_movement) + (SELECT count(*) FROM cash_move)", [], |r| {
+                    r.get(0)
+                })?;
             let step = 10_i64.pow(u32::from(new.decimals.abs_diff(old)));
             let (up, down) = if new.decimals > old { (step, 1) } else { (1, step) };
             let uneven: i64 = tx.query_row("SELECT count(*) FROM product_unit WHERE price % ?1 <> 0", [down], |r| r.get(0))?;

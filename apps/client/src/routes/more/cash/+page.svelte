@@ -1,4 +1,10 @@
+<script module lang="ts">
+	/** What was counted stays while somebody writes down a forgotten expense. */
+	let kept = { many: [] as string[], other: '' };
+</script>
+
 <script lang="ts">
+	import CashLines from '#lib/features/cash/CashLines.svelte';
 	import { call } from '#lib/core.ts';
 	import type { CashCheck } from '#lib/bindings/CashCheck.ts';
 	import { asOwner } from '#lib/owner.svelte.ts';
@@ -11,8 +17,11 @@
 	import Page from '#lib/ui/Page.svelte';
 
 	const list = notes();
-	let many = $state(list.map(() => ''));
-	let other = $state('');
+	let many = $state(list.map((_, i) => kept.many[i] ?? ''));
+	let other = $state(kept.other);
+	$effect(() => {
+		kept = { many: [...many], other };
+	});
 	let check = $state<CashCheck | null>(null);
 	let leave = $state(amount(app.shop?.float_amount ?? 0));
 	let note = $state('');
@@ -22,10 +31,14 @@
 	const gap = $derived(check ? counted - check.expected : 0);
 	const keep = $derived(parseMoney(leave));
 	const compare = async () => (check = await attempt(() => asOwner(t('why_cash'), () => call('cash_check', {}))));
-	const close = async () => (bank = await attempt(() => asOwner(t('why_cash'), () => call('day_close', { counted, leave: keep ?? 0, note }))));
+	async function close() {
+		bank = await attempt(() => asOwner(t('why_cash'), () => call('day_close', { counted, leave: keep ?? 0, note })));
+		if (bank !== null) [many, other] = [list.map(() => ''), '']; // the next count starts empty
+	}
 </script>
 
 <Page title={t('cash_up')}>
+	{#snippet tools()}<Button href="/more/drawer">{t('drawer')}</Button>{/snippet}
 	<div class="card overflow-x-auto">
 		<table class="rows">
 			<thead><tr><th scope="col">{t('notes_coins')}</th><th scope="col">{t('how_many')}</th><th scope="col">{t('amount')}</th></tr></thead>
@@ -43,10 +56,12 @@
 		{:else}
 			<div class="flex flex-1 flex-col gap-3 p-5 md:p-6">
 				<h2>{t('compared_sales')}</h2>
-				<dl class="grid grid-cols-2 gap-y-2 tabular-nums [&_dd]:text-end [&_dd]:font-bold [&_dt]:text-muted"><dt>{t('started_with')}</dt><dd>{money(check.float_amount)}</dd><dt>{t('cash_sales')}</dt><dd>{money(check.sales)}</dd><dt>{t('refunds')}</dt><dd>{money(-check.refunds)}</dd><dt>{t('should_be')}</dt><dd>{money(check.expected)}</dd><dt>{t('counted')}</dt><dd>{money(counted)}</dd></dl>
+				<dl class="grid grid-cols-2 gap-y-2 tabular-nums [&_dd]:text-end [&_dd]:font-bold [&_dt]:text-muted"><dt>{t('started_with')}</dt><dd>{money(check.float_amount)}</dd><dt>{t('cash_sales')}</dt><dd>{money(check.sales)}</dd><dt>{t('refunds')}</dt><dd>{money(-check.refunds)}</dd>{#if check.cash_in}<dt>{t('money_in')}</dt><dd>{money(check.cash_in)}</dd>{/if}{#if check.cash_out}<dt>{t('money_out')}</dt><dd>{money(-check.cash_out)}</dd>{/if}<dt>{t('should_be')}</dt><dd>{money(check.expected)}</dd><dt>{t('counted')}</dt><dd>{money(counted)}</dd></dl>
 				<p role="status" class="note font-bold {gap ? 'bg-warn-bg text-warn' : 'bg-good-bg text-good'}">{gap === 0 ? t('exactly_right') : gap < 0 ? t('short_by', { money: money(-gap) }) : t('over_by', { money: money(gap) })}</p>
+				{#if gap}<p class="text-muted">{t('drawer_missing')} <a href="/more/drawer" class="font-semibold text-brand underline underline-offset-4">{t('drawer_write')}</a></p>{/if}
 				{#if gap}<label class="flex flex-col gap-1"><span class="font-semibold">{t('what_happened')}</span><input class="field" bind:value={note} /></label>{/if}
 				<label class="flex items-center justify-between gap-3"><span>{t('leave_tomorrow')}</span><MoneyField class="w-40" bind:value={leave} /></label>
+				{#if check.moves.length}<div><h3 class="font-bold">{t('drawer')}</h3><CashLines moves={check.moves} /></div>{/if}
 				<div class="mt-auto flex flex-col gap-2.5"><Button kind="main" disabled={(gap !== 0 && !note.trim()) || keep === null || keep > counted} onclick={close}>{t('close_day')}</Button><Button onclick={() => (check = null)}>{t('count_again')}</Button></div>
 			</div>
 		{/if}

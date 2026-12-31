@@ -8,3 +8,4 @@ apps/client/src-tauri/gen
 .env*
 apps/client/.playwright-cli
 apps/client/build-test
+apps/client/static/licences.json

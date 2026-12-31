@@ -6,7 +6,11 @@ import type { Paid } from "./Paid";
 import type { Product } from "./Product";
 import type { Shelf } from "./Shelf";
 
-export type Today = { at: number, 
+export type Today = { 
+/**
+ * Paid from the drawer today, for expenses and suppliers.
+ */
+paid_out: number, at: number, 
 /**
  * After refunds.
  */

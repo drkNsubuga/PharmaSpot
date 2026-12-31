@@ -188,3 +188,45 @@ fn cash_up_and_the_report_agree_with_the_day() {
     s.sell(&p, 1, 1);
     assert_eq!(s.ok("cash_check", json!({}))["expected"], 2000);
 }
+
+#[test]
+fn money_in_and_out_of_the_drawer_is_explained_at_the_cash_up() {
+    let mut s = Shop::new();
+    let p = s.product("Paracetamol", "500 mg");
+    s.receive(&p, "P1", "05/2028", 10, 6500);
+    s.sell(&p, 2, 1); // 9,000 in cash
+    let line = |kind: &str, amount: i64, note: &str| json!({"input": {"id": id(), "kind": kind, "amount": amount, "note": note}});
+
+    // The cashier is alone: no PIN, but always a reason.
+    assert_eq!(s.err("cash_move", line("expense", 1000, " ")), "reason_needed");
+    assert_eq!(s.err("cash_move", line("expense", 0, "Soap")), "bad_request");
+    assert_eq!(s.err("cash_move", line("expense", -500, "Soap")), "bad_request");
+    assert_eq!(s.err("cash_move", line("gift", 500, "Soap")), "bad_request");
+    let soap = line("expense", 1000, "Soap");
+    s.ok("cash_move", soap.clone());
+    s.ok("cash_move", soap.clone()); // pressed twice
+    s.ok("cash_move", line("change", 5000, ""));
+    let wrong = line("supplier", 7000, "Typed one zero too many");
+    s.ok("cash_move", wrong.clone());
+    s.ok("cash_undo", json!({"id": wrong["input"]["id"]}));
+    assert_eq!(s.err("cash_undo", json!({"id": wrong["input"]["id"]})), "already_done");
+    s.ok("cash_move", line("supplier", 700, ""));
+
+    let list = s.ok("cash_moves", json!({}));
+    let seen: Vec<_> = list.as_array().unwrap().iter().map(|m| (m["amount"].as_i64().unwrap(), m["undone"].as_bool().unwrap())).collect();
+    assert_eq!(seen, [(-700, false), (-7000, true), (5000, false), (-1000, false)], "a mistake stays visible");
+    assert!(s.app.execute_raw("DELETE FROM cash_move").is_err());
+    assert!(s.app.execute_raw("UPDATE cash_move SET amount = -1").is_err());
+
+    assert_eq!(s.err("cash_check", json!({})), "owner_needed", "a cashier never sees what should be there");
+    s.owner();
+    let c = s.ok("cash_check", json!({}));
+    assert_eq!((c["cash_in"].as_i64(), c["cash_out"].as_i64(), c["expected"].as_i64()), (Some(5000), Some(1700), Some(12_300)));
+    assert_eq!(s.ok("report_today", json!({}))["paid_out"], 1700);
+    s.ok("day_close", json!({"counted": 12_300, "leave": 2000, "note": ""}));
+
+    // The next day starts clean, and what was compared stays as it was.
+    assert_eq!(s.ok("cash_moves", json!({})), json!([]));
+    assert_eq!(s.err("cash_undo", json!({"id": soap["input"]["id"]})), "already_done");
+    assert_eq!(s.ok("cash_check", json!({}))["expected"], 2000);
+}

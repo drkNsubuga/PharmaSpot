@@ -2,7 +2,7 @@
 
 Open **More**, then **Help and about**.
 
-![The page Help and about: your version, help, and who makes PharmaSpot](images/help.png)
+![The page Help and about: your version, help, and the licence](images/help.png)
 
 ## New versions
 
@@ -34,6 +34,6 @@ The pages open in your browser. To write there, you need a free GitHub account.
 
 Did you find a security problem? Please [report it privately](https://github.com/drkNsubuga/PharmaSpot/security/advisories/new).
 
-## Who makes PharmaSpot
+## About PharmaSpot
 
-The page also shows who develops PharmaSpot, its licence, and where to find the source code.
+PharmaSpot is developed and maintained by Patterns Digital Limited. It is free software under the [AGPL-3.0](https://github.com/drkNsubuga/PharmaSpot/blob/main/LICENSE). Choose **Licences** to read this licence and those of all open-source software inside PharmaSpot. This works without internet.
