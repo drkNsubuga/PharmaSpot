@@ -48,7 +48,7 @@ Before contributing, check the [issue tracker](https://github.com/drkNsubuga/Pha
    git push origin feature/your-feature
    ```
 
-5. Open a pull request against the `main` branch of the original repository.
+5. Open a pull request against the `1.x` branch (security fixes only) of the original repository.
 
 ## Coding Guidelines
 
