@@ -33,6 +33,7 @@ for (const path of PAGES)
 		await till.open(path, 'ar');
 		if (OWNER.includes(path)) await page.locator('dialog input').pressSequentially('2468');
 		await expect(page.locator('main h1')).toBeAttached();
+		await page.waitForLoadState('networkidle'); // the products too, not only the empty page
 		await page.waitForTimeout(300);
 		expect(await forgotten(till)).toEqual([]);
 	});
@@ -64,6 +65,7 @@ test('a cashier chooses a language, sells, and the choice stays', async ({ till,
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Plus');
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 	await till.click(page.getByRole('link', { name: 'Vendre', exact: true }));
+	await expect(till.cart()).toBeVisible();
 	await till.scan('8901004');
 	await expect(till.cart()).toContainText('Plaquette');
 	await expect(page.getByRole('main'), 'one month, in the right form').toContainText('Expire dans 1 mois');

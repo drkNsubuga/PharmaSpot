@@ -19,9 +19,9 @@ test('the evening page says what to do, and doing it takes the job away', async 
 	const side = page.getByRole('complementary');
 	await till.click(side.getByRole('button', { name: /Throw away batch .*H31/ }));
 	await expect(side).toContainText('Follow the rules for medicine waste');
-	await till.click(side.getByRole('button', { name: /Throw away .*11 × tube/ }));
+	await till.click(side.getByRole('button', { name: /Throw away .*11 × .?tube/ }));
 	await expect(side).toContainText('Thrown away');
-	await expect(side).toContainText('−⁦11 × tube 15 g');
+	await expect(side).toContainText(/−.?11 × .?tube 15 g/);
 	await till.click(page.getByRole('link', { name: 'Reports', exact: true }));
 	await expect(jobs).toBeVisible();
 	await expect(jobs).not.toContainText('Hydrocortisone');

@@ -14,7 +14,8 @@ export function onScan(use: (code: string) => void): () => void {
 
 	function key(e: KeyboardEvent) {
 		if (e.ctrlKey || e.altKey || e.metaKey) return;
-		if (e.timeStamp - last > FASTEST_PERSON_MS) {
+		// After Enter a new scan starts, however fast it follows: the cursor may be in another field by then.
+		if (!code || e.timeStamp - last > FASTEST_PERSON_MS) {
 			code = '';
 			field = e.target instanceof HTMLInputElement ? e.target : null;
 			before = field?.value ?? '';

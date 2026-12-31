@@ -39,6 +39,20 @@ test('a scan works wherever the cursor is and never changes a field', async ({ t
 	await expect(till.total()).toContainText('31,000');
 });
 
+test('two scans right after each other do not change a field, even if the cursor moved', async ({ till, page }) => {
+	await till.open();
+	await till.press(/Paracetamol/);
+	const qty = page.getByLabel('Quantity of \u2066Paracetamol 500 mg\u2069');
+	await expect(qty).toHaveValue('1');
+	await till.button(/^One more/).focus();
+	await qty.evaluate((box) => window.addEventListener('keydown', (e) => e.key === 'Enter' && box.focus(), true));
+	await till.scan('8901003');
+	await till.scan('8901012');
+	await expect(till.cart()).toContainText('Salbutamol');
+	await expect(till.cart()).toContainText('Artemether');
+	await expect(qty).toHaveValue('1');
+});
+
 test('scanning during payment goes back to the sale, so nothing is missed', async ({ till }) => {
 	await till.open();
 	await till.scan('8901010');
