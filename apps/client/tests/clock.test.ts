@@ -79,3 +79,18 @@ for (const width of [1366, 380])
 				expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
 			}
 		});
+
+test('a date that jumps while a page is loading still ends in the question', async ({ till, page }) => {
+	let jumped = false;
+	await page.route('**/call', async (route) => {
+		if (!jumped && route.request().postDataJSON().name !== 'status') {
+			jumped = true;
+			await clock(till, 300);
+		}
+		await route.continue();
+	});
+	await till.open();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Is this date right?');
+	await till.press('Yes, the date is right');
+	await expect(till.button(/Paracetamol/), 'the page loads after the answer').toBeVisible();
+});

@@ -2,6 +2,7 @@
 	import '../app.css';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { isCoreError } from '#lib/core.ts';
 	import { app } from '#lib/shop.svelte.ts';
 	import { current, t } from '#lib/text.svelte.ts';
 	import PrintedReceipt from '#lib/features/sell/PrintedReceipt.svelte';
@@ -20,6 +21,8 @@
 
 	// The date can become wrong or right at any time, for example after the computer slept.
 	const look = () => app.ready && app.checkClock().catch(() => {});
+	/** What was loading when the date jumped loads again after the answer, so its refusal is not a mistake. */
+	const asked = (e: PromiseRejectionEvent) => isCoreError(e.reason) && e.reason.code === 'clock_ahead' && e.preventDefault();
 	$effect(() => {
 		const timer = setInterval(look, app.clock ? 3000 : 300_000);
 		window.addEventListener('clock_ahead', look);
@@ -31,7 +34,7 @@
 </script>
 
 <!-- A picture dropped beside its box must not replace the whole app. -->
-<svelte:window onfocus={look} ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
+<svelte:window onfocus={look} onunhandledrejection={asked} ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
 
 {#if failed}
 	<main class="m-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6"><h1>{t('cannot_open')}</h1><p>{t('cannot_open_help')}</p><p class="text-muted select-all">{failed}</p></main>
