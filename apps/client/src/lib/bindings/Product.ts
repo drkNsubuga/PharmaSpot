@@ -3,6 +3,10 @@ import type { Unit } from "./Unit";
 
 export type Product = { id: string, name: string, strength: string, form: string, brand: string, shelf: string, low: number, zero_rule: string, units: Array<Unit>, barcodes: Array<string>, 
 /**
+ * Barcodes that sell another pack than the usual one, with the size of that pack.
+ */
+scans: { [key in string]: number }, 
+/**
  * Base units that may be sold. Can be below zero.
  */
 stock: number, 

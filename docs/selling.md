@@ -28,6 +28,8 @@ In **Current sale**, choose whether you sell a tablet, a strip or a box. Then us
 
 For 15 loose capsules, choose **Capsule** and type 15.
 
+A scan adds one strip, or one piece when there are no strips. If boxes have their own barcode, a scan can also [add a whole box](products.md#several-barcodes).
+
 Went wrong? **Undo** takes back the last step. **−** on a quantity of 1 removes the product.
 
 ## A barcode PharmaSpot does not know

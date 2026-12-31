@@ -149,6 +149,9 @@ fn products(e: &ExportInput, db: &Connection, decimals: u8, today: Date) -> Resu
         let pack = |name: &str| p.units.iter().skip(1).find(|u| u.name == name);
         let size = |u: Option<&Unit>| u.map_or(Out::Empty, |u| Out::Count(u.size));
         let price = |u: Option<&Unit>| u.map_or(Out::Empty, |u| Out::Money(u.price));
+        // A barcode that sells another pack than the usual one says so, or a box would be sold as a strip in the next shop.
+        let scanned = |code: &String| p.scans.get(code).and_then(|size| p.units.iter().find(|u| u.size == *size));
+        let barcodes: Vec<String> = p.barcodes.iter().map(|c| scanned(c).map_or(c.clone(), |u| format!("{c} ({})", e.word(&u.name)))).collect();
         book.row(&[
             p.name.clone().into(),
             p.strength.clone().into(),
@@ -156,7 +159,7 @@ fn products(e: &ExportInput, db: &Connection, decimals: u8, today: Date) -> Resu
             p.brand.clone().into(),
             p.shelf.clone().into(),
             Out::Count(p.low),
-            p.barcodes.join("; ").into(),
+            barcodes.join("; ").into(),
             e.word(&p.units[0].name).into(),
             Out::Money(p.units[0].price),
             size(pack("Strip")),

@@ -33,7 +33,7 @@ Only the name and the price of a single unit are needed.
 |---|---|
 | **Medicine name**, **Strength**, **Form**, **Brand**, **Shelf** | As under [Products](products.md). The form is Tablet, Capsule, Syrup, Cream, Injection, Inhaler, Sachet or Other. |
 | **Warn below (single units)** | You get a warning when fewer than this are left. Count tablets here, not strips. |
-| **Barcode** | Several with a semicolon between them. |
+| **Barcode** | Several with a semicolon between them. Does one of them sell a box? Type the pack behind it: 6009000000011; 6009000000028 (Box). |
 | **Single unit** | The smallest thing you sell, such as Tablet or Bottle. Empty: the usual one for the form. |
 | **Price of a single unit** | The price of one tablet or one bottle. |
 | **Units in a strip**, **Price of a strip** | Leave the price empty if you do not sell strips. |

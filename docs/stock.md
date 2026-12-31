@@ -4,7 +4,7 @@ Open **Stock** to see what you have, where it stands and what needs attention.
 
 ![The Stock page with the details of one product](images/stock.png)
 
-Choose a product to see its batches and everything that changed its stock: deliveries, sales, returns and counts.
+Scan a box, or choose a product, to see its batches and everything that changed its stock: deliveries, sales, returns and counts.
 
 **In stock** shows what you can sell. When expired packs are still on the shelf, they stand below it in red.
 

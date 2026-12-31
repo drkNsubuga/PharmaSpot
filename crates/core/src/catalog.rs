@@ -3,6 +3,7 @@ use crate::{App, Error, Result, audit, new_id, picture, settings, stock, time, v
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -31,6 +32,9 @@ pub struct ProductInput {
     pub zero_rule: String,
     pub units: Vec<Unit>,
     pub barcodes: Vec<String>,
+    /// Barcodes that sell another pack than the usual one, with the size of that pack. None keeps what is there.
+    #[serde(default)]
+    pub scans: Option<BTreeMap<String, i64>>,
     /// A new picture in base64, "" to remove it, or None to keep what is there.
     #[serde(default)]
     pub picture: Option<String>,
@@ -52,6 +56,8 @@ pub struct Product {
     pub zero_rule: String,
     pub units: Vec<Unit>,
     pub barcodes: Vec<String>,
+    /// Barcodes that sell another pack than the usual one, with the size of that pack.
+    pub scans: BTreeMap<String, i64>,
     /// Base units that may be sold. Can be below zero.
     pub stock: i64,
     /// Base units that are out of date and still on the shelf.
@@ -89,6 +95,41 @@ pub fn unit_now(units: &[Unit], unit: usize, size: i64) -> Option<usize> {
     }
 }
 
+/// The pack that a scan sells when nobody chose one: the strip, or one piece. Never a whole box by surprise.
+fn usual(units: &[Unit]) -> usize {
+    usize::from(units.get(1).is_some_and(|u| u.name != "Box"))
+}
+
+/// Barcodes that sell another pack than the usual one.
+fn scans(db: &Connection, id: &str, units: &[Unit]) -> Result<BTreeMap<String, usize>> {
+    let all: Vec<(String, i64)> = db
+        .prepare_cached("SELECT code, unit_pos FROM product_barcode WHERE product_id = ?1")?
+        .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(all.into_iter().map(|(code, pos)| (code, pos as usize)).filter(|(_, pos)| *pos != usual(units) && *pos < units.len()).collect())
+}
+
+/// A long number without its zeros in front. Old PharmaSpot versions saved 0012345678905 as 12345678905, and scanners
+/// differ in the zeros they send.
+pub fn long_number(code: &str) -> Option<&str> {
+    let short = code.trim_start_matches('0');
+    (short.len() >= 7 && short.bytes().all(|b| b.is_ascii_digit())).then_some(short)
+}
+
+/// The other product that a barcode belongs to, also when it was written with more or fewer zeros in front.
+fn barcode_owner(db: &Connection, code: &str, id: &str) -> Result<Option<String>> {
+    let zeros = long_number(code).map(|short| (0..=14_usize.saturating_sub(short.len())).map(|n| "0".repeat(n) + short).collect());
+    let mut find = db.prepare_cached(
+        "SELECT trim(p.name || ' ' || p.strength) FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE code = ?1 AND p.id <> ?2",
+    )?;
+    for same in [vec![code.to_string()], zeros.unwrap_or_default()].concat() {
+        if let Some(owner) = find.query_row([&same, id], |r| r.get(0)).optional()? {
+            return Ok(Some(owner));
+        }
+    }
+    Ok(None)
+}
+
 /// What search needs to know about a product, kept in memory.
 pub struct Entry {
     id: String,
@@ -97,8 +138,22 @@ pub struct Entry {
     words: Vec<String>,
 }
 
-fn text(s: &str) -> String {
+pub fn text(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn units(db: &Connection, id: &str) -> Result<Vec<Unit>> {
+    Ok(db
+        .prepare_cached("SELECT name, size, price FROM product_unit WHERE product_id = ?1 ORDER BY pos")?
+        .query_map([id], |r| Ok(Unit { name: r.get(0)?, size: r.get(1)?, price: r.get(2)? }))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+fn barcodes(db: &Connection, id: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached("SELECT code FROM product_barcode WHERE product_id = ?1 ORDER BY code")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
@@ -121,6 +176,7 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
                     zero_rule: r.get(7)?,
                     units: vec![],
                     barcodes: vec![],
+                    scans: BTreeMap::new(),
                     stock: 0,
                     expired_stock: 0,
                     recalled_stock: 0,
@@ -137,14 +193,9 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
         )
         .optional()?
         .ok_or_else(|| Error::new("no_product"))?;
-    p.units = db
-        .prepare_cached("SELECT name, size, price FROM product_unit WHERE product_id = ?1 ORDER BY pos")?
-        .query_map([id], |r| Ok(Unit { name: r.get(0)?, size: r.get(1)?, price: r.get(2)? }))?
-        .collect::<rusqlite::Result<_>>()?;
-    p.barcodes = db
-        .prepare_cached("SELECT code FROM product_barcode WHERE product_id = ?1 ORDER BY code")?
-        .query_map([id], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
+    p.units = units(db, id)?;
+    p.barcodes = barcodes(db, id)?;
+    p.scans = scans(db, id, &p.units)?.into_iter().map(|(code, pos)| (code, p.units[pos].size)).collect();
     let state = stock::state(db, id, today)?;
     p.stock = state.sellable;
     p.expired_stock = state.expired;
@@ -167,6 +218,45 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
     p.batch = state.next_batch;
     p.expires = state.next_expires;
     Ok(p)
+}
+
+/// Each barcode of a product, and the pack it sells. None: the usual one.
+type Before = BTreeMap<String, Option<Unit>>;
+
+fn packs_scanned(db: &Connection, id: &str) -> Result<Before> {
+    let units = units(db, id)?;
+    let special = scans(db, id, &units)?;
+    Ok(barcodes(db, id)?.into_iter().map(|code| (code.clone(), special.get(&code).map(|pos| units[*pos].clone()))).collect())
+}
+
+/// Writes the barcodes of a product whose packs are already saved. `before`: from `packs_scanned`, before anything changed.
+fn save_barcodes(db: &Connection, id: &str, p: &ProductInput, before: &Before) -> Result<()> {
+    let mut done: Vec<&str> = vec![];
+    for code in p.barcodes.iter().map(|c| c.trim()).filter(|c| !c.is_empty()) {
+        if done.iter().any(|d| *d == code || long_number(d).is_some_and(|n| long_number(code) == Some(n))) {
+            continue; // twice in the list
+        }
+        // What came over from 1.x may already be the same except for the zeros. That must not stop a new price.
+        if !before.contains_key(code)
+            && let Some(owner) = barcode_owner(db, code, id)?
+        {
+            return Err(Error::about("barcode_used", owner));
+        }
+        let pack = match &p.scans {
+            Some(chosen) => match chosen.get(code) {
+                Some(size) => p.units.iter().position(|u| u.size == *size).ok_or_else(|| Error::new("bad_request"))?,
+                None => usual(&p.units),
+            },
+            None => {
+                let old = before.get(code).cloned().flatten();
+                old.and_then(|o| p.units.iter().position(|u| u.size == o.size).or_else(|| p.units.iter().position(|u| u.name == o.name)))
+                    .unwrap_or(usual(&p.units))
+            }
+        };
+        db.execute("INSERT INTO product_barcode VALUES (?1, ?2, ?3)", (code, id, pack as i64))?;
+        done.push(code);
+    }
+    Ok(())
 }
 
 /// Lower case, without accents that people leave out when typing.
@@ -220,7 +310,7 @@ fn nearly(typed: &str, word: &str) -> bool {
 }
 
 /// Another product on sale that is the same medicine.
-fn twin(db: &Connection, id: &str, name: &str, strength: &str, form: &str, brand: &str) -> Result<Option<String>> {
+pub fn twin(db: &Connection, id: &str, name: &str, strength: &str, form: &str, brand: &str) -> Result<Option<String>> {
     let found: Option<String> = db
         .query_row(
             "SELECT name || ' ' || strength FROM product WHERE lower(name) = lower(?1)
@@ -368,16 +458,12 @@ impl App {
         Ok(Scanned { product: self.product(&id)?, unit })
     }
 
-    /// Old PharmaSpot versions saved 0012345678905 as 12345678905, and scanners differ in the zeros they send.
-    /// Long numbers are therefore the same with and without zeros in front, if exactly one product fits.
+    /// Long numbers are the same with and without zeros in front, if exactly one product fits.
     fn without_zeros(&self, code: &str) -> Result<Option<(String, usize)>> {
-        let short = code.trim_start_matches('0');
-        if short.len() < 7 || !short.bytes().all(|b| b.is_ascii_digit()) {
-            return Ok(None);
-        }
+        let Some(short) = long_number(code) else { return Ok(None) };
         let found: Vec<(String, usize)> = self
             .db
-            .prepare_cached("SELECT product_id, unit_pos FROM product_barcode WHERE ltrim(code, '0') = ?1 LIMIT 2")?
+            .prepare_cached("SELECT DISTINCT product_id, unit_pos FROM product_barcode WHERE ltrim(code, '0') = ?1 LIMIT 2")?
             .query_map([short], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?
             .collect::<rusqlite::Result<_>>()?;
         Ok(if found.len() == 1 { found.into_iter().next() } else { None })
@@ -422,24 +508,13 @@ impl App {
              ON CONFLICT (id) DO UPDATE SET unchecked = 0, name = ?2, strength = ?3, form = ?4, brand = ?5, shelf = ?6, low = ?7, zero_rule = ?8",
             (&id, &name, &strength, p.form.trim(), &text(&p.brand), p.shelf.trim(), p.low, &p.zero_rule, now, by_staff),
         )?;
+        let before = packs_scanned(tx, &id)?;
         tx.execute("DELETE FROM product_unit WHERE product_id = ?1", [&id])?;
         tx.execute("DELETE FROM product_barcode WHERE product_id = ?1", [&id])?;
         for (pos, u) in p.units.iter().enumerate() {
             tx.execute("INSERT INTO product_unit VALUES (?1, ?2, ?3, ?4, ?5)", (&id, pos as i64, u.name.trim(), u.size, u.price))?;
         }
-        // A scan adds the strip if there is one: the usual thing to sell.
-        let unit = if p.units.len() > 1 { 1 } else { 0 };
-        for code in p.barcodes.iter().map(|c| c.trim()).filter(|c| !c.is_empty()) {
-            let owner: Option<String> = tx
-                .query_row("SELECT p.name || ' ' || p.strength FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE code = ?1", [code], |r| {
-                    r.get(0)
-                })
-                .optional()?;
-            if let Some(owner) = owner {
-                return Err(Error::about("barcode_used", owner.trim()));
-            }
-            tx.execute("INSERT INTO product_barcode VALUES (?1, ?2, ?3)", (code, &id, unit))?;
-        }
+        save_barcodes(tx, &id, p, &before)?;
         if let Some(new) = &p.picture {
             picture::save(tx, &id, new, now)?;
         }

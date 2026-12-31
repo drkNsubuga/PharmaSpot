@@ -2,7 +2,7 @@
 //! Products that are already there stay as they are, so the same file twice changes nothing.
 use crate::{
     App, Error, Result, audit,
-    catalog::{ProductInput, Unit},
+    catalog::{ProductInput, Unit, long_number},
     settings,
     sheet::{self, Cell, Row},
     stock::{self, Move},
@@ -13,7 +13,7 @@ use base64::Engine;
 use jiff::civil::Date;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use ts_rs::TS;
 
 /// What a column can hold. The screen has a text for each.
@@ -216,6 +216,11 @@ fn is_named(text: &str, key: &str, names: &str) -> bool {
 fn key(name: &str, strength: &str, form: &str, brand: &str) -> String {
     let squeeze = |s: String| s.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase();
     format!("{}\n{}\n{}", squeeze(format!("{name}{strength}")), squeeze(form.into()), squeeze(brand.into()))
+}
+
+/// Long numbers are one barcode, with or without zeros in front.
+fn same_code(code: &str) -> String {
+    long_number(code).unwrap_or(code).to_string()
 }
 
 /// Digits in minor units. More decimals than the currency has are refused, never rounded.
@@ -438,7 +443,8 @@ impl Taker<'_> {
         n.filter(|n| *n <= most).or_else(|| n.and_then(|n| self.wrong("too_much", n.to_string())))
     }
 
-    fn barcodes(&mut self) -> Vec<String> {
+    /// With the pack that a barcode sells, when it stands behind it: "8901234 (Box)".
+    fn barcodes(&mut self, base: &str) -> Vec<(String, Option<String>)> {
         let text = self.text("barcode", 300);
         // Excel shows long numbers as 8.90123E+12, and forgets everything after 15 digits.
         let lost = match self.cell("barcode") {
@@ -448,12 +454,17 @@ impl Taker<'_> {
         if lost {
             return self.wrong("barcode_lost", text).unwrap_or_default();
         }
-        let mut codes: Vec<String> = vec![];
-        for code in text.split([';', ',']) {
+        let mut codes: Vec<(String, Option<String>)> = vec![];
+        for part in text.split([';', ',']) {
+            let behind = part.trim().strip_suffix(')').and_then(|p| p.rsplit_once('('));
+            let known = behind.and_then(|(code, pack)| {
+                Some((code, self.pack_named(pack).or_else(|| (pack.trim().to_lowercase() == base.to_lowercase()).then(|| base.into()))?))
+            });
+            let (code, pack) = known.map_or((part, None), |(code, pack)| (code, Some(pack)));
             let digits = code.chars().all(|c| c.is_ascii_digit() || c == ' ');
             let code = if digits { code.replace(' ', "") } else { code.trim().to_string() };
-            if !["", "0", "-", "NONE", "N/A", "NAN", "NULL"].contains(&code.to_uppercase().as_str()) && !codes.contains(&code) {
-                codes.push(code);
+            if !["", "0", "-", "NONE", "N/A", "NAN", "NULL"].contains(&code.to_uppercase().as_str()) && codes.iter().all(|c| c.0 != code) {
+                codes.push((code, pack));
             }
         }
         codes
@@ -461,8 +472,12 @@ impl Taker<'_> {
 
     fn pack(&mut self, field: &str) -> String {
         let text = self.text(field, 40);
-        let known = self.sheet.means(&text, |k| PACKS.iter().any(|p| p.0 == k));
-        known.or_else(|| PACKS.iter().find(|p| is_named(&text, p.0, p.1)).map(|p| p.0.into())).unwrap_or(text)
+        self.pack_named(&text).unwrap_or(text)
+    }
+
+    fn pack_named(&self, text: &str) -> Option<String> {
+        let known = self.sheet.means(text, |k| PACKS.iter().any(|p| p.0 == k));
+        known.or_else(|| PACKS.iter().find(|p| is_named(text, p.0, p.1)).map(|p| p.0.into()))
     }
 
     /// One of a few words. None when the cell is empty.
@@ -523,7 +538,15 @@ impl Taker<'_> {
         }
 
         let low = self.count("low", MOST_UNITS);
-        let barcodes = self.barcodes();
+        let codes = self.barcodes(&sizes[0].0);
+        let mut scans = BTreeMap::new();
+        for (code, pack) in codes.iter().filter_map(|(code, pack)| Some((code, pack.as_ref()?))).filter(|_| !units.is_empty()) {
+            match units.iter().find(|u| u.name == *pack) {
+                Some(u) => drop(scans.insert(code.clone(), u.size)),
+                None => self.wrong(if sizes.iter().any(|s| s.0 == *pack) { "price_needed" } else { "size_needed" }, pack.clone()).unwrap_or_default(),
+            }
+        }
+        let barcodes = codes.into_iter().map(|c| c.0).collect();
         let (code, cost) = (self.text("batch", 60).to_uppercase(), self.money("cost"));
         let expires = match self.cell("expires").clone() {
             Cell::Empty => String::new(),
@@ -545,6 +568,7 @@ impl Taker<'_> {
                 zero_rule: if zero.is_empty() { "warn".into() } else { zero.clone() },
                 units,
                 barcodes,
+                scans: Some(scans),
                 vat,
                 ..ProductInput::default()
             },
@@ -613,7 +637,7 @@ impl Sheet {
         // Barcodes in the shop, and later those of the file.
         let mut codes: HashMap<String, String> = db
             .prepare("SELECT code, trim(p.name || ' ' || p.strength) FROM product_barcode b JOIN product p ON p.id = b.product_id")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .query_map([], |r| Ok((same_code(&r.get::<_, String>(0)?), r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
 
         // Several rows can be one product: one row for each batch.
@@ -699,12 +723,12 @@ fn merge(group: &mut [Line], codes: &mut HashMap<String, String>) -> Vec<SheetBa
     }
     let name = first.name();
     for code in &first.input.barcodes {
-        if let Some(other) = codes.get(code) {
+        if let Some(other) = codes.get(&same_code(code)) {
             first.problems.push(("barcode_used", other.clone()));
         }
     }
     for code in &first.input.barcodes {
-        codes.entry(code.clone()).or_insert_with(|| name.clone());
+        codes.entry(same_code(code)).or_insert_with(|| name.clone());
     }
     for l in others.iter_mut() {
         let (a, b) = (&first.input, &l.input);
@@ -712,7 +736,7 @@ fn merge(group: &mut [Line], codes: &mut HashMap<String, String>) -> Vec<SheetBa
             && l.low.is_none_or(|low| Some(low) == first.low)
             && (l.zero.is_empty() || l.zero == first.zero)
             && (b.vat.is_none() || b.vat == a.vat)
-            && (b.barcodes.is_empty() || b.barcodes == a.barcodes)
+            && (b.barcodes.is_empty() || (b.barcodes == a.barcodes && (b.units.is_empty() || b.scans == a.scans)))
             && (b.units.is_empty() || b.units.iter().map(|u| (u.size, u.price)).eq(a.units.iter().map(|u| (u.size, u.price))));
         if !same {
             l.problems.push(("differs", first.row.to_string()));

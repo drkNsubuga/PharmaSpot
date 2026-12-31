@@ -320,16 +320,23 @@ fn products_go_out_and_into_another_shop_without_a_loss() {
     let mut s = Shop::new();
     vat_on(&mut s);
     let strange = json!({"input": {"id": null, "name": "=cmd|' /C calc'!A0", "strength": "+1", "form": "other", "brand": "@SUM(1)", "shelf": "-A1", "low": 3,
-        "zero_rule": "block", "vat": true, "barcodes": ["0012", "A-7"], "units": [{"name": "Kit & <co>", "size": 1, "price": 5}, {"name": "Box", "size": 12, "price": 50}]}});
+        "zero_rule": "block", "vat": true, "barcodes": ["0012", "A-7"], "scans": {"A-7": 12}, "units": [{"name": "Kit & <co>", "size": 1, "price": 5}, {"name": "Box", "size": 12, "price": 50}]}});
     s.owner();
     s.ok("save_product", strange);
     s.product("Paracetamol", "500 mg");
+    s.owner();
+    s.ok(
+        "save_product",
+        json!({"input": {"id": null, "name": "Zinc", "strength": "20 mg", "form": "tablet", "brand": "", "shelf": "", "low": 0, "zero_rule": "warn",
+        "barcodes": ["6009000000011", "6009000000028", "6009000000035"], "scans": {"6009000000011": 1, "6009000000035": 100},
+        "units": [{"name": "Tablet", "size": 1, "price": 100}, {"name": "Strip", "size": 10, "price": 900}, {"name": "Box", "size": 100, "price": 8000}]}}),
+    );
     let (file, content) = export(&mut s, "products", ("month", "", ""));
-    assert_eq!((file["name"].as_str(), file["rows"].as_i64()), (Some("PharmaSpot fileproducts 2026-12-30.xlsx"), Some(2)));
+    assert_eq!((file["name"].as_str(), file["rows"].as_i64()), (Some("PharmaSpot fileproducts 2026-12-30.xlsx"), Some(3)));
 
     let mut other = Shop::new();
     let c = check(&mut other, &content);
-    assert_eq!((numbers(&c), problems(&c), notes(&c)), ([2, 0, 0, 0], vec![], vec![]));
+    assert_eq!((numbers(&c), problems(&c), notes(&c)), ([3, 0, 0, 0], vec![], vec![]));
     other.ok("sheet_import", json!({}));
     let bare = |mut list: Value| {
         for p in list.as_array_mut().unwrap() {
@@ -513,4 +520,32 @@ fn a_sale_paid_in_two_ways_goes_out_once() {
     let of = |name: &str| c.iter().find(|(h, _)| h == name).unwrap().1.clone();
     assert_eq!((of("paid"), of("method")), (vec!["3000".to_string(), "-3000".into()], vec!["cash + mobile".to_string(), "cash + mobile".into()]));
     assert_eq!(of("reference"), ["MP24817735"]);
+}
+
+#[test]
+fn barcodes_are_checked_before_somebody_confirms() {
+    let mut s = Shop::new();
+    s.owner();
+    s.ok(
+        "save_product",
+        json!({"input": {"id": null, "name": "Old", "strength": "", "form": "other", "brand": "", "shelf": "", "low": 0, "zero_rule": "warn",
+        "barcodes": ["12345678905"], "units": [{"name": "Piece", "size": 1, "price": 5}]}}),
+    );
+    let file = "Medicine name,Form,Barcode,Price,Units in a strip,Price of a strip,Units in a box,Price of a box
+A,tablet,0012345678905,10,,,,
+B,tablet,8901234567 (Box),10,10,90,,
+C,tablet,8901234568 (Box),10,10,90,100,
+D,tablet,8901234569 (boxes); 8901234570; 8901234571 (tablets),10,10,90,100,800
+E,tablet,(Box),10,,,,
+F,tablet,AB (new),10,,,,
+";
+    let c = check(&mut s, file.as_bytes());
+    assert_eq!(problems(&c), ["2 barcode_used Old", "3 size_needed Box", "4 price_needed Box"], "the same number with zeros in front");
+    s.ok("sheet_import", json!({}));
+    let mut unit = |code: &str| {
+        let hit = s.ok("scan", json!({"code": code}));
+        hit["product"]["units"][hit["unit"].as_u64().unwrap() as usize]["size"].as_i64().unwrap()
+    };
+    assert_eq!((unit("8901234569"), unit("8901234570"), unit("8901234571")), (100, 10, 1));
+    assert_eq!(unit("AB (new)"), 1, "words that are no pack belong to the barcode");
 }

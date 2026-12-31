@@ -9,6 +9,9 @@ Your data is saved after every step. Restarting PharmaSpot never loses a complet
 | **Not enough left. This product is blocked** | The owner chose this for controlled medicines. [Count the shelf](stock.md#count-a-shelf). |
 | **You already have …** | The product exists. For a new batch, receive a [delivery](deliveries.md). |
 | **This barcode belongs to …** | Two products cannot share a barcode. Check that you scanned the right box. |
+| **Two products would both be …** | Nothing was saved. Untick one of them, or add the brand to its name. See [Strength](products.md#strength). |
+| **… still needs a strength** | Type it from the box, or untick that line. |
+| **Somebody changed … in the meantime** | Nothing was saved. Open the page again to see how the product is now. |
 | **… is not a month and year** | Type the expiry date like 06/2028. |
 | **Too many wrong tries. Wait … min** | Wait, then type the right PIN. Did you forget it? See [I forgot the PIN](owner.md#i-forgot-the-pin). |
 | **There is still stock of …** | A product can only be taken off when nothing is left. [Count it](stock.md#count-a-shelf) as 0, or throw the rest away. |
@@ -54,7 +57,7 @@ PharmaSpot opens JPEG, PNG and WebP pictures. Photos from some iPhones are HEIC:
 
 1. Test it in another program, such as Notepad. A number should appear.
 2. The scanner must send **Enter** after the number. Most do. Otherwise, its own booklet shows how to switch that on.
-3. Look for the number under **Stock**. A barcode works only after you added it to the product.
+3. Open **Stock** and scan the box. If PharmaSpot does not know the barcode, [add it to the product](products.md#several-barcodes).
 
 ## The receipt does not print
 
