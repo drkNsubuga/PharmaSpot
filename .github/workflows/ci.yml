@@ -5,7 +5,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: [docs/**, decisions/**, '**.md'] # words and pictures cannot break the app
   pull_request:
+    paths-ignore: [docs/**, decisions/**, '**.md'] # words and pictures cannot break the app
   workflow_call:
   workflow_dispatch:
 

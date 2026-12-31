@@ -16,7 +16,7 @@
 <a href="https://tauri.app"><img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri 2"></a>
 <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-2024-000000?logo=rust" alt="Rust 2024"></a>
 <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white" alt="Svelte 5"></a>
-<a href="docs/README.md"><img src="https://img.shields.io/badge/manual-read-1450e0" alt="User manual"></a>
+<a href="https://drknsubuga.github.io/PharmaSpot/"><img src="https://img.shields.io/badge/manual-read%20online-1450e0" alt="User manual"></a>
 <a href="https://github.com/drkNsubuga/PharmaSpot/discussions"><img src="https://img.shields.io/github/discussions/drkNsubuga/PharmaSpot?color=1450e0" alt="Discussions"></a>
 </p>
 
@@ -54,7 +54,7 @@ Version 2.0 is written from scratch. It installs beside 1.x and never touches it
 
 **Next:** import from 1.x and from spreadsheets, label printing, Swahili, French and Arabic, then Android and iPhone.
 
-**[Read the manual](docs/README.md)** to see how everything works.
+**[Read the manual](https://drknsubuga.github.io/PharmaSpot/)** to see how everything works.
 
 ## Try it
 
@@ -79,7 +79,7 @@ Built with [Rust](https://www.rust-lang.org), [SQLite](https://sqlite.org), [Tau
 
 ## Help and support
 
-- How to use it: [the manual](docs/README.md)
+- How to use it: [the manual](https://drknsubuga.github.io/PharmaSpot/)
 - Questions and ideas: [Discussions](https://github.com/drkNsubuga/PharmaSpot/discussions)
 - Something is broken: [Issues](https://github.com/drkNsubuga/PharmaSpot/issues)
 - A security problem: [report it privately](SECURITY.md)
