@@ -43,6 +43,7 @@ impl App {
             "save_product" => out(self.save_product(arg(a, "input")?)?),
             "product_retire" => out(self.product_retire(&text("id")?, arg(a, "retired")?)?),
             "products_checked" => out(self.products_checked(arg(a, "ids")?)?),
+            "products_vat" => out(self.products_vat(arg(a, "ids")?, arg(a, "vat")?)?),
             "retired" => out(self.retired()?),
             "sale_quote" => out(self.sale_quote(arg(a, "cart")?)?),
             "sale_complete" => out(self.sale_complete(&text("id")?, arg(a, "cart")?, arg(a, "pay")?)?),

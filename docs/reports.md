@@ -8,6 +8,7 @@ Open **Reports** and type the owner's PIN. In a minute you know three things: wa
 
 - **Sales:** today's total after refunds, compared with the same weekday last week **at the same time**. So a Wednesday morning is compared with a Wednesday morning.
 - **Profit:** sales minus what you paid for the medicine. Rent and salaries are not included.
+- **VAT:** only in a shop that is [registered for VAT](vat.md). It is not part of the profit.
 - **Customers:** the number of sales today.
 - **Sold in time this month:** medicine that had two months or less before it expired. Without your care, some of it would be waste.
 

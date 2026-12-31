@@ -2,6 +2,10 @@
 
 export type ReceiptLine = { id: string, name: string, unit: string, qty: number, price: number, net: number, returned: number, 
 /**
+ * Hundredths of a percent at the time of the sale, and the VAT inside `net`. 0: without VAT.
+ */
+vat_rate: number, vat: number, 
+/**
  * "P63 05/2028", or several with commas. Empty when the batch is not known.
  */
 batches: string, };

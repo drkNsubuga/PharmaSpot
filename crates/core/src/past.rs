@@ -55,6 +55,8 @@ pub struct PastTotals {
     /// Money that went back in this period, also for older sales.
     pub refunds: i64,
     pub sales: i64,
+    /// Inside the sales, after refunds. For the tax return.
+    pub vat: i64,
     pub customers: i64,
     pub paid: Vec<Paid>,
 }
@@ -154,7 +156,7 @@ pub struct Change {
 }
 
 /// Every action that `audit` writes, and the filter it belongs to. A test looks for forgotten ones.
-pub const ACTIONS: [(&str, &str); 29] = [
+pub const ACTIONS: [(&str, &str); 32] = [
     ("refund", "money"),
     ("large_discount", "money"),
     ("cash_move", "money"),
@@ -172,8 +174,11 @@ pub const ACTIONS: [(&str, &str); 29] = [
     ("product_retired", "products"),
     ("product_back", "products"),
     ("products_checked", "products"),
+    ("product_vat", "products"),
+    ("product_exempt", "products"),
     ("setup", "shop"),
     ("settings", "shop"),
+    ("vat_rate", "shop"),
     ("wrong_pin", "shop"),
     ("wrong_recovery", "shop"),
     ("pin_recovered", "shop"),
@@ -244,6 +249,7 @@ impl App {
             discounts,
             refunds,
             sales: gross - discounts - refunds,
+            vat: self.vat((from_at, end))?,
             customers,
             paid,
         })

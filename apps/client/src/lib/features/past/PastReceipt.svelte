@@ -20,6 +20,8 @@
 <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 tabular-nums [&_dd]:text-end [&_dd]:font-bold [&_dt]:text-muted">
 	{#if r.discount}<dt>{t('discount')}</dt><dd>{money(-r.discount)}</dd>{/if}
 	<dt>{t('total')}</dt><dd class="text-xl">{money(r.total)}</dd>
+	{#if r.vat}<dt>{t('vat')}</dt><dd>{money(r.vat)}</dd>{/if}
+	{#if r.refunded_vat}<dt>{t('vat_refunded')}</dt><dd>{money(-r.refunded_vat)}</dd>{/if}
 	<dt>{method(r.method)}</dt><dd>{money(r.given)}</dd>
 	{#if r.change}<dt>{t('change')}</dt><dd>{money(r.change)}</dd>{/if}
 	{#if sale.reference}<dt>{t('transaction_id')}</dt><dd class="[overflow-wrap:anywhere]">{ltr(sale.reference)}</dd>{/if}

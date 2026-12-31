@@ -135,6 +135,30 @@ test('old cash-ups, deliveries and changes can be read', async ({ till, page }) 
 	await expect(main.getByRole('textbox')).toHaveCount(0);
 });
 
+test('a shop with VAT sees it for every period and sale', async ({ till, page }) => {
+	await till.open('/more/past');
+	await till.pin();
+	const main = page.getByRole('main');
+	await expect(main).toContainText('Before discounts');
+	await expect(main, 'other shops never see it').not.toContainText('VAT');
+	const { shop } = await till.core('status');
+	await till.core('save_shop', { shop: { ...shop, vat_rate: 1000 } });
+	const [p] = await till.core('search', { query: 'paracetamol', limit: 1 });
+	await till.core('products_vat', { ids: [p.id], vat: true });
+	await till.core('sale_complete', { id: crypto.randomUUID(), cart: { lines: [{ product_id: p.id, unit: 1, qty: 11 }], percent: 0, amount: 0 }, pay: { method: 'cash', given: 11000, reference: '' } });
+	await page.reload();
+	await expect(main).toContainText(/VAT in these sales, after refunds.*UGX\s1,000/);
+	await till.click(main.getByRole('list', { name: 'Sales' }).getByRole('button'));
+	await expect(page.getByRole('complementary')).toContainText(/VAT.*UGX\s1,000/);
+	await accessible(page, 'VAT');
+	await till.core('save_shop', { shop: { ...shop, vat_rate: 0 } });
+	await till.press('Changes');
+	const list = main.getByRole('list', { name: 'Changes' });
+	await expect(list).toContainText('VAT turned off');
+	await expect(list).toContainText(/VAT rate changed to .?10\.00%/);
+	await expect(list).toContainText(/Now with VAT: .?Paracetamol/);
+});
+
 test('without the PIN there is nothing to see, and the page can be locked', async ({ till, page }) => {
 	await till.open('/more/past');
 	await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click();

@@ -10,7 +10,7 @@ Here you only read. Nothing on this page can change a record.
 
 Choose **Today**, **Yesterday**, **This week** (from Monday), **This month**, or **Choose dates** for any other days.
 
-At the top you see how the sales add up: the amount **before discounts**, minus **discounts**, minus **refunds**. Beside it, you see how customers paid. These are the same figures that [Reports](reports.md) showed on that day.
+At the top you see how the sales add up: the amount **before discounts**, minus **discounts**, minus **refunds**. If your shop has [VAT](vat.md), you also see how much of it is inside the sales, after refunds: choose the dates of last month, and you have the amount for your tax return. Beside it, you see how customers paid. These are the same figures that [Reports](reports.md) showed on that day.
 
 A refund counts on the day the money went back. So a day can have a refund for a sale of last week, and the figures of last week stay as they were.
 
@@ -29,7 +29,7 @@ Every [delivery](deliveries.md) that the owner approved. Choose one to see the i
 
 ## Changes
 
-PharmaSpot writes down what could matter later: refunds, large discounts, money in and out, corrected stock, medicine that was thrown away, changed products and prices, recalls, new and wrong PINs, and more. There is no button to delete a line, not even for the owner.
+PharmaSpot writes down what could matter later: refunds, large discounts, money in and out, corrected stock, medicine that was thrown away, changed products and prices, VAT, recalls, new and wrong PINs, and more. There is no button to delete a line, not even for the owner.
 
 Choose **Money**, **Stock**, **Products** or **Shop and PIN** to see only those.
 

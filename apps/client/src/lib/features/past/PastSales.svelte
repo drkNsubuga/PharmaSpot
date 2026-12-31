@@ -3,7 +3,7 @@
 	import type { PastSale } from '../../bindings/PastSale.ts';
 	import type { PastTotals } from '../../bindings/PastTotals.ts';
 	import { call } from '../../core.ts';
-	import { clockTime, fullDay, money } from '../../shop.svelte.ts';
+	import { app, clockTime, fullDay, money } from '../../shop.svelte.ts';
 	import { ltr, t } from '../../text.svelte.ts';
 	import Button from '../../ui/Button.svelte';
 	import Chips from '../../ui/Chips.svelte';
@@ -50,6 +50,7 @@
 				<dt>{t('past_discounts')}</dt><dd>{money(-sums.discounts)}</dd>
 				<dt>{t('refunds')}</dt><dd>{money(-sums.refunds)}</dd>
 				<dt class="border-t border-line pt-1.5 font-bold text-ink!">{t('sales')}</dt><dd class="border-t border-line pt-1.5 text-xl">{money(sums.sales)}</dd>
+				{#if app.shop?.vat_rate || sums.vat}<dt>{t('past_vat')}</dt><dd>{money(sums.vat)}</dd>{/if}
 				<dt>{t('customers')}</dt><dd>{ltr(sums.customers)}</dd>
 			</dl>
 			{#if sums.paid.length}

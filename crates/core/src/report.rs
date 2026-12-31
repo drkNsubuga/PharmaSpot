@@ -70,6 +70,9 @@ pub struct Today {
     pub sales: i64,
     /// The same weekday last week, up to the same time of day. None when nothing was sold on that day.
     pub last_week: Option<i64>,
+    /// The VAT inside `sales`. It belongs to the tax authority.
+    pub vat: i64,
+    /// Sales without VAT, minus what the medicine cost.
     pub profit: i64,
     /// Lines sold today whose cost is not known, so profit looks too high.
     pub unknown_cost: i64,
@@ -109,6 +112,16 @@ impl App {
             .collect::<rusqlite::Result<_>>()?)
     }
 
+    /// The VAT inside those sales, after refunds.
+    pub(crate) fn vat(&self, span: (i64, i64)) -> Result<i64> {
+        Ok(self.db.query_row(
+            "SELECT (SELECT coalesce(sum(l.vat), 0) FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id WHERE s.at >= ?1 AND s.at < ?2)
+                  - (SELECT coalesce(sum(l.vat), 0) FROM refund r CROSS JOIN refund_line l ON l.refund_id = r.id WHERE r.at >= ?1 AND r.at < ?2)",
+            span,
+            |r| r.get(0),
+        )?)
+    }
+
     pub fn report_today(&mut self) -> Result<Today> {
         self.require_owner()?;
         let zone = settings::shop(&self.db)?.time_zone;
@@ -128,6 +141,7 @@ impl App {
         let span = time::day_bounds(today, &zone)?;
         let cost = one("SELECT coalesce(sum(l.cost), 0) FROM sale_line l JOIN sale s ON s.id = l.sale_id WHERE s.at >= ?1 AND s.at < ?2", span)?
             - one("SELECT coalesce(sum(l.cost), 0) FROM refund_line l JOIN refund r ON r.id = l.refund_id WHERE r.at >= ?1 AND r.at < ?2", span)?;
+        let vat = self.vat(span)?;
         let paid = self.paid(span)?;
         let sales = net(span)?;
         let before = time::day_bounds(today - 7.days(), &zone)?;
@@ -196,7 +210,8 @@ impl App {
             at: span.0,
             sales,
             last_week,
-            profit: sales - cost,
+            vat,
+            profit: sales - vat - cost,
             unknown_cost: one("SELECT count(*) FROM sale_line l JOIN sale s ON s.id = l.sale_id WHERE l.cost = 0 AND s.at >= ?1 AND s.at < ?2", span)?,
             customers: one("SELECT count(*) FROM sale WHERE at >= ?1 AND at < ?2", span)?,
             paid,

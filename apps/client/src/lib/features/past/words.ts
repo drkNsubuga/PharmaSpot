@@ -16,7 +16,8 @@ const stockReason = (stored: string) => {
 
 /** What happened, in a sentence, and what somebody wrote about it. */
 export function changeText(c: Change): { text: string; note: string } {
-	const key = c.action === 'second_folder' && !c.about ? 'change_second_folder_off' : `change_${c.action}`;
+	const off = c.action === 'second_folder' && !c.about ? 'change_second_folder_off' : c.action === 'vat_rate' && c.about === '0.00%' ? 'change_vat_off' : '';
+	const key = off || `change_${c.action}`;
 	if (!(key in en)) return { text: t('change_unknown', { about: ltr(`${c.action.replaceAll('_', ' ')} ${c.about}`.trim()) }), note: '' };
 	const gap = c.amount;
 	const text = t(key as Key, {

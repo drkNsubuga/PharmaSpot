@@ -29,4 +29,8 @@ picture: number,
 /**
  * Staff added it, and the owner has not looked at the price yet.
  */
-unchecked: boolean, };
+unchecked: boolean, 
+/**
+ * False: exempt. It counts only while the shop has a VAT rate.
+ */
+vat: boolean, };

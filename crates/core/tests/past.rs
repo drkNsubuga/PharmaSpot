@@ -105,6 +105,38 @@ fn the_day_ends_at_midnight_in_the_shop() {
 }
 
 #[test]
+fn vat_of_a_month_is_there_for_the_tax_return() {
+    let (mut s, p) = shop(); // 30 December
+    let pills = s.product("Zinc", "20 mg");
+    let rate = |s: &mut Shop, rate: i64| {
+        let mut new = s.ok("status", json!({}))["shop"].clone();
+        new["vat_rate"] = json!(rate);
+        s.owner();
+        s.ok("save_shop", json!({"shop": new}));
+    };
+    assert_eq!(totals(&mut s, "month", "", "")["vat"], 0);
+    rate(&mut s, 1800);
+    s.ok("products_vat", json!({"ids": [p], "vat": true}));
+    let sold = s.sell(&p, 1, 2); // 2,000 holds 305
+    s.sell(&pills, 1, 5); // exempt
+    s.wait(DAY);
+    rate(&mut s, 1000); // from the last day of the month
+    s.sell(&p, 1, 1); // 1,000 holds 91
+    assert_eq!(totals(&mut s, "today", "", "")["vat"], s.ok("report_today", json!({}))["vat"]);
+    s.wait(DAY); // January
+    back(&mut s, &sold, 1, "wrong_item", true);
+    rate(&mut s, 0);
+    let december = totals(&mut s, "dates", "2026-12-01", "2026-12-31");
+    assert_eq!((&december["vat"], &december["sales"]), (&json!(305 + 91), &json!(8000)));
+    let january = totals(&mut s, "month", "", "");
+    assert_eq!((&january["vat"], &january["sales"]), (&json!(-153), &json!(-1000)), "with the rate of the sale: 152.54");
+    let said: Vec<(Value, Value)> =
+        changes(&mut s, "").iter().filter(|c| c["action"].as_str().unwrap().contains("vat")).map(|c| (c["action"].clone(), c["about"].clone())).collect();
+    let is = |action: &str, about: &str| (json!(action), json!(about));
+    assert_eq!(said, [is("vat_rate", "0.00%"), is("vat_rate", "10.00%"), is("product_vat", "Paracetamol 500 mg"), is("vat_rate", "18.00%")]);
+}
+
+#[test]
 fn a_day_can_have_another_length() {
     // Clocks went forward in Cairo on 30 April 2027 at 00:00, so that day has 23 hours.
     let mut s = Shop::new();

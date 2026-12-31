@@ -17,4 +17,8 @@ gross: number, discounts: number,
 /**
  * Money that went back in this period, also for older sales.
  */
-refunds: number, sales: number, customers: number, paid: Array<Paid>, };
+refunds: number, sales: number, 
+/**
+ * Inside the sales, after refunds. For the tax return.
+ */
+vat: number, customers: number, paid: Array<Paid>, };

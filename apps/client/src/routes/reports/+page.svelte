@@ -72,6 +72,7 @@
 				{#if change !== null}<dd class="text-base! {change > 0 ? 'text-good' : 'font-semibold! text-muted'}">{change === 0 ? t('same_as_last', { day: weekday(r.at) }) : t(change > 0 ? 'more_than_last' : 'less_than_last', { money: money(Math.abs(change)), day: weekday(r.at) })}</dd>{/if}
 			</div>
 			<div><dt>{t('profit', { percent: r.sales ? Math.round((r.profit / r.sales) * 100) : 0 })}</dt><dd>{money(r.profit)}</dd></div>
+			{#if app.shop?.vat_rate || r.vat}<div><dt>{t('vat_day')}</dt><dd>{money(r.vat)}</dd></div>{/if}
 			<div><dt>{t('customers')}</dt><dd>{ltr(r.customers)}</dd></div>
 		</dl>
 		{#if r.unknown_cost}<Note tone="warn">{t('cost_unknown', { count: r.unknown_cost })}</Note>{/if}
