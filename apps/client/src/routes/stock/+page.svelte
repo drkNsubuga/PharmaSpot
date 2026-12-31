@@ -12,7 +12,7 @@
 	import Note from '#lib/ui/Note.svelte';
 	import { packs } from '#lib/features/stock/packs.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
-	import { dayMonth, money, month } from '#lib/shop.svelte.ts';
+	import { app, dayMonth, money, month } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
 	import { formName, reasonName, unitLow } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -103,7 +103,7 @@
 			{#if detail}
 				{const p = $derived(detail.product)}
 				<Picture product={p} name={t('picture_of', { name: fullName(p) })} class="h-40 w-full" />
-				<div><h2 class="text-[1.375rem]">{fullName(p)}</h2><span class="text-muted">{[formName(p.form), `${t('shelf')} ${ltr(p.shelf || '–')}`].filter(Boolean).join(', ')}</span></div>
+				<div><h2 class="text-[1.375rem]">{fullName(p)}</h2><span class="text-muted">{[formName(p.form), `${t('shelf')} ${ltr(p.shelf || '–')}`, app.shop?.vat_rate ? t(p.vat ? 'vat_yes' : 'vat_no') : ''].filter(Boolean).join(', ')}</span></div>
 				{#if p.unchecked && !gone}<div class="note flex flex-col gap-3 bg-soft"><span>{t('price_new')} {#each p.units as u (u.name)}<b class="block tabular-nums">{t('price_each', { price: money(u.price), unit: unitLow(u.name) })}</b>{/each}</span><Button onclick={() => priceRight([p.id])}>{t('price_right')}</Button></div>{/if}
 				{#if gone}<div class="note bg-soft">{t('retired_note')}</div>
 				{:else if p.alert}<div class="note {['expired', 'recalled'].includes(p.alert) ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{t(`advice_${p.alert}` as Key)}</div>{/if}

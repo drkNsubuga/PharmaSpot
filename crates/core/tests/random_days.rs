@@ -40,6 +40,12 @@ enum Act {
         product: usize,
         qty: i64,
     },
+    /// The owner sets the rate, or marks a product.
+    Vat {
+        rate: i64,
+        product: usize,
+        with: bool,
+    },
     /// Also back in time: old computers forget the date.
     Wait {
         days: i64,
@@ -57,6 +63,7 @@ fn act() -> impl Strategy<Value = Act> {
         1 => Just(Act::Close),
         1 => Just(Act::Send),
         1 => Just(Act::Approve),
+        2 => (prop_oneof![Just(0), 1..=5000_i64], 0..3_usize, any::<bool>()).prop_map(|(rate, product, with)| Act::Vat { rate, product, with }),
         1 => (-60..80_i64).prop_map(|days| Act::Wait { days }),
     ]
 }
@@ -123,6 +130,13 @@ proptest! {
                     let there = s.ok("cash_check", json!({}))["expected"].as_i64().unwrap();
                     if there >= 0 { taken += s.ok("day_close", json!({"counted": there, "leave": there / 3, "note": ""})).as_i64().unwrap(); }
                 }
+                Act::Vat { rate, product, with } => {
+                    let mut shop = s.ok("status", json!({}))["shop"].clone();
+                    shop["vat_rate"] = json!(rate);
+                    s.owner();
+                    s.ok("save_shop", json!({"shop": shop}));
+                    s.ok("products_vat", json!({"ids": [products[product]], "vat": with}));
+                }
                 Act::Wait { days } => {
                     s.wait(days * DAY);
                     if s.ok("status", json!({}))["clock"]["ahead"] == true { s.ok("clock_right", json!({})); }
@@ -137,6 +151,12 @@ proptest! {
         let cash = s.app.count(ALL_CASH).unwrap();
         s.owner();
         prop_assert_eq!(s.ok("cash_check", json!({}))["expected"].as_i64().unwrap(), cash - taken, "the drawer is right whatever the clock did");
+        for r in s.ok("receipts", json!({"query": ""})).as_array().unwrap() {
+            let sum: i64 = r["lines"].as_array().unwrap().iter().map(|l| l["vat"].as_i64().unwrap()).sum();
+            prop_assert_eq!(r["vat"].as_i64().unwrap(), sum, "the receipt adds up");
+        }
+        s.owner();
+        let t = s.ok("report_today", json!({}));
         let zero = |sql: &str| s.app.count(sql).unwrap();
         prop_assert_eq!(zero("SELECT count(*) FROM batch b WHERE qty <> (SELECT coalesce(sum(qty), 0) FROM stock_movement WHERE batch_id = b.id)"), 0, "stock equals its movements");
         prop_assert_eq!(zero("SELECT count(*) FROM sale s WHERE total <> (SELECT sum(net) FROM sale_line WHERE sale_id = s.id)"), 0, "lines add up to the total");
@@ -144,6 +164,10 @@ proptest! {
         prop_assert_eq!(zero("SELECT count(*) FROM sale s WHERE total < (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id)"), 0, "never refund more than was paid");
         prop_assert_eq!(zero("SELECT count(*) FROM sale_line l WHERE qty < (SELECT coalesce(sum(qty), 0) FROM refund_line WHERE sale_line_id = l.id)"), 0, "never return more than was sold");
         prop_assert_eq!(zero("SELECT count(*) FROM sale_line l WHERE qty * unit_size <> (SELECT -sum(qty) FROM stock_movement WHERE ref = l.id AND kind = 'sale')"), 0, "every sale left the shelf");
+        prop_assert_eq!(zero("SELECT count(*) FROM sale_line WHERE vat <> CAST((2 * net * vat_rate + 10000 + vat_rate) / (2 * (10000 + vat_rate)) AS INTEGER)"), 0, "every line keeps the VAT of its own rate");
+        prop_assert_eq!(zero("SELECT count(*) FROM refund_line WHERE vat < 0 OR vat > amount"), 0, "no refund holds more VAT than money");
+        prop_assert_eq!(zero("SELECT count(*) FROM sale_line l JOIN (SELECT sale_line_id, sum(qty) qty, sum(vat) vat FROM refund_line GROUP BY 1) r ON r.sale_line_id = l.id WHERE r.vat > l.vat OR (r.qty = l.qty AND r.vat <> l.vat)"), 0, "refunds together never give back too much VAT, and all of it when everything came back");
+        prop_assert!(t["vat"].as_i64().unwrap().abs() <= zero("SELECT coalesce(sum(vat), 0) FROM sale_line"), "a day never has more VAT than was ever sold");
         let block = &products[2];
         prop_assert_eq!(zero(&format!("SELECT count(*) FROM batch WHERE qty < 0 AND product_id = '{block}'")), 0, "controlled medicine never goes below zero");
     }

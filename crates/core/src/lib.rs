@@ -16,6 +16,7 @@ mod settings;
 mod stock;
 mod time;
 mod v1;
+mod vat;
 
 pub use backup::CopyOut;
 pub use error::{Error, Result};
@@ -25,7 +26,7 @@ use std::path::{Path, PathBuf};
 /// Of the database tables. Raise it together with a migration.
 const VERSION: i64 = MIGRATIONS.len() as i64;
 /// Each brings the database from the version before it to its own. Never change one that has been released: add another.
-const MIGRATIONS: [&str; 9] = [
+const MIGRATIONS: [&str; 10] = [
     include_str!("schema.sql"),
     include_str!("migration-2.sql"),
     include_str!("migration-3.sql"),
@@ -35,6 +36,7 @@ const MIGRATIONS: [&str; 9] = [
     include_str!("migration-7.sql"),
     include_str!("migration-8.sql"),
     include_str!("migration-9.sql"),
+    include_str!("migration-10.sql"),
 ];
 
 /// One open shop database, plus whether the owner is unlocked right now.

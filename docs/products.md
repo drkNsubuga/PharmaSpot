@@ -22,6 +22,8 @@ Type a price for every pack you sell. A strip may cost less than ten single tabl
 
 Leave the strip or box price empty if you do not sell it that way.
 
+In a shop with [VAT](vat.md), the owner also chooses **With VAT** or **Exempt** here. The price is always what the customer pays.
+
 ## Pictures
 
 A picture is optional. It helps with creams, syrups and cosmetics, and helps new staff to find the right box. You see it on the **Sold most here** tiles and in the details under **Stock**.

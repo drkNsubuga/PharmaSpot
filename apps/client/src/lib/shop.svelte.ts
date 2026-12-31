@@ -79,6 +79,15 @@ export function tidyMoney(text: string): string {
 	return rest.length ? `${main || '0'}.${rest.join('.')}` : main;
 }
 
+/** 1650 → "16.5%". Rates are hundredths of a percent. */
+export const percent = (rate: number) => ltr(`${rate / 100}%`);
+/** "16.5" or "16,5" → 1650. Null for anything else, also for 0 and above 50%, which the core refuses. */
+export function parseRate(text: string): number | null {
+	const match = /^(\d{1,2})(?:[.,](\d{1,2}))?$/.exec(text.trim());
+	const rate = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : 0;
+	return rate > 0 && rate <= 5000 ? rate : null;
+}
+
 /** Notes and coins of the currency, largest first. */
 export const notes = () => (NOTES[app.shop?.currency ?? ''] ?? []).map((n) => n * scale());
 
@@ -101,7 +110,8 @@ export const clockTime = (at: number) => new Date(at).toLocaleTimeString(locale(
 export const shortDay = (at: number) => new Date(at).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', timeZone: zone() });
 /** "30 Dec", and "30 Dec 2026" when that is long ago. */
 export const dayMonth = (at: number) => new Date(at).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(Date.now() - at > 300 * 86_400_000 && { year: 'numeric' }), timeZone: zone() });
-export const fullDate = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone() }));
+/** Arabic puts direction marks between the numbers, which would mix them up inside `ltr`. */
+export const fullDate = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone() }).replace(/\u200f/g, ''));
 export const longDay = (at: number) => new Date(at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone() });
 export const fullDay = (at: number, time = false) => new Date(at).toLocaleString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', ...(time && { hour: '2-digit', minute: '2-digit' }), timeZone: zone() });
 /** "2028-06" → "06/2028" */

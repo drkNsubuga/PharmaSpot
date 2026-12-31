@@ -462,16 +462,11 @@ impl App {
                 &s.old_number,
             ))?;
             for (pos, l) in s.lines.iter().enumerate() {
-                tx.prepare_cached("INSERT INTO sale_line VALUES (?1, ?2, ?3, ?4, ?5, 'Piece', 1, ?6, ?7, ?8, 0)")?.execute((
-                    new_id(),
-                    &id,
-                    pos as i64,
-                    &ids[l.product],
-                    &l.name,
-                    l.qty,
-                    l.price,
-                    l.net,
-                ))?;
+                tx.prepare_cached(
+                    "INSERT INTO sale_line (id, sale_id, pos, product_id, name, unit, unit_size, qty, price, net, cost)
+                     VALUES (?1, ?2, ?3, ?4, ?5, 'Piece', 1, ?6, ?7, ?8, 0)",
+                )?
+                .execute((new_id(), &id, pos as i64, &ids[l.product], &l.name, l.qty, l.price, l.net))?;
             }
             tx.prepare_cached("INSERT INTO payment VALUES (?1, ?2, ?3, ?4, ?5, '')")?.execute((new_id(), &id, s.method, s.total, s.given))?;
         }
