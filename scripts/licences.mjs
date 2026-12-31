@@ -67,7 +67,7 @@ for (const p of parts) {
 }
 const unknown = [];
 for (const p of without) {
-	const who = p.authors.map((a) => a.replace(/ *<.*>/, '')).join(', ') || `the authors of ${p.name}, ${p.repository}`;
+	const who = p.authors.map((a) => a.split('<')[0].trim()).join(', ') || `the authors of ${p.name}, ${p.repository}`;
 	if (/\bMIT\b/.test(p.license)) add(p.name, 'MIT', `Copyright (c) ${who}\n\n${MIT}`);
 	else if (standard[p.license]) add(p.name, p.license, `${p.name}: Copyright (c) ${who}\n\n${standard[p.license]}`);
 	else unknown.push(`${p.name} (${p.license})`);
