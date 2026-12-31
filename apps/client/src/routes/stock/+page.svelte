@@ -41,10 +41,12 @@
 	const shown = $derived(filter === 'retired' ? retired : filter === 'new' ? list.filter((p) => p.unchecked) : filter === 'all' ? list : list.filter((p) => p.alert === filter));
 	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.filter((f) => f !== 'recalled' || list.some((p) => p.alert === f)).map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string]), ...(list.some((p) => p.unchecked) ? [['new', t('filter_new', { count: list.filter((p) => p.unchecked).length })] as [string, string]] : []), ...(retired.length ? [['retired', t('filter_retired', { count: retired.length })] as [string, string]] : [])]);
 
-	const load = async () => {
+	let loading: Promise<unknown> = Promise.resolve();
+	const load = () => (loading = read());
+	async function read() {
 		list = (await attempt(() => call('stock_list', { query }))) ?? [];
 		retired = (await attempt(() => call('retired', {}))) ?? [];
-	};
+	}
 	/** The owner looked at a price that staff typed, or at all of them. */
 	async function priceRight(ids: string[]) {
 		if (!(await ownerDid(t('why_product'), () => call('products_checked', { ids })))) return;
@@ -70,8 +72,11 @@
 		// On a phone the details are below the list, where nobody would notice them.
 		if (scroll && !matchMedia('(min-width: 760px)').matches) requestAnimationFrame(() => panel?.scrollIntoView());
 	}
-	/** Opens the product, whatever the list showed before. */
-	async function scanned(code: string) {
+	/** Opens the product, whatever the list showed before. One scan after another, so that an answer never hides the next one. */
+	let scans: Promise<unknown> = Promise.resolve();
+	const scanned = (code: string) => (scans = scans.then(() => find(code)));
+	async function find(code: string) {
+		await loading; // the scanner may have typed into the search box
 		const hit = await attempt(() => call('scan', { code }));
 		if (!hit) return;
 		[query, filter, message] = ['', 'all', ''];
