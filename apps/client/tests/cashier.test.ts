@@ -89,6 +89,7 @@ test('6. staff count a delivery, the owner approves it', async ({ till }) => {
 	await till.open('/receive');
 	await till.page.getByLabel('Supplier').fill('Medical Stores');
 	await till.scan('8901007');
+	await expect(till.page.getByLabel(/Batch of/), 'the cursor is there first').toBeFocused();
 	await till.page.getByLabel(/Batch of/).fill('M90');
 	await till.page.getByLabel(/Expiry of/).fill('1128');
 	await till.page.getByLabel(/Quantity of/).fill('10');
@@ -141,6 +142,7 @@ test('the owner is warned about a delivery that expires soon', async ({ till, pa
 	await till.open('/receive');
 	await page.getByLabel('Supplier').fill('Medical Stores');
 	await till.scan('8901007');
+	await expect(page.getByLabel(/Batch of/), 'the cursor is there first').toBeFocused();
 	await page.getByLabel(/Batch of/).fill('M91');
 	await page.getByLabel(/Expiry of/).fill('0427');
 	await page.getByLabel(/Quantity of/).fill('10');

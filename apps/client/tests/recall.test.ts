@@ -77,6 +77,7 @@ test('with a good batch left, selling goes on with a clear warning', async ({ ti
 	await till.open('/receive');
 	await page.getByLabel('Supplier').fill('Medical Stores');
 	await till.scan('8901007');
+	await expect(page.getByLabel(/Batch of/), 'the cursor is there first').toBeFocused();
 	await page.getByLabel(/Batch of/).fill('m-40');
 	await page.getByLabel(/Expiry of/).fill('02/2028');
 	await page.getByLabel(/Quantity of/).fill('3');
