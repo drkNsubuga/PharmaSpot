@@ -4,7 +4,7 @@ A backup is a copy of your whole shop: products, stock, sales and settings.
 
 ![The Backups page](images/backups.png)
 
-PharmaSpot makes a copy by itself **every day** and after each [cash-up](cash-up.md). It checks every copy, and keeps the newest 30. You find them in your **Documents**, in the folder **PharmaSpot backups**.
+PharmaSpot makes a copy by itself **every day** and after each [cash-up](cash-up.md). It checks every copy. It keeps the newest 10, one for each of the last 30 days, and one for each of the last 12 months. You find them in your **Documents**, in the folder **PharmaSpot backups**.
 
 > [!IMPORTANT]
 > A copy on the same computer does not help if that computer breaks or is stolen. **Copy the folder to a USB stick every week,** and keep the stick somewhere else.

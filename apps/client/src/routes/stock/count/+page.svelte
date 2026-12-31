@@ -6,6 +6,7 @@
 	import type { Product } from '#lib/bindings/Product.ts';
 	import { fullName } from '#lib/features/sell/sale.svelte.ts';
 	import { packs } from '#lib/features/stock/packs.ts';
+	import { keepUnfinished, unfinished } from '#lib/draft.ts';
 	import { asOwner } from '#lib/owner.svelte.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { money } from '#lib/shop.svelte.ts';
@@ -20,31 +21,60 @@
 
 	let all = $state<Product[]>([]);
 	let shelf = $state('');
-	let got = $state<Record<string, { packs: string; loose: string }>>({});
+	/** `after`: what was sold later than this is not a mistake. `size`: of the pack that was counted. */
+	interface Got { packs: string; loose: string; after: number; size: number }
+	let got = $state<Record<string, Got>>({});
+	let mark = 0;
+	let ready = $state(false);
+	let back = $state(false);
 	let found = $state<Difference[] | null>(null);
 	let reason = $state<string | null>(null);
 	let done = $state(false);
 
 	onMount(async () => {
+		mark = (await attempt(() => call('stock_mark', {}))) ?? 0;
 		all = (await attempt(() => call('stock_list', { query: '' }))) ?? [];
+		const kept = unfinished<{ shelf: string; got: Record<string, Got> }>('count');
 		const wanted = page.url.searchParams.get('shelf');
-		shelf = wanted !== null && shelves.some(([s]) => s === wanted) ? wanted : (shelves[0]?.[0] ?? '');
-		got = Object.fromEntries(all.map((p) => [p.id, { packs: '', loose: '' }]));
+		shelf = [wanted, kept?.shelf].find((s) => s !== null && s !== undefined && shelves.some(([x]) => x === s)) ?? shelves[0]?.[0] ?? '';
+		got = Object.fromEntries(all.map((p) => [p.id, blank(p)]));
+		for (const p of all) {
+			const before = kept?.got[p.id];
+			if (before && before.size === got[p.id].size) [got[p.id], back] = [before, true];
+		}
+		ready = true;
 	});
+	const blank = (p: Product): Got => ({ packs: '', loose: '', after: 0, size: p.units[1]?.size ?? 1 });
+	const some = (g?: Got) => !!g && (g.packs !== '' || g.loose !== '');
+	$effect(() => {
+		if (!ready) return;
+		const counted = Object.entries($state.snapshot(got)).filter(([, g]) => some(g));
+		keepUnfinished('count', counted.length ? { shelf, got: Object.fromEntries(counted) } : null);
+	});
+	/** The marker belongs to the moment somebody types. */
+	function put(p: Product, what: 'packs' | 'loose', text: string) {
+		got[p.id] = { ...got[p.id], [what]: only(text), after: mark };
+	}
+	function startAgain() {
+		back = false;
+		got = Object.fromEntries(all.map((p) => [p.id, blank(p)]));
+	}
 	const shelves = $derived([...new Set(all.map((p) => p.shelf))].sort().map((s) => [s, s ? ltr(s) : t('no_shelf')] as [string, string]));
 	const here = $derived(all.filter((p) => p.shelf === shelf));
 	let query = $state('');
 	const shown = $derived(here.filter((p) => query.toLowerCase().split(/\s+/).every((w) => `${p.name} ${p.strength} ${p.brand}`.toLowerCase().includes(w))));
-	const counted = $derived(here.filter((p) => got[p.id]?.packs !== '' || got[p.id]?.loose !== ''));
+	const counted = $derived(here.filter((p) => some(got[p.id])));
 	/** Only what was counted. The rest stays as it is, so a large shelf can be finished later. */
-	const lines = $derived(counted.map((p) => ({ product_id: p.id, qty: Number(got[p.id]?.packs || 0) * (p.units[1]?.size ?? 1) + Number(got[p.id]?.loose || 0) })));
+	const lines = $derived(counted.map((p) => ({ product_id: p.id, qty: Number(got[p.id]?.packs || 0) * (p.units[1]?.size ?? 1) + Number(got[p.id]?.loose || 0), after: got[p.id].after })));
 	const wrong = $derived(found?.filter((d) => d.counted !== d.expected) ?? []);
 	const find = (id: string) => here.find((p) => p.id === id)!;
 
 	const compare = async () => (found = await attempt(() => call('count_compare', { lines })));
 	async function apply() {
 		const ok = await attempt(() => asOwner(t('why_count'), () => call('count_apply', { lines, reason: reason ?? '' })));
-		if (ok) done = true;
+		if (!ok) return;
+		done = true;
+		for (const p of counted) got[p.id] = blank(p); // other shelves may still be unfinished
 	}
 	const only = (s: string) => s.replace(/\D/g, '').slice(0, 6);
 </script>
@@ -53,7 +83,7 @@
 	{#if !found}
 		<Chips label={t('shelf')} options={shelves} bind:value={shelf} />
 		{#if here.length > 12}<div class="flex"><SearchField bind:value={query} label={t('stock_search')} /></div>{/if}
-		<Note>{t('count_help')}</Note>
+		{#if back}<Note action={t('draft_new')} onaction={startAgain}>{t('draft_back')}</Note>{:else}<Note>{t('count_help')}</Note>{/if}
 		<div class="card overflow-x-auto">
 			<table class="rows">
 				<thead><tr><th scope="col" class="w-[46%]">{t('on_shelf', { shelf: ltr(shelf || '–') })}</th><th scope="col">{t('full_packs')}</th><th scope="col">{t('loose')}</th></tr></thead>
@@ -62,8 +92,8 @@
 						{const pack = $derived(p.units[1])}
 						<tr>
 							<th scope="row"><b>{fullName(p)}</b></th>
-							<td data-label={t('full_packs')}>{#if pack && got[p.id]}<label class="flex items-center gap-2"><input class="field w-22 text-end font-bold" inputmode="numeric" aria-label={t('full_of', { name: fullName(p) })} bind:value={() => got[p.id].packs, (v) => (got[p.id].packs = only(v))} />{t('pack_of', { pack: unitLow(pack.name), size: pack.size })}</label>{/if}</td>
-							<td data-label={t('loose')}>{#if got[p.id]}<label class="flex items-center gap-2"><input class="field w-22 text-end font-bold" inputmode="numeric" aria-label={t('loose_of', { name: fullName(p) })} bind:value={() => got[p.id].loose, (v) => (got[p.id].loose = only(v))} />{ltr(unitLow(p.units[0].name))}</label>{/if}</td>
+							<td data-label={t('full_packs')}>{#if pack && got[p.id]}<label class="flex items-center gap-2"><input class="field w-22 text-end font-bold" inputmode="numeric" aria-label={t('full_of', { name: fullName(p) })} bind:value={() => got[p.id].packs, (v) => put(p, 'packs', v)} />{t('pack_of', { pack: unitLow(pack.name), size: pack.size })}</label>{/if}</td>
+							<td data-label={t('loose')}>{#if got[p.id]}<label class="flex items-center gap-2"><input class="field w-22 text-end font-bold" inputmode="numeric" aria-label={t('loose_of', { name: fullName(p) })} bind:value={() => got[p.id].loose, (v) => put(p, 'loose', v)} />{ltr(unitLow(p.units[0].name))}</label>{/if}</td>
 						</tr>
 					{/each}
 				</tbody>

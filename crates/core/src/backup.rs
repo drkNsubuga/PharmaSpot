@@ -8,7 +8,31 @@ use std::{
 };
 use ts_rs::TS;
 
-const KEEP: usize = 30;
+/// The newest copies, one of each of the last days that have one, and one of each of the last months.
+/// Pressing the button many times must never push the older days out.
+const KEEP: (usize, usize, usize) = (10, 30, 12);
+
+/// The names of copies that are not needed any more. `names` are ours, newest first.
+fn too_old<'a>(names: &[&'a str]) -> Vec<&'a str> {
+    let (mut days, mut months) = (vec![], vec![]);
+    names
+        .iter()
+        .enumerate()
+        .filter(|(i, name)| {
+            let when = name.trim_start_matches("PharmaSpot ");
+            let new = |seen: &mut Vec<&'a str>, part: Option<&'a str>, most: usize| match part {
+                Some(p) if seen.last() != Some(&p) => {
+                    seen.push(p);
+                    seen.len() <= most
+                }
+                _ => false,
+            };
+            let (day, month) = (new(&mut days, when.get(..10), KEEP.1), new(&mut months, when.get(..7), KEEP.2));
+            *i >= KEEP.0 && !day && !month
+        })
+        .map(|(_, name)| *name)
+        .collect()
+}
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
@@ -84,8 +108,10 @@ impl App {
         drop(check(&part)?);
         fs::OpenOptions::new().write(true).open(&part).and_then(|f| f.sync_all()).map_err(failed)?;
         fs::rename(&part, folder.join(&name)).map_err(failed)?;
-        for old in self.backups()?.list.iter().filter(|b| b.name.starts_with("PharmaSpot ")).skip(KEEP) {
-            fs::remove_file(folder.join(&old.name)).map_err(failed)?;
+        let all = self.backups()?.list;
+        let ours: Vec<&str> = all.iter().map(|b| b.name.as_str()).filter(|n| n.starts_with("PharmaSpot ")).collect();
+        for old in too_old(&ours) {
+            fs::remove_file(folder.join(old)).map_err(failed)?;
         }
         Ok(name)
     }

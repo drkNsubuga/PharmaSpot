@@ -68,6 +68,15 @@ pub struct Scanned {
     pub unit: usize,
 }
 
+/// Where a pack is in the list now. Somebody may have added or removed a pack since the line was made,
+/// so the size decides. 0: a line from before sizes were kept.
+pub fn unit_now(units: &[Unit], unit: usize, size: i64) -> Option<usize> {
+    match units.get(unit) {
+        Some(u) if size == 0 || u.size == size => Some(unit),
+        _ => units.iter().position(|u| u.size == size),
+    }
+}
+
 /// What search needs to know about a product, kept in memory.
 pub struct Entry {
     id: String,
@@ -187,9 +196,65 @@ fn nearly(typed: &str, word: &str) -> bool {
         || (a.get(i) == b.get(i + 1) && a.get(i + 1) == b.get(i) && starts(from(i + 2), i + 2))
 }
 
+/// Another product on sale that is the same medicine.
+fn twin(db: &Connection, id: &str, name: &str, strength: &str, form: &str, brand: &str) -> Result<Option<String>> {
+    let found: Option<String> = db
+        .query_row(
+            "SELECT name || ' ' || strength FROM product WHERE lower(name) = lower(?1)
+             AND lower(replace(strength, ' ', '')) = lower(replace(?2, ' ', ''))
+             AND lower(form) = lower(?3) AND lower(brand) = lower(?4) AND id <> ?5 AND archived = 0",
+            (name, strength, form, brand, id),
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(found.map(|t| t.trim().to_string()))
+}
+
 impl App {
     pub fn product(&self, id: &str) -> Result<Product> {
         find(&self.db, id, self.today()?)
+    }
+
+    /// Takes a product off Sell and Stock, or brings it back. Old receipts and reports keep it.
+    pub fn product_retire(&mut self, id: &str, retired: bool) -> Result<()> {
+        self.require_owner()?;
+        let (now, today) = (self.now(), self.today()?);
+        let tx = self.db.transaction()?;
+        let p = find(&tx, id, today)?;
+        let name = format!("{} {}", p.name, p.strength).trim().to_string();
+        if retired {
+            if stock::batches(&tx, id, today)?.iter().any(|b| b.qty > 0) {
+                return Err(Error::about("still_in_stock", name));
+            }
+            let used: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM held_sale WHERE instr(body, ?1)) OR EXISTS (SELECT 1 FROM delivery WHERE status <> 'approved' AND instr(lines, ?1))",
+                [id],
+                |r| r.get(0),
+            )?;
+            if used {
+                return Err(Error::about("still_in_use", name));
+            }
+            // Another product may use the barcode from now on.
+            tx.execute("DELETE FROM product_barcode WHERE product_id = ?1", [id])?;
+        } else if let Some(twin) = twin(&tx, id, &p.name, &p.strength, &p.form, &p.brand)? {
+            return Err(Error::about("already_have", twin));
+        }
+        tx.execute("UPDATE product SET archived = ?2, recount = 0 WHERE id = ?1", (id, retired))?;
+        audit(&tx, now, if retired { "product_retired" } else { "product_back" }, &name)?;
+        tx.commit()?;
+        self.search_index.take();
+        Ok(())
+    }
+
+    /// Products that are no longer sold.
+    pub fn retired(&self) -> Result<Vec<Product>> {
+        let today = self.today()?;
+        let ids: Vec<String> = self
+            .db
+            .prepare("SELECT id FROM product WHERE archived = 1 ORDER BY lower(name), strength LIMIT 1000")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        ids.iter().map(|id| find(&self.db, id, today)).collect()
     }
 
     /// Every word must match the start of the name, strength, form or brand, in any order.
@@ -301,17 +366,8 @@ impl App {
         let today = self.today()?;
         let id = p.id.clone().unwrap_or_else(new_id);
         let tx = self.db.transaction()?;
-        let twin: Option<String> = tx
-            .query_row(
-                "SELECT name || ' ' || strength FROM product WHERE lower(name) = lower(?1)
-                 AND lower(replace(strength, ' ', '')) = lower(replace(?2, ' ', ''))
-                 AND lower(form) = lower(?3) AND lower(brand) = lower(?4) AND id <> ?5 AND archived = 0",
-                (&name, &strength, p.form.trim(), &text(&p.brand), &id),
-                |r| r.get(0),
-            )
-            .optional()?;
-        if let Some(twin) = twin {
-            return Err(Error::about("already_have", twin.trim()));
+        if let Some(twin) = twin(&tx, &id, &name, &strength, p.form.trim(), &text(&p.brand))? {
+            return Err(Error::about("already_have", twin));
         }
         tx.execute(
             "INSERT INTO product (id, name, strength, form, brand, shelf, low, zero_rule, created_at)

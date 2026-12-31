@@ -6,4 +6,8 @@ export type ShownLine = { line: DeliveryLine, product: Product,
 /**
  * Cost of this unit last time, or 0. Only the owner sees it.
  */
-last_cost: number, months_left: number | null, };
+last_cost: number, months_left: number | null, 
+/**
+ * Price of the counted pack now.
+ */
+sells_for: number, };

@@ -65,14 +65,33 @@ fn protected_commands_refuse_without_the_owner() {
 }
 
 #[test]
-fn the_pin_locks_after_five_tries_and_only_the_recovery_code_opens_it() {
+fn guessing_the_pin_gets_slower_but_never_locks_the_owner_out() {
     let mut s = Shop::new();
     for left in (1..5).rev() {
         let e = s.app.call("owner_unlock", &json!({"pin": "0000"})).unwrap_err();
         assert_eq!((e.code.as_str(), e.about), ("pin_wrong", left.to_string()));
     }
-    assert_eq!(s.err("owner_unlock", json!({"pin": "0000"})), "pin_locked");
-    assert_eq!(s.err("owner_unlock", json!({"pin": PIN})), "pin_locked", "even the right PIN");
+    let minute = 60_000;
+    let wait = |s: &mut Shop, pin: &str| s.app.call("owner_unlock", &json!({"pin": pin})).map_err(|e| (e.code, e.about));
+    let must = |m: &str| Err(("pin_wait".to_string(), m.to_string()));
+    assert_eq!(wait(&mut s, "0000"), must("1"));
+    assert_eq!(wait(&mut s, PIN), must("1"), "even the right PIN");
+    for next in ["5", "15", "60", "60"] {
+        s.wait(60 * minute);
+        assert_eq!(wait(&mut s, "0000"), must(next));
+    }
+    s.wait(-400 * DAY);
+    assert_eq!(wait(&mut s, PIN), must("60"), "a changed clock does not make it shorter or endless");
+    s.wait(400 * DAY);
+    s.wait(60 * minute);
+    s.ok("owner_unlock", json!({"pin": PIN}));
+    s.lock();
+    assert_eq!(wait(&mut s, "0000"), Err(("pin_wrong".into(), "4".into())), "the right PIN starts the counting again");
+    for _ in 0..4 {
+        let _ = wait(&mut s, "0000");
+    }
+    assert_eq!(wait(&mut s, PIN), must("1"));
+    // The recovery code does not wait.
     assert_eq!(s.err("owner_recover", json!({"code": "AAAA-BBBB-CCCC", "pin": "7391"})), "recovery_wrong");
     let code = s.recovery.to_lowercase().replace('-', " ");
     let next = s.ok("owner_recover", json!({"code": code, "pin": "7391"}));
@@ -229,4 +248,131 @@ fn money_in_and_out_of_the_drawer_is_explained_at_the_cash_up() {
     assert_eq!(s.ok("cash_moves", json!({})), json!([]));
     assert_eq!(s.err("cash_undo", json!({"id": soap["input"]["id"]})), "already_done");
     assert_eq!(s.ok("cash_check", json!({}))["expected"], 2000);
+}
+
+#[test]
+fn an_owner_who_lost_the_paper_makes_a_new_recovery_code() {
+    let mut s = Shop::new();
+    assert_eq!(s.err("owner_new_code", json!({})), "owner_needed");
+    s.owner();
+    let new = s.ok("owner_new_code", json!({}));
+    let old = s.recovery.clone();
+    assert_eq!(s.err("owner_recover", json!({"code": old, "pin": "7391"})), "recovery_wrong");
+    s.ok("owner_recover", json!({"code": new, "pin": "7391"}));
+}
+
+#[test]
+fn a_new_pack_does_not_change_what_was_already_counted() {
+    let mut s = Shop::new();
+    let p = s.product("Zinc", "20 mg");
+    let line = json!({"product_id": p, "unit": 2, "batch": "Z1", "expires": "05/2028", "qty": 3}); // 3 boxes of 100
+    let id = s.ok("delivery_count", json!({"input": {"id": null, "supplier": "Medical Stores", "invoice": "", "lines": [line]}}));
+    s.ok("hold", json!({"cart": {"lines": [{"key": 1, "product_id": p, "unit": 2, "size": 100, "qty": 1}], "percent": 0, "amount": 0}}));
+    let change = |s: &mut Shop, units: serde_json::Value| {
+        s.owner();
+        s.ok("save_product", json!({"input": {"id": p, "name": "Zinc", "strength": "20 mg", "form": "tablet", "brand": "", "shelf": "A1", "low": 20, "zero_rule": "warn", "barcodes": [], "units": units}}));
+    };
+    let held = s.ok("held", json!({}))[0]["cart"].clone();
+    change(
+        &mut s,
+        json!([{"name": "Tablet", "size": 1, "price": 100}, {"name": "Strip", "size": 10, "price": 1000}, {"name": "Half box", "size": 50, "price": 4500}, {"name": "Box", "size": 100, "price": 9000}]),
+    );
+    let quote = s.ok("sale_quote", json!({"cart": held}))["lines"][0].clone();
+    assert_eq!((quote["unit"].as_i64(), quote["qty"].as_i64(), quote["sum"].as_i64()), (Some(3), Some(1), Some(9000)), "still one box");
+    let shown = s.ok("deliveries", json!({}))[0]["lines"][0].clone();
+    assert_eq!((shown["line"]["pack"].as_str(), shown["line"]["unit"].as_i64(), shown["sells_for"].as_i64()), (Some("Box"), Some(3), Some(9000)));
+
+    // Now the box is gone altogether.
+    change(&mut s, json!([{"name": "Tablet", "size": 1, "price": 100}]));
+    let quote = s.ok("sale_quote", json!({"cart": held}))["lines"][0].clone();
+    assert_eq!((quote["unit"].as_i64(), quote["qty"].as_i64(), quote["sum"].as_i64()), (Some(0), Some(100), Some(10_000)), "100 single tablets");
+    assert_eq!(s.ok("deliveries", json!({}))[0]["lines"][0]["sells_for"], 10_000);
+    s.owner();
+    s.ok("delivery_approve", json!({"input": {"id": id, "stated": null, "costs": [6500]}}));
+    assert_eq!(s.stock(&p), 300, "3 boxes of 100 are 300 tablets, whatever happened to the product");
+}
+
+#[test]
+fn a_wrong_expiry_date_or_batch_can_be_corrected() {
+    let mut s = Shop::new();
+    let p = s.product("Paracetamol", "500 mg");
+    s.receive(&p, "P1", "05/2028", 2, 6500);
+    let sold = s.sell(&p, 1, 1);
+    let batches = |s: &mut Shop| s.ok("stock_detail", json!({"id": p}))["batches"].clone();
+    let b = batches(&mut s)[0]["id"].clone();
+    let fix = |code: &str, expires: &str, b: &serde_json::Value| json!({"batch": b, "code": code, "expires": expires});
+    assert_eq!(s.err("batch_correct", fix("P7", "05/2028", &b)), "owner_needed");
+    s.owner();
+    assert_eq!(s.err("batch_correct", fix("P7", "13/2028", &b)), "bad_expiry");
+    assert_eq!(s.err("batch_correct", fix(" ", "05/2028", &b)), "line_incomplete");
+    s.ok("batch_correct", fix("p7", "11/2026", &b));
+    assert_eq!((batches(&mut s)[0]["code"].as_str(), batches(&mut s)[0]["expired"].as_bool()), (Some("P7"), Some(true)));
+    let sale = json!({"id": id(), "cart": cart(&[(&p, 1, 1)]), "pay": cash(5000)});
+    assert_eq!(s.err("sale_complete", sale), "expired", "it is blocked at once");
+    let old = s.ok("receipts", json!({"query": sold["number"]}));
+    assert!(old[0]["lines"][0]["batches"].as_str().unwrap().contains("P7"), "a recall finds the customer under the right number: {old}");
+
+    // The right batch is there already: what is left joins it, and nothing is lost.
+    s.receive(&p, "P9", "08/2028", 1, 6500);
+    s.owner();
+    s.ok("batch_correct", fix("P9", "08/2028", &b));
+    let all = batches(&mut s);
+    assert_eq!((all.as_array().unwrap().len(), all[0]["qty"].as_i64()), (1, Some(290)));
+    s.owner();
+    // Stock without a batch gets one.
+    s.ok("count_apply", json!({"lines": [{"product_id": p, "qty": 300}], "reason": "Not sure"}));
+    let unknown = batches(&mut s).as_array().unwrap().iter().find(|b| b["code"] == "").unwrap()["id"].clone();
+    s.owner();
+    s.ok("batch_correct", fix("P9", "08/2028", &unknown));
+    assert_eq!(batches(&mut s)[0]["qty"], 300);
+}
+
+#[test]
+fn a_product_is_retired_and_comes_back() {
+    let mut s = Shop::new();
+    let p = s.product("Paracetamol", "500 mg");
+    s.receive(&p, "P1", "05/2028", 1, 6500);
+    let sold = s.sell(&p, 2, 1);
+    let retire = |on: bool| json!({"id": p, "retired": on});
+    assert_eq!(s.err("product_retire", retire(true)), "owner_needed");
+    s.ok("hold", json!({"cart": cart(&[(&p, 0, 1)])}));
+    s.owner();
+    assert_eq!(s.err("product_retire", retire(true)), "still_in_use");
+    let held = s.ok("held", json!({}))[0]["id"].clone();
+    s.ok("resume", json!({"id": held}));
+    s.receive(&p, "P2", "05/2028", 1, 6500);
+    s.owner();
+    assert_eq!(s.err("product_retire", retire(true)), "still_in_stock");
+    s.ok("count_apply", json!({"lines": [{"product_id": p, "qty": 0}], "reason": "Not sure"}));
+    s.ok("product_retire", retire(true));
+    assert_eq!(s.ok("search", json!({"query": "", "limit": 9})), json!([]));
+    assert_eq!(s.err("scan", json!({"code": "Paracetamol500mg"})), "unknown_barcode");
+    assert_eq!(s.err("sale_quote", json!({"cart": cart(&[(&p, 0, 1)])})), "retired");
+    assert_eq!(s.ok("receipts", json!({"query": sold["number"]}))[0]["lines"][0]["name"], "Paracetamol 500 mg", "old receipts stay");
+    assert_eq!(s.ok("retired", json!({}))[0]["name"], "Paracetamol");
+
+    let twin = s.product("Paracetamol", "500 mg");
+    s.owner();
+    assert_eq!(s.err("product_retire", retire(false)), "already_have");
+    s.ok("product_retire", json!({"id": twin, "retired": true}));
+    s.ok("product_retire", retire(false));
+    assert_eq!(s.ok("search", json!({"query": "para", "limit": 9})).as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_sale_in_the_middle_of_a_count_is_not_a_mistake() {
+    let mut s = Shop::new();
+    let p = s.product("Paracetamol", "500 mg");
+    s.receive(&p, "P1", "05/2028", 1, 6500);
+    let mark = s.ok("stock_mark", json!({}));
+    // 100 were counted, then a customer bought a strip, then the count was finished.
+    s.sell(&p, 1, 1);
+    let compare =
+        |s: &mut Shop, qty: i64, after: serde_json::Value| s.ok("count_compare", json!({"lines": [{"product_id": p, "qty": qty, "after": after}]}))[0].clone();
+    let d = compare(&mut s, 100, mark.clone());
+    assert_eq!((d["expected"].as_i64(), d["counted"].as_i64()), (Some(90), Some(90)), "nothing is wrong");
+    assert_eq!(compare(&mut s, 98, mark.clone())["counted"], 88, "a real difference stays");
+    s.owner();
+    s.ok("count_apply", json!({"lines": [{"product_id": p, "qty": 98, "after": mark}], "reason": "Missing"}));
+    assert_eq!(s.stock(&p), 88);
 }

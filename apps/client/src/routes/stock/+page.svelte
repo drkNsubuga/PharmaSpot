@@ -5,7 +5,11 @@
 	import type { Product } from '#lib/bindings/Product.ts';
 	import type { StockDetail } from '#lib/bindings/StockDetail.ts';
 	import { fullName } from '#lib/features/sell/sale.svelte.ts';
+	import CorrectBatch from '#lib/features/stock/CorrectBatch.svelte';
 	import ThrowAway from '#lib/features/stock/ThrowAway.svelte';
+	import { sale } from '#lib/features/sell/sale.svelte.ts';
+	import { ownerDid } from '#lib/owner.svelte.ts';
+	import Note from '#lib/ui/Note.svelte';
 	import { packs } from '#lib/features/stock/packs.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { month, shortDay } from '#lib/shop.svelte.ts';
@@ -23,15 +27,34 @@
 	let list = $state<Product[]>([]);
 	let detail = $state<StockDetail | null>(null);
 	let throwing = $state('');
+	let correcting = $state('');
+	/** Products that are no longer sold. They are only in the list when somebody asks for them. */
+	let retired = $state<Product[]>([]);
+	let stopping = $state(false);
+	let message = $state('');
 	let panel = $state<HTMLElement>();
 
 	const filters = ['expired', 'soon', 'zero', 'low', 'recount'] as const;
-	const shown = $derived(filter === 'all' ? list : list.filter((p) => p.alert === filter));
-	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string])]);
+	const gone = $derived(!!detail && retired.some((p) => p.id === detail!.product.id));
+	const shown = $derived(filter === 'retired' ? retired : filter === 'all' ? list : list.filter((p) => p.alert === filter));
+	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string]), ...(retired.length ? [['retired', t('filter_retired', { count: retired.length })] as [string, string]] : [])]);
 
-	const load = async () => (list = (await attempt(() => call('stock_list', { query }))) ?? []);
+	const load = async () => {
+		list = (await attempt(() => call('stock_list', { query }))) ?? [];
+		retired = (await attempt(() => call('retired', {}))) ?? [];
+	};
+	async function retire(p: Product, away: boolean) {
+		if (!(await ownerDid(t('why_retire'), () => call('product_retire', { id: p.id, retired: away })))) return;
+		if (away) sale.lines = sale.lines.filter((l) => l.product_id !== p.id); // an open sale cannot have it any more
+		message = t(away ? 'retired_done' : 'retired_back', { name: fullName(p) });
+		[stopping, detail, filter, query] = [false, null, 'all', ''];
+		await load();
+		const next = away ? shown[0] : list.find((x) => x.id === p.id);
+		if (next) await open(next, false);
+	}
 	async function open(p: Product, scroll = true) {
-		throwing = '';
+		throwing = correcting = '';
+		stopping = false;
 		detail = await attempt(() => call('stock_detail', { id: p.id }));
 		// On a phone the details are below the list, where nobody would notice them.
 		if (scroll && !matchMedia('(min-width: 760px)').matches) requestAnimationFrame(() => panel?.scrollIntoView());
@@ -47,8 +70,9 @@
 
 <Page title={t('nav_stock')} sideLabel={t('details')}>
 	{#snippet tools()}<Button href="/stock/count">{t('count_stock')}</Button><Button href="/stock/product">{t('add_product')}</Button>{/snippet}
+	{#if message}<Note tone="good">{message}</Note>{/if}
 	<div class="flex"><SearchField bind:value={query} label={t('stock_search')} oninput={load} onsubmit={load} /></div>
-	<Chips label={t('show')} {options} bind:value={filter} pick={(f) => { const p = list.find((x) => f === 'all' || x.alert === f); if (p) open(p, false); }} />
+	<Chips label={t('show')} {options} bind:value={filter} pick={(f) => { message = ''; const p = f === 'retired' ? retired[0] : list.find((x) => f === 'all' || x.alert === f); if (p) open(p, false); }} />
 	<div class="card overflow-x-auto">
 		<table class="rows">
 			<thead><tr><th scope="col" class="w-[46%]">{t('product')}</th><th scope="col">{t('in_stock')}</th><th scope="col">{t('next_expiry')}</th><th scope="col">{t('shelf')}</th></tr></thead>
@@ -69,16 +93,23 @@
 				{const p = $derived(detail.product)}
 				<Picture product={p} name={t('picture_of', { name: fullName(p) })} class="h-40 w-full" />
 				<div><h2 class="text-[1.375rem]">{fullName(p)}</h2><span class="text-muted">{[formName(p.form), `${t('shelf')} ${ltr(p.shelf || '–')}`].filter(Boolean).join(', ')}</span></div>
-				{#if p.alert}<div class="note {p.alert === 'expired' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{t(`advice_${p.alert}` as Key)}</div>{/if}
+				{#if gone}<div class="note bg-soft">{t('retired_note')}</div>
+				{:else if p.alert}<div class="note {p.alert === 'expired' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{t(`advice_${p.alert}` as Key)}</div>{/if}
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('batches')}</h3>
 					{#each detail.batches as b (b.id)}<div class="flex gap-3 border-b border-line py-2"><b class="flex-1">{b.code ? ltr(b.code) : t('batch_unknown')}</b><span class="flex-1 {b.expired ? 'font-bold text-bad' : ''}">{month(b.expires)}</span><span class="flex-1 text-end">{packs(p, b.qty)}</span></div>
 						{#if throwing === b.id}<ThrowAway product={p} batch={b} close={() => (throwing = '')} done={async () => { await load(); await open(p, false); }} />
-						{:else if b.qty > 0}<Button kind={b.expired ? 'plain' : 'quiet'} class="self-end" aria-label={t('throw_batch', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => (throwing = b.id)}>{t('throw_away')}…</Button>{/if}{:else}<p class="text-muted">{t('no_batches')}</p>{/each}
+						{:else if correcting === b.id}<CorrectBatch batch={b} close={() => (correcting = '')} done={async () => { await load(); await open(p, false); }} />
+						{:else if b.qty > 0}<div class="flex flex-wrap justify-end gap-1"><Button kind="quiet" aria-label={t('batch_correct_title', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => { correcting = b.id; throwing = ''; }}>{t('batch_correct')}</Button><Button kind={b.expired ? 'plain' : 'quiet'} class="self-end" aria-label={t('throw_batch', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => { throwing = b.id; correcting = ''; }}>{t('throw_away')}…</Button></div>{/if}{:else}<p class="text-muted">{t('no_batches')}</p>{/each}
 				</section>
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('what_changed')}</h3>
 					{#each detail.movements as m, i (i)}<div class="flex gap-3 border-b border-line py-2"><span class="w-16 shrink-0 text-muted">{shortDay(m.at)}</span><span class="flex-1">{t(`move_${m.kind}` as Key)}{m.note ? `: ${reasonName(m.note)}` : ''}</span><b class="text-end">{m.qty > 0 ? '+' : '−'}{packs(p, Math.abs(m.qty))}</b></div>{/each}
 				</section>
-				<div class="mt-auto"><Button href="/stock/product?id={p.id}" class="w-full">{t('edit')}</Button></div>
+				<div class="mt-auto flex flex-col gap-2.5">
+					{#if gone}<Button kind="main" onclick={() => retire(p, false)}>{t('retired_bring_back')}</Button><p class="text-muted">{t('retired_code')}</p>
+					{:else if stopping}
+						<div class="note flex flex-col gap-3 bg-warn-bg"><b class="text-warn">{t('retire_title', { name: fullName(p) })}</b><p>{t('retire_help')}</p><div class="flex gap-2"><Button onclick={() => (stopping = false)}>{t('back')}</Button><Button kind="main" class="flex-1" onclick={() => retire(p, true)}>{t('retire')}</Button></div></div>
+					{:else}<Button href="/stock/product?id={p.id}">{t('edit')}</Button><Button kind="quiet" onclick={() => (stopping = true)}>{t('retire')}…</Button>{/if}
+				</div>
 			{/if}
 		</div>
 	{/snippet}

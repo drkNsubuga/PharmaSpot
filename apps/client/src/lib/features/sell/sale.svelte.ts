@@ -154,7 +154,7 @@ class CurrentSale {
 		const before = $state.snapshot(this.lines);
 		const same = this.lines.find((l) => l.product_id === p.id && l.unit === unit);
 		if (same) same.qty += 1;
-		else this.lines.unshift({ key: 1 + Math.max(0, ...this.lines.map((l) => l.key)), product_id: p.id, unit, qty: 1 });
+		else this.lines.unshift({ key: 1 + Math.max(0, ...this.lines.map((l) => l.key)), product_id: p.id, unit, qty: 1, size: p.units[unit].size });
 		this.mode = 'cart';
 		sound(p.stock <= 0 ? 'look' : 'added');
 		await this.price();
@@ -189,6 +189,7 @@ class CurrentSale {
 		const same = this.lines.find((l) => l.product_id === line.product_id && l.unit === unit);
 		if (same) line.qty += same.qty;
 		line.unit = unit;
+		line.size = this.quote?.lines.find((l) => l.key === key)?.product.units[unit]?.size ?? 0;
 		if (same) this.lines = this.lines.filter((l) => l.key !== same.key);
 		return this.price();
 	}
@@ -210,7 +211,14 @@ class CurrentSale {
 		this.#id = '';
 		this.#save();
 		const quote = this.lines.length ? await attempt(() => call('sale_quote', { cart: this.cart })) : null;
-		if (turn === this.#asked) this.quote = quote;
+		if (turn !== this.#asked) return;
+		this.quote = quote;
+		// Somebody changed the packs of a product in the meantime: the core found the right one again.
+		for (const q of quote?.lines ?? []) {
+			const line = this.#line(q.key);
+			const size = q.product.units[q.unit].size;
+			if (line && (line.unit !== q.unit || (line.size && line.size !== size))) [line.unit, line.qty, line.size] = [q.unit, q.qty, size];
+		}
 	}
 
 	async discount(percent: number, amount: number): Promise<boolean> {

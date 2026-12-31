@@ -3,11 +3,13 @@
 	import { pin } from '../owner.svelte.ts';
 	import { errorText, t } from '../text.svelte.ts';
 	import Button from './Button.svelte';
+	import RecoveryCode from './RecoveryCode.svelte';
 
 	let dialog = $state<HTMLDialogElement>();
 	let digits = $state('');
 	let message = $state('');
 	let locked = $state(false);
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	let forgot = $state(false);
 	let code = $state('');
 	let fresh = $state('');
@@ -16,6 +18,7 @@
 	$effect(() => {
 		if (pin.question) {
 			digits = message = code = fresh = newCode = '';
+			locked = false; // the core knows whether the time is over
 			forgot = false;
 			dialog?.showModal();
 		} else dialog?.close();
@@ -31,8 +34,12 @@
 			pin.question?.answer(true);
 		} catch (e) {
 			if (!isCoreError(e)) throw e;
-			locked = e.code === 'pin_locked';
 			message = errorText(e);
+			if (e.code !== 'pin_wait') return;
+			// It opens again by itself when the time is over.
+			locked = true;
+			clearTimeout(timer);
+			timer = setTimeout(() => ([locked, message] = [false, '']), Number(e.about) * 60_000);
 		}
 	}
 
@@ -52,9 +59,7 @@
 	{#if newCode}
 		<div class="flex flex-col gap-4">
 			<h2 id="pin-title">{t('recovery_new_title')}</h2>
-			<p class="note bg-warn-bg text-center text-xl font-bold text-warn select-all">{newCode}</p>
-			<p>{t('recovery_keep')}</p>
-			<Button kind="main" onclick={() => pin.question?.answer(true)}>{t('i_wrote_it_down')}</Button>
+			<RecoveryCode code={newCode} done={() => pin.question?.answer(true)} />
 		</div>
 	{:else if forgot}
 		<form class="flex flex-col gap-4" onsubmit={recover}>

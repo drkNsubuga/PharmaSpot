@@ -42,5 +42,12 @@ Choose a file, drop it on the box, or paste it. PharmaSpot makes it small by its
 
 Old receipts keep their old price.
 
+## Stop selling a product
+
+1. Open **Stock** and choose the product. There must be nothing left: [count it](stock.md#count-a-shelf) as 0, or throw the rest away.
+2. Choose **Stop selling…**, then **Stop selling**, and type the owner's PIN.
+
+It disappears from **Sell** and **Stock**. Old receipts and reports keep it. To bring it back, choose **No longer sold** above the list, then **Sell it again**. Afterwards, scan its barcode under **Edit**.
+
 > [!NOTE]
 > The same medicine with a new expiry date is **not** a new product. Receive it as a [delivery](deliveries.md) with its own batch.

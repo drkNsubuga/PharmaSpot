@@ -4,4 +4,8 @@ export type CartLine = {
 /**
  * The screen's own number for this line. It comes back in the quote.
  */
-key: number, product_id: string, unit: number, qty: number, };
+key: number, product_id: string, unit: number, qty: number, 
+/**
+ * How many base units the chosen pack holds. It finds the pack again when somebody changed the product.
+ */
+size: number, };

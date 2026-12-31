@@ -99,6 +99,7 @@ test('country and currency can be changed until money is recorded', async ({ til
 	await page.getByLabel('4 digits', { exact: true }).fill('2468');
 	await page.getByLabel('Once more').fill('2468');
 	await till.press('Continue');
+	await till.codeOnPaper();
 	await till.press('Go to Sell');
 	await till.open('/stock/product');
 	await page.getByLabel('Medicine name').fill('Zinc');

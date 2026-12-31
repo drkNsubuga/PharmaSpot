@@ -10,7 +10,10 @@ Your data is saved after every step. Restarting PharmaSpot never loses a complet
 | **You already have …** | The product exists. For a new batch, receive a [delivery](deliveries.md). |
 | **This barcode belongs to …** | Two products cannot share a barcode. Check that you scanned the right box. |
 | **… is not a month and year** | Type the expiry date like 06/2028. |
-| **Too many tries. Use your recovery code** | See [I forgot the PIN](owner.md#i-forgot-the-pin). |
+| **Too many wrong tries. Wait … min** | Wait, then type the right PIN. Did you forget it? See [I forgot the PIN](owner.md#i-forgot-the-pin). |
+| **There is still stock of …** | A product can only be taken off when nothing is left. [Count it](stock.md#count-a-shelf) as 0, or throw the rest away. |
+| **… is in a sale on hold, or in a delivery that waits** | Finish that sale or delivery first. Then you can stop selling the product. |
+| **… is no longer sold** | The owner can [bring it back](products.md#stop-selling-a-product). |
 | **The copy could not be made** | The disk may be full. Make space, then try again under **More**, **Backups**. |
 | **This file is damaged or is not a PharmaSpot backup** | Choose another copy. Your shop has not changed. |
 | **This shop was opened with a newer PharmaSpot** | Update PharmaSpot on this computer. |

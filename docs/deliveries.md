@@ -18,6 +18,8 @@ Open **Purchases**. You do not need a PIN.
 > [!TIP]
 > Count the boxes, **not the invoice**. If you copy the invoice, a missing box is never noticed.
 
+A customer comes in while you count? Open **Sell** and serve them. Your delivery waits for you, even if the power goes off. **Start again** empties it.
+
 Keep the boxes together and away from the shelves. They are not in stock yet.
 
 ## Owner: check and approve

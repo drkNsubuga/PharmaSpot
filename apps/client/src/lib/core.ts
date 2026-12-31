@@ -42,6 +42,8 @@ interface Api {
 	owner_confirm: [object, null];
 	owner_recover: [{ code: string; pin: string }, string];
 	owner_change_pin: [{ pin: string }, null];
+	/** A new recovery code. The old one stops working. */
+	owner_new_code: [object, string];
 	search: [{ query: string; limit: number }, Product[]];
 	/** Sold most in the last 30 days. */
 	popular: [object, Product[]];
@@ -50,6 +52,9 @@ interface Api {
 	/** Data addresses for <img>, by product. */
 	pictures: [{ ids: string[] }, Record<string, string>];
 	save_product: [{ input: ProductInput }, Product];
+	/** Takes a product off Sell and Stock, or brings it back. */
+	product_retire: [{ id: string; retired: boolean }, null];
+	retired: [object, Product[]];
 	sale_quote: [{ cart: Cart }, Quote];
 	sale_complete: [{ id: string; cart: Cart; pay: Pay }, Receipt];
 	hold: [{ cart: Cart }, null];
@@ -61,6 +66,9 @@ interface Api {
 	stock_detail: [{ id: string }, StockDetail];
 	/** Throws stock of one batch away: "expired", "damaged" or "recalled". */
 	dispose: [{ batch: string; qty: number; reason: string }, null];
+	batch_correct: [{ batch: string; code: string; expires: string }, null];
+	/** Kept with a count, so what is sold afterwards is not taken for a mistake. */
+	stock_mark: [object, number];
 	count_compare: [{ lines: Counted[] }, Difference[]];
 	count_apply: [{ lines: Counted[]; reason: string }, Difference[]];
 	delivery_count: [{ input: DeliveryInput }, string];
