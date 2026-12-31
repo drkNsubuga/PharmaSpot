@@ -98,6 +98,7 @@ test('6. staff count a delivery, the owner approves it', async ({ till }) => {
 	await till.press(/Medical Stores/);
 	await till.pin();
 	await expect(till.page.getByLabel(/Cost of/)).toHaveValue('2,600');
+	await expect(till.page.getByRole('main')).not.toContainText('Expires in');
 	await till.press('Approve and add to stock');
 	await expect(till.message()).toContainText('added to stock');
 	expect(await till.stock('metformin')).toBe(130 * 14);
@@ -128,4 +129,17 @@ test('a new shop is ready for its first sale', async ({ till, page }) => {
 	await till.type('zinc');
 	await till.key('Enter');
 	await expect(till.total()).toContainText('2,500');
+});
+
+test('the owner is warned about a delivery that expires soon', async ({ till, page }) => {
+	await till.open('/receive');
+	await page.getByLabel('Supplier').fill('Medical Stores');
+	await till.scan('8901007');
+	await page.getByLabel(/Batch of/).fill('M91');
+	await page.getByLabel(/Expiry of/).fill('0427');
+	await page.getByLabel(/Quantity of/).fill('10');
+	await till.press('Send for approval');
+	await till.press(/Medical Stores/);
+	await till.pin();
+	await expect(page.getByRole('main')).toContainText('Expires in 4 months');
 });
