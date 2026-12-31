@@ -33,6 +33,8 @@ import type { Setup } from './bindings/Setup.ts';
 import type { Shop } from './bindings/Shop.ts';
 import type { Status } from './bindings/Status.ts';
 import type { StockDetail } from './bindings/StockDetail.ts';
+import type { StrengthIdea } from './bindings/StrengthIdea.ts';
+import type { StrengthInput } from './bindings/StrengthInput.ts';
 import type { Today } from './bindings/Today.ts';
 import type { V1Picture } from './bindings/V1Picture.ts';
 import type { V1Summary } from './bindings/V1Summary.ts';
@@ -70,6 +72,12 @@ interface Api {
 	products_checked: [{ ids: string[] }, null];
 	/** With VAT or exempt, for many at once. Answers how many changed. */
 	products_vat: [{ ids: string[]; vat: boolean }, number];
+	/** Puts many on one shelf. Answers how many changed. */
+	products_shelf: [{ ids: string[]; shelf: string }, number];
+	/** Products without a strength, and how their names could be split. Nothing is saved. */
+	strengths: [object, StrengthIdea[]];
+	/** Saves what the owner confirmed: all or nothing. */
+	products_strength: [{ list: StrengthInput[] }, number];
 	sale_quote: [{ cart: Cart }, Quote];
 	sale_complete: [{ id: string; cart: Cart; pay: Pay }, Receipt];
 	hold: [{ cart: Cart }, null];

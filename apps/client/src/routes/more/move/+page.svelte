@@ -73,6 +73,7 @@
 		<Button kind="main" class="self-start" disabled={busy} onclick={() => file?.click()}>{busy ? t('move_reading') : t('move_choose')}</Button>
 	{:else}
 		{#if here && !done}<Note>{t('move_found_here')}</Note>{/if}
+		{#if found.vat && !done}<div class="max-w-3xl"><Note tone="warn" title={t('move_vat')}>{t('move_vat_help', { percent: ltr(`${found.vat}%`) })}</Note></div>{/if}
 		<dl class="card grid max-w-3xl grid-cols-2 gap-x-6 gap-y-4 p-5 tabular-nums md:grid-cols-4 [&_dd]:text-xl [&_dd]:font-bold [&_dt]:text-muted">
 			<div class="col-span-full"><dt>{t('move_shop')}</dt><dd>{found.shop || '–'}</dd></div>
 			<div><dt>{t('products')}</dt><dd>{ltr(found.products.toLocaleString('en-US'))}</dd></div>
@@ -97,8 +98,9 @@
 		{#if done && found}
 			<Done tag={t('move_done')} label={t('products')} big={ltr(found.products.toLocaleString('en-US'))}>
 				{#if pictureNow}<p role="status" class="note bg-soft">{pictureNow}</p>{/if}
+				{#if found.vat}<p class="note bg-warn-bg text-warn"><b>{t('move_vat_now')}</b> {t('move_vat_why', { percent: ltr(`${found.vat}%`) })}</p>{/if}
 				<p><b>{t('move_count_now')}</b> {t('move_count_why')}</p>
-				{#snippet actions()}<Button href="/">{t('go_to_sell')}</Button><Button kind="main" href="/stock/count">{t('count_stock')}</Button>{/snippet}
+				{#snippet actions()}<Button href="/">{t('go_to_sell')}</Button><Button href="/more/many">{t('many')}</Button><Button kind="main" href="/stock/count">{t('count_stock')}</Button>{/snippet}
 			</Done>
 		{:else}
 			<div class="flex flex-1 flex-col gap-4 p-5 md:p-6">

@@ -4,13 +4,14 @@
 	import { call } from '#lib/core.ts';
 	import type { Product } from '#lib/bindings/Product.ts';
 	import type { StockDetail } from '#lib/bindings/StockDetail.ts';
-	import { fullName } from '#lib/features/sell/sale.svelte.ts';
+	import { fullName, LOOKS_LIKE_BARCODE } from '#lib/features/sell/sale.svelte.ts';
 	import CorrectBatch from '#lib/features/stock/CorrectBatch.svelte';
 	import ThrowAway from '#lib/features/stock/ThrowAway.svelte';
 	import { sale } from '#lib/features/sell/sale.svelte.ts';
 	import { ownerDid } from '#lib/owner.svelte.ts';
 	import Note from '#lib/ui/Note.svelte';
 	import { packs } from '#lib/features/stock/packs.ts';
+	import { onScan } from '#lib/scanner.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { app, dayMonth, money, month } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
@@ -40,10 +41,12 @@
 	const shown = $derived(filter === 'retired' ? retired : filter === 'new' ? list.filter((p) => p.unchecked) : filter === 'all' ? list : list.filter((p) => p.alert === filter));
 	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.filter((f) => f !== 'recalled' || list.some((p) => p.alert === f)).map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string]), ...(list.some((p) => p.unchecked) ? [['new', t('filter_new', { count: list.filter((p) => p.unchecked).length })] as [string, string]] : []), ...(retired.length ? [['retired', t('filter_retired', { count: retired.length })] as [string, string]] : [])]);
 
-	const load = async () => {
+	let loading: Promise<unknown> = Promise.resolve();
+	const load = () => (loading = read());
+	async function read() {
 		list = (await attempt(() => call('stock_list', { query }))) ?? [];
 		retired = (await attempt(() => call('retired', {}))) ?? [];
-	};
+	}
 	/** The owner looked at a price that staff typed, or at all of them. */
 	async function priceRight(ids: string[]) {
 		if (!(await ownerDid(t('why_product'), () => call('products_checked', { ids })))) return;
@@ -69,6 +72,18 @@
 		// On a phone the details are below the list, where nobody would notice them.
 		if (scroll && !matchMedia('(min-width: 760px)').matches) requestAnimationFrame(() => panel?.scrollIntoView());
 	}
+	/** Opens the product, whatever the list showed before. One scan after another, so that an answer never hides the next one. */
+	let scans: Promise<unknown> = Promise.resolve();
+	const scanned = (code: string) => (scans = scans.then(() => find(code)));
+	async function find(code: string) {
+		await loading; // the scanner may have typed into the search box
+		const hit = await attempt(() => call('scan', { code }));
+		if (!hit) return;
+		[query, filter, message] = ['', 'all', ''];
+		await load();
+		await open(hit.product);
+	}
+	onMount(() => onScan(scanned));
 	onMount(async () => {
 		await load();
 		const wanted = page.url.searchParams.get('filter');
@@ -82,7 +97,7 @@
 	{#snippet tools()}<Button href="/stock/count">{t('count_stock')}</Button><Button href="/stock/product">{t('add_product')}</Button>{/snippet}
 	{#if message}<Note tone="good">{message}</Note>{/if}
 	{#if filter === 'new'}<Note action={t('prices_right')} onaction={() => priceRight([])}>{t('prices_new')}</Note>{/if}
-	<div class="flex"><SearchField bind:value={query} label={t('stock_search')} oninput={load} onsubmit={load} /></div>
+	<div class="flex"><SearchField bind:value={query} label={t('stock_search')} oninput={load} onsubmit={() => (LOOKS_LIKE_BARCODE.test(query.trim()) ? scanned(query.trim()) : load())} /></div>
 	<Chips label={t('show')} {options} bind:value={filter} pick={(f) => { message = ''; const p = f === 'retired' ? retired[0] : f === 'new' ? list.find((x) => x.unchecked) : list.find((x) => f === 'all' || x.alert === f); if (p) open(p, false); }} />
 	<div class="card overflow-x-auto">
 		<table class="rows">

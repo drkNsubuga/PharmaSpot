@@ -63,11 +63,11 @@
 		rows = start ? rows.map((r) => ({ ...r, qty: '' })) : [];
 	}
 
-	onMount(() => onScan((code) => attempt(() => call('scan', { code })).then((hit) => hit && add(hit.product))));
+	onMount(() => onScan((code) => attempt(() => call('scan', { code })).then((hit) => hit && add(hit.product, Object.keys(hit.product.scans).length ? hit.unit : undefined))));
 
-	/** The biggest pack comes first: that is how goods arrive. */
-	function add(p: Product) {
-		rows.unshift({ key: ++keys, product: p, unit: p.units.length - 1, batch: '', expires: '', qty: '' });
+	/** The biggest pack comes first: that is how goods arrive. Unless its strips and boxes have their own barcodes. */
+	function add(p: Product, unit = p.units.length - 1) {
+		rows.unshift({ key: ++keys, product: p, unit, batch: '', expires: '', qty: '' });
 		query = '';
 		matches = [];
 		requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-first] input')?.focus());

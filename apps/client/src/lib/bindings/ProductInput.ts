@@ -15,6 +15,10 @@ low: number,
  */
 zero_rule: string, units: Array<Unit>, barcodes: Array<string>, 
 /**
+ * Barcodes that sell another pack than the usual one, with the size of that pack. None keeps what is there.
+ */
+scans: { [key in string]: number } | null, 
+/**
  * A new picture in base64, "" to remove it, or None to keep what is there.
  */
 picture: string | null, 
