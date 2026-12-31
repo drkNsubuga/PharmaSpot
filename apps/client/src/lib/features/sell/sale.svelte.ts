@@ -29,6 +29,8 @@ class CurrentSale {
 	quote = $state<Quote | null>(null);
 	mode = $state<'cart' | 'pay' | 'done'>('cart');
 	receipt = $state<Receipt | null>(null);
+	/** While payment opens, digits are kept here, so a fast cashier loses none. Null when it is not opening. */
+	early: string | null = null;
 	message = $state<Message | null>(null);
 	query = $state('');
 	results = $state<Product[]>([]);
@@ -201,8 +203,13 @@ class CurrentSale {
 
 	/** Waits for the last item, so a quick F9 is never lost and never pays an old total. */
 	async startPay() {
+		if (this.mode === 'pay' || this.early !== null) return;
+		this.early = '';
 		for (let work; work !== this.#work; ) await (work = this.#work);
-		if (!this.quote || this.mode !== 'cart') return;
+		if (!this.quote || this.mode !== 'cart') {
+			this.early = null;
+			return;
+		}
 		this.#id ||= crypto.randomUUID();
 		this.#save();
 		this.mode = 'pay';

@@ -210,10 +210,10 @@ test('changing the pack keeps the cursor in the quantity', async ({ till, page }
 
 test('a copy brings the shop back, after a warning and the PIN', async ({ till, page }) => {
 	await till.open('/more/backup');
-	test.slow(); // real files on a real disk, while other tests write theirs
 	await till.press('Make a copy now');
 	await expect(till.message()).toContainText('made and checked');
 	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
+	await expect(till.total()).toBeVisible();
 	await till.scan('8901003');
 	await till.press('Take payment');
 	await till.press('Exact');
@@ -246,4 +246,20 @@ test('the printed receipt holds the sale and nothing else', async ({ till, page 
 	await expect(receipt).toContainText('12,000');
 	await expect(receipt).toContainText('30/12/2026');
 	await expect(page.getByRole('navigation')).toBeHidden();
+});
+
+test('digits typed before the payment box opens are not lost', async ({ till, page }) => {
+	await till.open();
+	await till.press(/Paracetamol/);
+	await expect(till.total()).toContainText('1,000');
+	// A slow computer: every price takes half a second.
+	await page.route('**/call', async (r) => {
+		if (r.request().postDataJSON().name === 'sale_quote') await new Promise((go) => setTimeout(go, 500));
+		await r.continue();
+	});
+	await till.press(/^One more/);
+	await till.press('Take payment');
+	await till.type('15000');
+	await expect(page.getByTestId('change')).toContainText('13,000');
+	await expect(page.getByLabel(/^Scan, or search/)).toHaveValue('');
 });

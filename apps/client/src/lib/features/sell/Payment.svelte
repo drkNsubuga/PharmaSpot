@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { amount, money, parseMoney } from '../../shop.svelte.ts';
 	import { ltr, t } from '../../text.svelte.ts';
 	import Button from '../../ui/Button.svelte';
@@ -7,11 +8,14 @@
 	let { sale, total }: { sale: Sale; total: number } = $props();
 
 	let method = $state<'cash' | 'mobile' | 'card'>('cash');
-	let given = $state('');
+	let given = $state(untrack(() => sale.early ?? ''));
 	let reference = $state('');
 	let busy = $state(false);
 	let input = $state<HTMLInputElement>();
-	$effect(() => input?.focus());
+	$effect(() => {
+		input?.focus();
+		sale.early = null;
+	});
 
 	const cash = $derived(parseMoney(given) ?? 0);
 	const short = $derived(given !== '' && cash < total);

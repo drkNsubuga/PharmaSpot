@@ -40,6 +40,11 @@
 		sale.selected = Math.max(-1, Math.min(sale.results.length - 1, sale.selected + (e.key === 'ArrowDown' ? 1 : -1)));
 	}
 	function shortcuts(e: KeyboardEvent) {
+		if (sale.early !== null && (/^[\d.,]$/.test(e.key) || e.key === 'Enter')) {
+			e.preventDefault();
+			if (e.key !== 'Enter') sale.early += e.key;
+			return;
+		}
 		// Typing anywhere searches, so no letter is lost after a click on a button.
 		const typing = e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey;
 		const free = !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement);
@@ -51,7 +56,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={shortcuts} />
+<svelte:window onkeydowncapture={shortcuts} />
 
 <Page title={t('nav_sell')} hideTitle sideLabel={t('current_sale')} wide {sheet}>
 	<div class="flex gap-2.5">
