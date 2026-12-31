@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@custom-variant dark (&:where([data-look='dark'] *));
 
 /* Sizes are in rem, so everything grows with the user's own text-size setting. */
 :root {
@@ -10,7 +11,12 @@
 	--ink: #14202e;
 	--muted: #4b5a6d;
 	--brand: #1450e0;
-	--on-brand: #ffffff;
+	/* The main button and charts. White text stays readable on it in both looks. */
+	--fill: #1450e0;
+	--fill-2: #5f8cf3;
+	/* Other buttons, and the track behind a choice. */
+	--tint: #dfe5ed;
+	--raised: #ffffff;
 	--soft: #e8eefe;
 	--good: #2f6f0c;
 	--good-bg: #e8f5de;
@@ -19,25 +25,27 @@
 	--bad: #b3261e;
 	--bad-bg: #fce8e6;
 }
-@media (prefers-color-scheme: dark) {
-	:root {
-		color-scheme: dark;
-		--bg: #0c121a;
-		--surface: #141c27;
-		--line: #2a3747;
-		--edge: #7d8da3;
-		--ink: #e8eef5;
-		--muted: #a9b8c9;
-		--brand: #8fb0ff;
-		--on-brand: #0a1a40;
-		--soft: #1a2a52;
-		--good: #8ad957;
-		--good-bg: #1c3010;
-		--warn: #f2bd6b;
-		--warn-bg: #352812;
-		--bad: #ff9d94;
-		--bad-bg: #3b1a18;
-	}
+/* theme.svelte.ts sets this, from the person's choice or from the computer. */
+:root[data-look='dark'] {
+	color-scheme: dark;
+	--bg: #0c121a;
+	--surface: #141c27;
+	--line: #2a3747;
+	--edge: #7d8da3;
+	--ink: #e8eef5;
+	--muted: #a9b8c9;
+	--brand: #8fb0ff;
+	--fill: #2c63ee;
+	--fill-2: #8fb0ff;
+	--tint: #263242;
+	--raised: #3a4a66;
+	--soft: #1a2a52;
+	--good: #8ad957;
+	--good-bg: #1c3010;
+	--warn: #f2bd6b;
+	--warn-bg: #352812;
+	--bad: #ff9d94;
+	--bad-bg: #3b1a18;
 }
 
 @theme inline {
@@ -49,7 +57,10 @@
 	--color-ink: var(--ink);
 	--color-muted: var(--muted);
 	--color-brand: var(--brand);
-	--color-on-brand: var(--on-brand);
+	--color-fill: var(--fill);
+	--color-fill-2: var(--fill-2);
+	--color-tint: var(--tint);
+	--color-raised: var(--raised);
 	--color-soft: var(--soft);
 	--color-good: var(--good);
 	--color-good-bg: var(--good-bg);
@@ -60,7 +71,6 @@
 	--color-white: #ffffff;
 	--color-transparent: transparent;
 	--color-current: currentColor;
-	--color-accent: #5eba24;
 	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 	--breakpoint-md: 760px;
 }
@@ -110,7 +120,20 @@
 
 @layer components {
 	.field {
-		@apply h-11 w-full min-w-0 rounded-xl border-[1.5px] border-edge bg-surface px-3;
+		@apply h-11 w-full min-w-0 rounded-lg border-[1.5px] border-edge bg-surface px-3;
+	}
+	/* A box with something fixed inside it, such as a currency. Only things you type in have an outline. */
+	.field-box {
+		@apply flex h-11 items-center gap-2 rounded-lg border-[1.5px] border-edge bg-surface px-3 focus-within:outline-3 focus-within:outline-brand;
+	}
+	.field-box input {
+		@apply h-full w-full min-w-0 flex-1 bg-transparent text-end outline-none;
+	}
+	.field[aria-invalid='true'] {
+		@apply border-2 border-bad;
+	}
+	kbd {
+		@apply hidden rounded-md border border-current px-1.5 py-px font-sans text-xs font-semibold pointer-fine:inline;
 	}
 	.card {
 		@apply rounded-2xl border border-line bg-surface;

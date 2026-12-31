@@ -39,3 +39,30 @@ for (const path of PAGES)
 				expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
 			}
 		});
+
+for (const look of ['light', 'dark'] as const)
+	test(`selling, paying and a full product form are readable in ${look}`, async ({ till, page }) => {
+		test.slow(); // five complete accessibility checks
+		await page.emulateMedia({ colorScheme: look });
+		(till as { shop: string }).shop = `busy-${till.shop}`;
+		const check = async (where: string) => {
+			await page.waitForTimeout(250);
+			const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+			expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`), where).toEqual([]);
+		};
+		await till.open();
+		await till.click(till.button(/Paracetamol/).first());
+		await check('selling');
+		if ((page.viewportSize()?.width ?? 0) < 700) await till.press(/View sale/);
+		await till.press('Take payment');
+		await check('paying');
+		await till.open('/stock/product');
+		await page.getByLabel('How many in one Box').fill('5');
+		await page.getByLabel('Price of one Box').fill('5000');
+		await check('product form');
+		await till.open('/stock');
+		await check('stock');
+		await till.open('/reports');
+		await till.pin();
+		await check('reports');
+	});

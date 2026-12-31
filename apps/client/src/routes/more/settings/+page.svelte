@@ -8,6 +8,7 @@
 	import { ltr, t } from '#lib/text.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
+	import MoneyField from '#lib/ui/MoneyField.svelte';
 	import Note from '#lib/ui/Note.svelte';
 	import Page from '#lib/ui/Page.svelte';
 
@@ -43,7 +44,7 @@
 			</div>
 			<label class="flex flex-col gap-1"><span class="text-sm font-semibold">{t('receipt_footer')}</span><input class="field" bind:value={shop.footer} /></label>
 			<div class="flex flex-col gap-2"><b>{t('discount_limit')}</b><Chips label={t('discount_limit')} options={[[0, t('none')], [5, ltr('5%')], [10, ltr('10%')], [15, ltr('15%')]]} bind:value={shop.discount_limit} /></div>
-			<label class="flex w-56 flex-col gap-1"><span class="text-sm font-semibold">{t('float_amount')}</span><input class="field text-end" inputmode="decimal" bind:value={float} /></label>
+			<label class="flex w-56 flex-col gap-1"><span class="text-sm font-semibold">{t('float_amount')}</span><MoneyField bind:value={float} /></label>
 			<Button kind="main" type="submit" class="self-start" disabled={!shop.name.trim() || parseMoney(float) === null}>{t('save')}</Button>
 		</form>
 		<form onsubmit={(e) => { e.preventDefault(); changePin(); }} class="card flex max-w-3xl flex-wrap items-end gap-3 p-5">

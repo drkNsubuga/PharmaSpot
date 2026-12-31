@@ -1,5 +1,5 @@
 //! `pharmaspot-devserver <folder with the web build> [port]`
-//! Each value of the `x-shop` header gets its own empty shop in memory; "demo…" gets sample products.
+//! Each value of the `x-shop` header gets its own empty shop in memory; "demo…" gets sample products, "busy…" also nine days of sales.
 mod demo;
 
 use pharmaspot_core::App;
@@ -34,9 +34,15 @@ fn answer(shops: &mut HashMap<String, App>, request: &mut Request) -> Result<Val
             let read = start.clone();
             let mut app = App::in_memory(Box::new(move || read.load(Relaxed) + started.elapsed().as_millis() as i64)).map_err(|e| bad(e.to_string()))?;
             app.keep_backups_in(std::env::temp_dir().join("pharmaspot-devserver").join(&shop));
-            if shop.starts_with("demo") {
+            if shop.starts_with("demo") || shop.starts_with("busy") {
                 start.store(NOW - 40 * 86_400_000, Relaxed); // so one batch has expired since it arrived
                 demo::fill(&mut app).map_err(|e| bad(e.to_string()))?;
+                if shop.starts_with("busy") {
+                    for day in (1..=9).rev() {
+                        start.store(NOW - day * 86_400_000, Relaxed);
+                        demo::trade(&mut app, day as usize).map_err(|e| bad(e.to_string()))?;
+                    }
+                }
                 start.store(NOW, Relaxed);
             }
             shops.entry(shop).or_insert(app)

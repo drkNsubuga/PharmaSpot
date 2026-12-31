@@ -18,7 +18,7 @@
 		if (!r) goto('/');
 	});
 	const top = $derived(Math.max(1, ...(r?.week.map((d) => d.sales) ?? [])));
-	const colour: Record<string, string> = { cash: 'bg-brand', mobile: 'bg-accent', card: 'bg-edge' };
+	const colour: Record<string, string> = { cash: 'bg-fill', mobile: 'bg-fill-2', card: 'bg-edge' };
 	const names: Record<string, Key> = { cash: 'cash', mobile: 'mobile_money', card: 'card' };
 	const leave = async () => {
 		await lockOwner();
@@ -38,7 +38,7 @@
 		<div class="flex flex-wrap gap-9">
 			<section class="flex min-w-0 grow-3 basis-80 flex-col gap-3"><h2>{t('last_days')}</h2>
 				<ol class="flex h-56 items-end gap-2">
-					{#each r.week as d, i (d.at)}<li class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"><b class="text-xs tabular-nums md:text-sm">{ltr(d.sales >= 10000 ? `${Math.round(d.sales / 1000)}k` : d.sales)}</b><span class="w-full rounded-t-lg {i === 6 ? 'bg-brand' : 'bg-edge/50'}" style:height="{Math.max(1, (d.sales / top) * 72)}%"></span><span class="text-xs text-muted md:text-sm">{shortDay(d.at)}</span></li>{/each}
+					{#each r.week as d, i (d.at)}<li class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"><b class="text-xs tabular-nums md:text-sm">{ltr(d.sales >= 10000 ? `${Math.round(d.sales / 1000)}k` : d.sales)}</b><span class="w-full rounded-t-lg {i === 6 ? 'bg-fill' : 'bg-edge/50'}" style:height="{Math.max(1, (d.sales / top) * 72)}%"></span><span class="text-xs text-muted md:text-sm">{shortDay(d.at)}</span></li>{/each}
 				</ol>
 			</section>
 			<section class="flex min-w-0 grow-2 basis-64 flex-col gap-3"><h2>{t('how_paid_report')}</h2>

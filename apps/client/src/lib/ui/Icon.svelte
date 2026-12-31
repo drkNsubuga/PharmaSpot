@@ -7,6 +7,8 @@
 		more: 'M4 12h2M11 12h2M18 12h2',
 		search: 'M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M16 16l4 4',
 		scan: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M12 9v6M16 9v6',
+		warn: 'M12 4 21 19.5H3zM12 10v4.5M12 17v.1',
+		stop: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17M6 6l12 12',
 		tick: 'm5 12 5 5 9-10',
 		receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
 		cash: 'M3 6h18v12H3zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',
@@ -18,7 +20,7 @@
 </script>
 
 <script lang="ts">
-	let { name }: { name: IconName } = $props();
+	let { name, small = false }: { name: IconName; small?: boolean } = $props();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" class="size-[1.4rem] shrink-0 fill-none stroke-current stroke-[1.9] [stroke-linecap:round] [stroke-linejoin:round]"><path d={paths[name]} /></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" class="{small ? 'size-[0.95rem] stroke-[2.4]' : 'size-[1.4rem] stroke-[1.9]'} shrink-0 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]"><path d={paths[name]} /></svg>

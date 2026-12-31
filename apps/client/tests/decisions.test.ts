@@ -61,9 +61,12 @@ for (const gap of [0, 5, 10, 20, 30])
 		const qty = page.getByLabel(/Quantity of/);
 		await qty.focus();
 		await page.evaluate(async (gap) => {
+			let stamp = performance.now(); // as Windows stamps real keys, whatever the computer is doing
 			for (const key of [...'8901003', 'Enter']) {
 				const at = document.activeElement as HTMLInputElement;
-				const go = at.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+				const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+				Object.defineProperty(event, 'timeStamp', { value: (stamp += gap) });
+				const go = at.dispatchEvent(event);
 				if (go && key.length === 1) {
 					at.value += key;
 					at.dispatchEvent(new InputEvent('input', { bubbles: true }));

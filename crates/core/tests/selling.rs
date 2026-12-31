@@ -119,3 +119,28 @@ fn completed_sales_cannot_be_changed_even_in_the_database() {
         assert!(s.app.execute_raw(sql).is_err(), "{sql} must be refused");
     }
 }
+
+#[test]
+fn best_sellers_come_first_and_keep_their_place_all_day() {
+    let mut shop = Shop::new();
+    let (a, b, c) = (shop.product("Amoxicillin", "500 mg"), shop.product("Paracetamol", "500 mg"), shop.product("Zinc", "20 mg"));
+    for p in [&a, &b, &c] {
+        shop.receive(p, "B1", "2027-01", 5, 5000);
+    }
+    let order =
+        |shop: &mut Shop| -> Vec<String> { shop.ok("popular", json!({})).as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap().into()).collect() };
+    shop.sell(&b, 1, 1);
+    shop.sell(&b, 1, 1);
+    shop.sell(&c, 1, 9);
+    assert!(order(&mut shop).is_empty(), "the first day has no history yet");
+    shop.wait(common::DAY);
+    assert_eq!(order(&mut shop), [b.clone(), c.clone()], "how often, not how much");
+    for _ in 0..5 {
+        shop.sell(&a, 1, 1);
+    }
+    assert_eq!(order(&mut shop), [b.clone(), c.clone()], "nothing moves during the day");
+    shop.wait(common::DAY);
+    assert_eq!(order(&mut shop)[0], a);
+    shop.wait(33 * common::DAY);
+    assert!(order(&mut shop).is_empty(), "old sales no longer count, and expired medicine is never offered");
+}

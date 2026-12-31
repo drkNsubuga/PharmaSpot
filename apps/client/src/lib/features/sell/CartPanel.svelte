@@ -3,6 +3,7 @@
 	import { ltr, t } from '../../text.svelte.ts';
 	import Button from '../../ui/Button.svelte';
 	import Chips from '../../ui/Chips.svelte';
+	import MoneyField from '../../ui/MoneyField.svelte';
 	import Stepper from '../../ui/Stepper.svelte';
 	import { fullName, type Sale } from './sale.svelte.ts';
 	import Payment from './Payment.svelte';
@@ -33,7 +34,7 @@
 			<div class="flex items-center justify-between"><h3 class="text-lg font-bold">{t('discount')}</h3><Button kind="quiet" onclick={() => (discounting = false)}>{t('close')}</Button></div>
 			<Chips label={t('discount')} options={percents} value={sale.amount ? null : sale.percent} pick={(p) => choose(p, 0)} fill />
 			<form class="flex items-end gap-2" onsubmit={(e) => { e.preventDefault(); if (offMoney) choose(0, offMoney); }}>
-				<label class="flex min-w-0 flex-1 flex-col gap-1"><span class="text-sm font-semibold">{t('or_amount')}</span><input class="field text-end font-bold" inputmode="decimal" bind:value={off} /></label>
+				<label class="flex min-w-0 flex-1 flex-col gap-1"><span class="text-sm font-semibold">{t('or_amount')}</span><MoneyField bind:value={off} /></label>
 				<Button type="submit" disabled={!offMoney || offMoney > (q?.gross ?? 0)}>{t('use')}</Button>
 			</form>
 			<p class="note bg-soft">{t('discount_help', { limit: app.shop?.discount_limit ?? 0 })}</p>
@@ -67,6 +68,6 @@
 	{#if sale.mode === 'pay' && q}
 		<Payment {sale} total={q.total} />
 	{:else}
-		<Button kind="main" disabled={!q} onclick={() => { discounting = false; sale.startPay(); }}>{t('take_payment')}</Button>
+		<Button kind="main" disabled={!q} onclick={() => { discounting = false; sale.startPay(); }} aria-keyshortcuts="F9">{t('take_payment')} <kbd aria-hidden="true">F9</kbd></Button>
 	{/if}
 </div>

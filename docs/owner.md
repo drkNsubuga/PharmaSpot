@@ -36,3 +36,7 @@ Open **More**, then **Settings**.
 - **Discount allowed without the owner's PIN:** none, 5%, 10% or 15%.
 - **Cash kept in the drawer overnight:** the amount that [cash-up](cash-up.md) suggests.
 - **New PIN:** change it when somebody may have seen it.
+
+## Light, dark and sounds
+
+Open **More**. Under **This computer**, anyone can choose a light or dark look and switch the scanning sounds off. This changes only the computer you are using.

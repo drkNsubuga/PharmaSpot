@@ -5,6 +5,7 @@
 	import { ownerDid } from '../../owner.svelte.ts';
 		import { amount, money, month, parseMoney } from '../../shop.svelte.ts';
 	import { expiresIn, ltr, t } from '../../text.svelte.ts';
+	import MoneyField from '../../ui/MoneyField.svelte';
 	import Button from '../../ui/Button.svelte';
 	import { fullName } from '../sell/sale.svelte.ts';
 
@@ -42,7 +43,7 @@
 					</th>
 					<td data-label={t('counted')}>{ltr(`${l.line.qty} × ${unit.name.toLowerCase()}`)}</td>
 					<td data-label={t('batch')}>{ltr(l.line.batch)}<br />{month(l.line.expires)}</td>
-					<td data-label={t('cost_each')}><input class="field text-end" aria-label={t('cost_of', { name: fullName(l.product) })} inputmode="decimal" bind:value={costs[i]} /></td>
+					<td data-label={t('cost_each')}><MoneyField label={t('cost_of', { name: fullName(l.product) })} bind:value={costs[i]} /></td>
 					<td data-label={t('sells_for')}>{money(unit.price)}{#if paid[i]}<br /><span class="text-sm {paid[i]! >= unit.price ? 'font-bold text-bad' : 'text-muted'}">{t('margin', { percent: Math.round((1 - paid[i]! / unit.price) * 100) })}</span>{/if}</td>
 				</tr>
 			{/each}
@@ -50,7 +51,7 @@
 	</table>
 </div>
 <div class="card flex flex-col gap-3 p-4">
-	<label class="flex items-center justify-between gap-3"><span>{t('invoice_total')}</span><input class="field w-44 text-end font-bold" inputmode="decimal" bind:value={stated} /></label>
+	<label class="flex items-center justify-between gap-3"><span>{t('invoice_total')}</span><MoneyField class="w-44" bind:value={stated} /></label>
 	<div class="flex justify-between"><span>{t('counted_here')}</span><b class="tabular-nums">{money(sum)}</b></div>
 	{#if gap !== null}<p role="status" class="note {gap ? 'bg-warn-bg text-warn' : 'bg-good-bg text-good'}">{gap === 0 ? t('totals_match') : gap > 0 ? t('less_than_invoice', { money: money(gap) }) : t('more_than_invoice', { money: money(-gap) })}</p>{/if}
 </div>

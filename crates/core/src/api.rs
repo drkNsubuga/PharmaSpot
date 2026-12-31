@@ -28,6 +28,7 @@ impl App {
             "owner_recover" => out(self.owner_recover(&text("code")?, &text("pin")?)?),
             "owner_change_pin" => out(self.owner_change_pin(&text("pin")?)?),
             "search" => out(self.search(&text("query")?, arg(a, "limit")?)?),
+            "popular" => out(self.popular()?),
             "scan" => out(self.scan(&text("code")?)?),
             "product" => out(self.product(&text("id")?)?),
             "save_product" => out(self.save_product(arg(a, "input")?)?),

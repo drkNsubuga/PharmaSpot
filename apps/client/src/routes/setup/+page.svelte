@@ -3,6 +3,7 @@
 	import { call } from '#lib/core.ts';
 	import { attempt, problem } from '#lib/problem.svelte.ts';
 	import { app } from '#lib/shop.svelte.ts';
+	import { theme } from '#lib/theme.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
 	import BackupList from '#lib/features/backup/BackupList.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -44,9 +45,9 @@
 
 <div class="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row">
 	<main class="flex min-w-0 flex-1 flex-col gap-6 bg-surface px-[clamp(1.25rem,6vw,5.5rem)] py-9">
-		<img src="/wordmark.svg" alt="PharmaSpot" class="w-48 dark:rounded-lg dark:bg-white dark:p-2" />
+		<img src={theme.dark ? '/wordmark-dark.svg' : '/wordmark.svg'} alt="PharmaSpot" class="w-48" />
 		<p class="flex items-center gap-2.5 text-muted">
-			{#each [1, 2, 3] as n (n)}<span aria-hidden="true" class="h-2 w-16 rounded {n <= step ? 'bg-brand' : 'bg-line'}"></span>{/each}
+			{#each [1, 2, 3] as n (n)}<span aria-hidden="true" class="h-2 w-16 rounded {n <= step ? 'bg-fill' : 'bg-line'}"></span>{/each}
 			{t('step_of', { step, count: 3 })}
 		</p>
 		{#if problem.text}<Note tone="bad" alert>{problem.text}</Note>{/if}

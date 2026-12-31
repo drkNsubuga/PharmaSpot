@@ -6,8 +6,9 @@
 	import type { Product } from '../../bindings/Product.ts';
 	import { attempt } from '../../problem.svelte.ts';
 	import { onScan } from '../../scanner.ts';
-	import { t } from '../../text.svelte.ts';
+	import { ltr, t } from '../../text.svelte.ts';
 	import Button from '../../ui/Button.svelte';
+	import FieldError from '../../ui/FieldError.svelte';
 	import Chips from '../../ui/Chips.svelte';
 	import SearchField from '../../ui/SearchField.svelte';
 	import { fullName } from '../sell/sale.svelte.ts';
@@ -15,7 +16,7 @@
 	type Props = { again: Delivery | null; sent: (id: string) => void };
 	let { again, sent }: Props = $props();
 
-	interface Row { product: Product; unit: number; batch: string; expires: string; qty: string }
+	interface Row { product: Product; unit: number; batch: string; expires: string; qty: string; wrong?: boolean }
 	const start = untrack(() => again);
 	let supplier = $state(start?.supplier ?? '');
 	let invoice = $state(start?.invoice ?? '');
@@ -37,6 +38,7 @@
 	/** "0628" and "06/28" become "06/2028". */
 	function tidy(r: Row) {
 		const m = /^(\d{1,2})\s*[/.-]?\s*(\d{2}|\d{4})$/.exec(r.expires.trim());
+		r.wrong = !!r.expires.trim() && !(m && Number(m[1]) >= 1 && Number(m[1]) <= 12);
 		if (m) r.expires = `${m[1].padStart(2, '0')}/${m[2].length === 2 ? '20' : ''}${m[2]}`;
 	}
 	const missing = $derived(rows.filter((r) => !r.batch.trim() || !r.expires.trim() || !Number(r.qty)).length);
@@ -70,7 +72,7 @@
 					<tr data-first={i === 0 ? '' : undefined}>
 						<th scope="row"><b>{name}</b><br /><Button kind="quiet" class="-ms-3" aria-label={t('remove_name', { name })} onclick={() => rows.splice(i, 1)}>{t('remove')}</Button></th>
 						<td data-label={t('batch')}><input class="field uppercase" aria-label={t('batch_of', { name })} bind:value={r.batch} autocomplete="off" /></td>
-						<td data-label={t('expires')}><input class="field" aria-label={t('expiry_of', { name })} placeholder="06/2028" inputmode="numeric" bind:value={r.expires} onblur={() => tidy(r)} autocomplete="off" /></td>
+						<td data-label={t('expires')}><input class="field" aria-label={t('expiry_of', { name })} placeholder="06/2028" inputmode="numeric" bind:value={r.expires} oninput={() => (r.wrong = false)} onblur={() => tidy(r)} aria-invalid={r.wrong} aria-describedby="wrong-{i}" autocomplete="off" /><FieldError id="wrong-{i}" text={r.wrong ? t('error_bad_expiry', { about: ltr(r.expires) }) : ''} /></td>
 						<td data-label={t('how_many')}><div class="flex flex-wrap items-center gap-2"><input class="field w-20 text-end font-bold" aria-label={t('quantity_of', { name })} inputmode="numeric" bind:value={r.qty} /><Chips label={t('unit_of', { name })} options={r.product.units.map((u, k) => [k, u.name])} bind:value={r.unit} /></div></td>
 					</tr>
 				{/each}
@@ -82,5 +84,5 @@
 {/if}
 <div class="mt-auto flex flex-col gap-2 md:flex-row md:items-center md:justify-end">
 	<span class="text-muted">{missing ? t('lines_missing', { count: missing }) : rows.length ? t('no_pin_needed') : ''}</span>
-	<Button kind="main" disabled={!rows.length || missing > 0 || !supplier.trim()} onclick={send}>{t('send_approval')}</Button>
+	<Button kind="main" disabled={!rows.length || missing > 0 || rows.some((r) => r.wrong) || !supplier.trim()} onclick={send}>{t('send_approval')}</Button>
 </div>

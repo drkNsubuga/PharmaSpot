@@ -36,6 +36,37 @@ export function parseMoney(text: string): number | null {
 	return Number(match[1]) * scale() + Number((match[2] ?? '').padEnd(decimals, '0') || 0);
 }
 
+/**
+ * "25000" → "25,000", for a box somebody is typing in. Letters are left out.
+ * Decimals stay, even where the currency has none: dropping the point would turn 1000.50 into 100,050.
+ */
+export function tidyMoney(text: string): string {
+	const [whole, ...rest] = text.replace(/[^\d.]/g, '').split('.');
+	const main = whole.replace(/^0+(?=\d)/, '').slice(0, 12).replace(/\B(?=(\d{3})+$)/g, ',');
+	return rest.length ? `${main || '0'}.${rest.join('.')}` : main;
+}
+
+/** Notes and coins in main units, largest first. */
+const NOTES: Record<string, number[]> = {
+	UG: [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100],
+	KE: [1000, 500, 200, 100, 50, 40, 20, 10, 5, 1],
+	TZ: [10000, 5000, 2000, 1000, 500, 200, 100, 50],
+	RW: [5000, 2000, 1000, 500, 100, 50, 20, 10]
+};
+export const notes = () => (NOTES[app.shop?.country ?? ''] ?? []).map((n) => n * scale());
+
+/** The exact total, then what people really hand over: one or two notes. */
+export function handedOver(total: number): number[] {
+	const have = notes();
+	if (!have.length) {
+		const size = 10 ** (Math.max(1, String(total).length) - 1);
+		return [...new Set([total, ...[1, 5, 10].map((n) => Math.ceil(total / (n * size)) * n * size)])].slice(0, 4);
+	}
+	const count = (amount: number) => have.reduce(([left, n], note) => [left % note, n + Math.floor(left / note)], [amount, 0])[1];
+	const round = have.map((note) => Math.ceil(total / note) * note).filter((a) => a > total && count(a) <= 2);
+	return [total, ...[...new Set(round)].sort((a, b) => a - b).slice(0, 3)];
+}
+
 const zone = () => app.shop?.time_zone;
 export const clockTime = (at: number) => ltr(new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone() }));
 export const shortDay = (at: number) => ltr(new Date(at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: zone() }));

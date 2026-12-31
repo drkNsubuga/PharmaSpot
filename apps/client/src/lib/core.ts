@@ -34,6 +34,8 @@ interface Api {
 	owner_recover: [{ code: string; pin: string }, string];
 	owner_change_pin: [{ pin: string }, null];
 	search: [{ query: string; limit: number }, Product[]];
+	/** Sold most in the last 30 days. */
+	popular: [object, Product[]];
 	scan: [{ code: string }, Scanned];
 	product: [{ id: string }, Product];
 	save_product: [{ input: ProductInput }, Product];
