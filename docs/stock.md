@@ -1,0 +1,42 @@
+# Stock
+
+Open **Stock** to see what you have, where it stands and what needs attention.
+
+![The Stock page with the details of one product](images/stock.png)
+
+Choose a product to see its batches and everything that changed its stock: deliveries, sales, returns and counts.
+
+## What the labels mean
+
+| Label | Meaning | What to do |
+|---|---|---|
+| **Expired** | Everything left is out of date. | Take it off the shelf. It cannot be sold. |
+| **Expires in …** | The next batch expires within two months. | Move it to the front. |
+| **Low stock** | Less is left than you want to keep. | Order more. |
+| **Count says 0** | PharmaSpot thinks there is none. | Receive a delivery, or count the shelf. |
+| **Recount** | It was sold while the count said 0. | Count the shelf. |
+
+The buttons above the list show only the products with one of these labels.
+
+## Count a shelf
+
+Counting one shelf a day is easier than counting the whole shop once a year. You can start without a PIN.
+
+1. Choose **Count stock**, then a shelf.
+2. Type what you see: full packs, and loose tablets. Type **0** if the space is empty.
+3. Choose **Finish and compare**.
+
+![Counting a shelf](images/count.png)
+
+PharmaSpot hides its own numbers until you finish, so nobody copies them.
+
+Then it shows the differences:
+
+![The result of a count](images/count-result.png)
+
+4. Count the biggest differences once more.
+5. Choose the most likely reason.
+6. Choose **Correct the stock**. This needs the owner's PIN.
+
+> [!TIP]
+> Do not sell from a shelf while somebody counts it.

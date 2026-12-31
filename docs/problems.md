@@ -1,0 +1,33 @@
+# When something goes wrong
+
+Your data is saved after every step. Restarting PharmaSpot never loses a completed sale.
+
+| Message or problem | What to do |
+|---|---|
+| **Barcode … is not in your products** | Add the product under **Stock**. The open sale stays as it is. |
+| **… cannot be sold. It has expired** | Take it off the shelf. If the box shows a later date, receive it as a [delivery](deliveries.md) with the right batch. |
+| **Not enough left. This product is blocked** | The owner chose this for controlled medicines. [Count the shelf](stock.md#count-a-shelf). |
+| **You already have …** | The product exists. For a new batch, receive a [delivery](deliveries.md). |
+| **This barcode belongs to …** | Two products cannot share a barcode. Check that you scanned the right box. |
+| **… is not a month and year** | Type the expiry date like 06/2028. |
+| **Too many tries. Use your recovery code** | See [I forgot the PIN](owner.md#i-forgot-the-pin). |
+| **The copy could not be made** | The disk may be full. Make space, then try again under **More**, **Backups**. |
+| **This file is damaged or is not a PharmaSpot backup** | Choose another copy. Your shop has not changed. |
+| **This shop was opened with a newer PharmaSpot** | Update PharmaSpot on this computer. |
+| **PharmaSpot cannot open your shop** | Restart the computer. If it stays, send us the line on the screen. |
+
+## The scanner does nothing
+
+1. Test it in another program, such as Notepad. A number should appear.
+2. The scanner must send **Enter** after the number. Most do. Otherwise, its own booklet shows how to switch that on.
+3. Look for the number under **Stock**. A barcode works only after you added it to the product.
+
+## The receipt does not print
+
+PharmaSpot uses the printer of your computer. Print a test page from Windows, macOS or Linux first. In the print window, choose your receipt printer and its paper width.
+
+## Get help
+
+- Ask a question in the [Discussions](https://github.com/drkNsubuga/PharmaSpot/discussions).
+- Report a mistake in the [Issues](https://github.com/drkNsubuga/PharmaSpot/issues). Please remove customer names from pictures.
+- Report a security problem [privately](https://github.com/drkNsubuga/PharmaSpot/security/advisories/new).

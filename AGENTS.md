@@ -11,6 +11,7 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 - Money is whole minor units, quantities are whole base units (one tablet). No floating point.
 - Stock changes only through `stock::record`. Completed sales are never edited; add a refund instead.
 - Protected commands start with `self.require_owner()?`. In a screen, wrap them in `asOwner` or `ownerDid`.
+- When a screen changes, change its page in `docs` too. Use the exact words of the buttons.
 - Every text a person reads is in `src/lib/texts/en.json`. Use `start`/`end`, never `left`/`right`.
 - Wrap names, codes and amounts in `ltr()`, so they stay readable inside Arabic.
 
@@ -27,6 +28,8 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 | `apps/client/src/lib/bindings` | Generated from Rust by `cargo test`. Never edit |
 | `apps/client/tests` | Real screens on the real core. `cashier`, `safety`, `layout`, `phone`, `decisions` |
 | `apps/client/src-tauri` | The desktop shell: one command, no rules |
+| `docs` | The user manual, for shop staff. Plain Markdown and pictures only: no site tool and no code |
+| `decisions` | Why things are the way they are |
 
 ## Commands (in `apps/client`)
 

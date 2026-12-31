@@ -1,0 +1,86 @@
+# Selling
+
+![The Sell page](images/sell.png)
+
+## A normal sale
+
+1. **Scan** the product, or **type** part of its name, strength or brand and press **Enter**.
+2. Choose **Take payment**, or press **F9**.
+3. Choose **Exact**, or the note the customer gives you.
+4. Choose **Complete sale**, and give the change shown on the screen.
+
+The green line tells you **which batch to take and where it stands**. It is the batch that expires first.
+
+![A finished sale shows the change to give](images/sale-complete.png)
+
+The change stays on the screen until you scan the next product. You do not need to close anything first.
+
+## Finding a product
+
+- **Scan at any time.** It does not matter where the cursor is.
+- **Small typing mistakes are fine.** “paracetmol” still finds paracetamol.
+- **Several matches?** PharmaSpot never guesses. Pick the right one with a click, or with the arrow keys and **Enter**. Check the strength.
+
+## Strips, tablets and quantity
+
+In **Current sale**, choose whether you sell a tablet, a strip or a box. Then use **−** and **+**, or type the number.
+
+For 15 loose capsules, choose **Capsule** and type 15.
+
+Went wrong? **Undo** takes back the last step. **−** on a quantity of 1 removes the product.
+
+## Discount
+
+Choose **Discount**, then a percentage or an amount. Small discounts are free to give. Above the owner's limit, at first 10%, the PIN is needed.
+
+## Payment
+
+| Paid with | What to do |
+|---|---|
+| **Cash** | Choose **Exact** or a note, or type what the customer gives you. |
+| **Mobile money** | Check **your own phone** first. Then type the transaction ID. |
+| **Card** | Take the payment on your card machine, then complete the sale. |
+
+![Cash: 5,000 received, 1,000 change](images/payment.png)
+
+![Mobile money asks for the transaction ID](images/mobile-money.png)
+
+> [!WARNING]
+> Never rely on the customer's phone for mobile money. A message there can be fake. Wait until the money has arrived on yours.
+
+## Receipt
+
+After the sale, choose **Print receipt**. To print an older one, open **Receipts** beside the search box, and choose the sale.
+
+## Put a sale on hold
+
+The customer forgot their money? Choose **Hold sale** and serve the next person. Later, choose **Resume held** beside **Current sale**.
+
+## Expired medicine
+
+PharmaSpot refuses to sell expired medicine, and tells you which shelf to clear.
+
+![An expired product cannot be sold](images/expired.png)
+
+## “Count says 0”, but you have it in your hand
+
+You can still sell it. PharmaSpot marks the product so that somebody counts it again. Only products that the owner set to **Block the sale** are refused.
+
+## If the power goes off
+
+Open PharmaSpot again. The sale that was open comes back. If you had already completed it, completing it again does not charge the customer twice.
+
+## On a small screen
+
+The total stays at the bottom. Tap **View sale** to change quantities or take the payment.
+
+<img src="./images/phone-products.png" alt="Products on a small screen" width="260"> <img src="./images/phone-payment.png" alt="Payment on a small screen" width="260">
+
+## Keyboard shortcuts
+
+| Key | What it does |
+|---|---|
+| Any letter | Starts a search |
+| **↓** and **↑** | Choose a product from the list |
+| **Enter** | Adds the product, or completes the payment |
+| **F9** | Take payment |

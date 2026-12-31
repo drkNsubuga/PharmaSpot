@@ -29,8 +29,13 @@ export function t(key: Key, values: Record<string, string | number> = {}): strin
 	const { texts } = LANGUAGES[language];
 	const form = 'count' in values ? new Intl.PluralRules(language.startsWith('x-') ? 'en' : language).select(Number(values.count)) : '';
 	const text = texts[`${key}_${form}` as Key] ?? texts[key] ?? en[key];
-	return text.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));
+	return text.replace(/\{(\w+)\}/g, (_, name) => {
+		if (!(name in values)) console.error(`Text "${key}" needs {${name}}`); // makes the screen tests fail
+		return String(values[name] ?? '');
+	});
 }
+
+export const expiresIn = (months: number) => (months ? t('alert_soon', { count: months }) : t('alert_soon_zero'));
 
 /** Names, codes and amounts keep their direction inside Arabic text. */
 const [START, END] = [String.fromCharCode(0x2066), String.fromCharCode(0x2069)];

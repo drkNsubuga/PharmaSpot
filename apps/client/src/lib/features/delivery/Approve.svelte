@@ -4,7 +4,7 @@
 	import type { Delivery } from '../../bindings/Delivery.ts';
 	import { ownerDid } from '../../owner.svelte.ts';
 		import { amount, money, month, parseMoney } from '../../shop.svelte.ts';
-	import { ltr, t } from '../../text.svelte.ts';
+	import { expiresIn, ltr, t } from '../../text.svelte.ts';
 	import Button from '../../ui/Button.svelte';
 	import { fullName } from '../sell/sale.svelte.ts';
 
@@ -37,7 +37,7 @@
 				{const unit = $derived(l.product.units[l.line.unit])}
 				<tr>
 					<th scope="row"><b>{fullName(l.product)}</b>
-						{#if (l.months_left ?? 99) <= 6}<br /><span class="rounded-full bg-warn-bg px-2.5 text-[0.8125rem] font-bold text-warn">{t('alert_soon', { months: l.months_left ?? 0 })}</span>{/if}
+						{#if (l.months_left ?? 99) <= 6}<br /><span class="rounded-full bg-warn-bg px-2.5 text-[0.8125rem] font-bold text-warn">{expiresIn(l.months_left ?? 0)}</span>{/if}
 						{#if up(i) >= 5}<br /><span class="rounded-full bg-warn-bg px-2.5 text-[0.8125rem] font-bold text-warn">{t('cost_up', { percent: up(i) })}</span>{/if}
 					</th>
 					<td data-label={t('counted')}>{ltr(`${l.line.qty} × ${unit.name.toLowerCase()}`)}</td>
