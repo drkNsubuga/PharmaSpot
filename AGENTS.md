@@ -1,5 +1,7 @@
 # PharmaSpot 2
 
+Version 1.x lives on the `1.x` branch and gets security fixes only.
+
 A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLite, Tauri 2.
 
 ## Rules
@@ -31,4 +33,8 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 - `npm run check`: everything, prints only failures. Run it before every commit.
 - `npm run demo`: the app in a browser with sample products, at http://127.0.0.1:4173. The PIN is 2468.
 - `npm run tauri dev`: the desktop app.
-- `npm run tauri build`: the Windows installer. Then `npm run desktop` sells something in the real app.
+- `npm run tauri build`: the installer for your system. On Windows, `npm run desktop` then sells something in the real app.
+
+## Releases
+
+Set the version in `Cargo.toml` and `apps/client/package.json`, merge, then push the tag `v<version>`. The Release workflow tests the installers and makes a draft. A person publishes it.

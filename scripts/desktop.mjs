@@ -1,5 +1,5 @@
 // Drives the real Windows app: a first sale, a hard stop, and everything is still there.
-// Usage: node scripts/desktop.mjs <path to pharmaspot.exe>
+// Usage: node scripts/desktop.mjs <path to pharmaspot2.exe> [screenshot.png>
 import { chromium } from '../apps/client/node_modules/@playwright/test/index.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';

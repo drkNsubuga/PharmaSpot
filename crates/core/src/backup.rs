@@ -2,7 +2,10 @@
 use crate::{App, Error, Result, audit, settings, time};
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 use ts_rs::TS;
 
 const KEEP: usize = 30;

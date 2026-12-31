@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question
+    url: https://github.com/drkNsubuga/PharmaSpot/discussions
+    about: Ask how something works
+  - name: Security problem
+    url: https://github.com/drkNsubuga/PharmaSpot/security/advisories/new
+    about: Report it privately

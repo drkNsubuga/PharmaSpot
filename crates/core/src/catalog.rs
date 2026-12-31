@@ -77,30 +77,26 @@ fn text(s: &str) -> String {
 
 pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
     let mut p = db
-        .query_row(
-            "SELECT id, name, strength, form, brand, shelf, low, zero_rule, recount FROM product WHERE id = ?1",
-            [id],
-            |r| {
-                let recount: bool = r.get(8)?;
-                Ok(Product {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    strength: r.get(2)?,
-                    form: r.get(3)?,
-                    brand: r.get(4)?,
-                    shelf: r.get(5)?,
-                    low: r.get(6)?,
-                    zero_rule: r.get(7)?,
-                    units: vec![],
-                    barcodes: vec![],
-                    stock: 0,
-                    batch: String::new(),
-                    expires: String::new(),
-                    alert: if recount { "recount".into() } else { String::new() },
-                    months_left: None,
-                })
-            },
-        )
+        .query_row("SELECT id, name, strength, form, brand, shelf, low, zero_rule, recount FROM product WHERE id = ?1", [id], |r| {
+            let recount: bool = r.get(8)?;
+            Ok(Product {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                strength: r.get(2)?,
+                form: r.get(3)?,
+                brand: r.get(4)?,
+                shelf: r.get(5)?,
+                low: r.get(6)?,
+                zero_rule: r.get(7)?,
+                units: vec![],
+                barcodes: vec![],
+                stock: 0,
+                batch: String::new(),
+                expires: String::new(),
+                alert: if recount { "recount".into() } else { String::new() },
+                months_left: None,
+            })
+        })
         .optional()?
         .ok_or_else(|| Error::new("no_product"))?;
     p.units = db
@@ -232,9 +228,7 @@ impl App {
     pub fn scan(&self, code: &str) -> Result<Scanned> {
         let hit: Option<(String, usize)> = self
             .db
-            .query_row("SELECT product_id, unit_pos FROM product_barcode WHERE code = ?1", [code.trim()], |r| {
-                Ok((r.get(0)?, r.get::<_, i64>(1)? as usize))
-            })
+            .query_row("SELECT product_id, unit_pos FROM product_barcode WHERE code = ?1", [code.trim()], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))
             .optional()?;
         let (id, unit) = hit.ok_or_else(|| Error::about("unknown_barcode", code.trim()))?;
         Ok(Scanned { product: self.product(&id)?, unit })
@@ -281,16 +275,15 @@ impl App {
         tx.execute("DELETE FROM product_unit WHERE product_id = ?1", [&id])?;
         tx.execute("DELETE FROM product_barcode WHERE product_id = ?1", [&id])?;
         for (pos, u) in p.units.iter().enumerate() {
-            tx.execute(
-                "INSERT INTO product_unit VALUES (?1, ?2, ?3, ?4, ?5)",
-                (&id, pos as i64, u.name.trim(), u.size, u.price),
-            )?;
+            tx.execute("INSERT INTO product_unit VALUES (?1, ?2, ?3, ?4, ?5)", (&id, pos as i64, u.name.trim(), u.size, u.price))?;
         }
         // A scan adds the strip if there is one: the usual thing to sell.
         let unit = if p.units.len() > 1 { 1 } else { 0 };
         for code in p.barcodes.iter().map(|c| c.trim()).filter(|c| !c.is_empty()) {
             let owner: Option<String> = tx
-                .query_row("SELECT p.name || ' ' || p.strength FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE code = ?1", [code], |r| r.get(0))
+                .query_row("SELECT p.name || ' ' || p.strength FROM product_barcode b JOIN product p ON p.id = b.product_id WHERE code = ?1", [code], |r| {
+                    r.get(0)
+                })
                 .optional()?;
             if let Some(owner) = owner {
                 return Err(Error::about("barcode_used", owner.trim()));

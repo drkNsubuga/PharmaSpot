@@ -1,0 +1,7 @@
+# Changelog
+
+Changes in 1.x are listed [on its own branch](https://github.com/drkNsubuga/PharmaSpot/blob/1.x/CHANGELOG.md).
+
+## 2.0.0 (in development)
+
+A new app, written from scratch: selling, stock with batches and expiry dates, deliveries, refunds, cash-up, reports, backups and receipts. It cannot yet import from 1.x.

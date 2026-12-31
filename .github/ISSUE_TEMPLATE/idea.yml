@@ -1,0 +1,11 @@
+name: Idea
+description: Something PharmaSpot should do. New features go into 2.0 only.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: What is difficult in your pharmacy today? }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: What would help? }

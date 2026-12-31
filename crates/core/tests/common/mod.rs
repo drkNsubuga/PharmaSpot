@@ -1,7 +1,10 @@
 #![allow(dead_code)]
 use pharmaspot_core::App;
 use serde_json::{Value, json};
-use std::sync::{Arc, atomic::{AtomicI64, Ordering::Relaxed}};
+use std::sync::{
+    Arc,
+    atomic::{AtomicI64, Ordering::Relaxed},
+};
 
 pub const PIN: &str = "2468";
 /// Wednesday 30 December 2026, 09:00 in Kampala.

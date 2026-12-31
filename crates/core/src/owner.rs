@@ -1,5 +1,8 @@
 //! The owner's PIN. Selling never needs it; money, costs and corrections do.
-use crate::{App, Error, Result, audit, settings::{get, put}};
+use crate::{
+    App, Error, Result, audit,
+    settings::{get, put},
+};
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use rusqlite::Connection;
 
@@ -10,10 +13,7 @@ const UNLOCKED_FOR_MS: i64 = 60_000;
 const CODE_LETTERS: &[u8] = b"23456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 fn hash(secret: &str) -> Result<String> {
-    Argon2::default()
-        .hash_password(secret.as_bytes())
-        .map(|h| h.to_string())
-        .map_err(|e| Error::about("hash", e))
+    Argon2::default().hash_password(secret.as_bytes()).map(|h| h.to_string()).map_err(|e| Error::about("hash", e))
 }
 
 fn matches(secret: &str, stored: &str) -> bool {
@@ -92,8 +92,7 @@ impl App {
     /// The only way back in when the PIN is forgotten or locked. Returns a new recovery code.
     pub fn owner_recover(&mut self, code: &str, new_pin: &str) -> Result<String> {
         check_pin(new_pin)?;
-        let clean: String =
-            code.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_uppercase()).collect();
+        let clean: String = code.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_uppercase()).collect();
         if !matches(&clean, &get(&self.db, "recovery")?.ok_or_else(|| Error::new("not_set_up"))?) {
             audit(&self.db, self.now(), "wrong_recovery", "")?;
             return Err(Error::new("recovery_wrong"));

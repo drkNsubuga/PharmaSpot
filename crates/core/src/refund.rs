@@ -1,5 +1,10 @@
 //! Refunds are new entries. The original sale never changes.
-use crate::{App, Error, Result, audit, new_id, sale::{self, Receipt}, settings, stock::{self, Move}};
+use crate::{
+    App, Error, Result, audit, new_id,
+    sale::{self, Receipt},
+    settings,
+    stock::{self, Move},
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -90,10 +95,7 @@ impl App {
             return Err(Error::new("nothing_back"));
         }
         let total: i64 = parts.iter().map(|p| p.1).sum();
-        tx.execute(
-            "INSERT INTO refund VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            (&id, &r.sale_id, now, total, &r.reason, r.to_shelf, &receipt.method),
-        )?;
+        tx.execute("INSERT INTO refund VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", (&id, &r.sale_id, now, total, &r.reason, r.to_shelf, &receipt.method))?;
         for (back, amount, cost) in &parts {
             // Medicine that is set aside is lost, so its cost stays with the shop.
             let cost = if r.to_shelf { *cost } else { 0 };

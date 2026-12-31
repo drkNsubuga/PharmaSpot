@@ -1,5 +1,8 @@
 //! Selling. The core works out every price, so a mistake on the screen cannot change a total.
-use crate::{App, Error, Result, audit, catalog, new_id, settings, stock::{self, Move}};
+use crate::{
+    App, Error, Result, audit, catalog, new_id, settings,
+    stock::{self, Move},
+};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -246,10 +249,7 @@ impl App {
                 (&line_id, id, pos as i64, &p.id, format!("{} {}", p.name, p.strength).trim(), &u.name, u.size, line.qty, u.price, net, cost),
             )?;
         }
-        tx.execute(
-            "INSERT INTO payment VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            (new_id(), id, &pay.method, q.total, given, pay.reference.trim()),
-        )?;
+        tx.execute("INSERT INTO payment VALUES (?1, ?2, ?3, ?4, ?5, ?6)", (new_id(), id, &pay.method, q.total, given, pay.reference.trim()))?;
         if q.owner_needed {
             audit(&tx, now, "large_discount", &format!("{} {}", number_text(number), q.discount))?;
         }
@@ -278,8 +278,7 @@ impl App {
     /// Brings a held sale back and removes it from the list.
     pub fn resume(&mut self, id: &str) -> Result<Cart> {
         let tx = self.db.transaction()?;
-        let body: Option<String> =
-            tx.query_row("DELETE FROM held_sale WHERE id = ?1 RETURNING body", [id], |r| r.get(0)).optional()?;
+        let body: Option<String> = tx.query_row("DELETE FROM held_sale WHERE id = ?1 RETURNING body", [id], |r| r.get(0)).optional()?;
         tx.commit()?;
         Ok(serde_json::from_str(&body.ok_or_else(|| Error::new("no_receipt"))?)?)
     }

@@ -109,7 +109,13 @@ fn completed_sales_cannot_be_changed_even_in_the_database() {
     let mut s = Shop::new();
     let p = s.product("Paracetamol", "500 mg");
     s.sell(&p, 1, 1);
-    for sql in ["UPDATE sale SET total = 1, discount = gross - 1", "DELETE FROM sale_line", "DELETE FROM payment", "DELETE FROM stock_movement", "UPDATE audit_log SET detail = ''"] {
+    for sql in [
+        "UPDATE sale SET total = 1, discount = gross - 1",
+        "DELETE FROM sale_line",
+        "DELETE FROM payment",
+        "DELETE FROM stock_movement",
+        "UPDATE audit_log SET detail = ''",
+    ] {
         assert!(s.app.execute_raw(sql).is_err(), "{sql} must be refused");
     }
 }

@@ -1,5 +1,9 @@
 //! Stock is the sum of its movements. Nothing here ever edits a number without recording why.
-use crate::{App, Error, Result, audit, catalog::{self, Product}, new_id, time};
+use crate::{
+    App, Error, Result, audit,
+    catalog::{self, Product},
+    new_id, time,
+};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -120,8 +124,15 @@ pub fn record(db: &Connection, at: i64, m: Move) -> Result<()> {
     if m.qty == 0 {
         return Ok(());
     }
-    db.prepare_cached("INSERT INTO stock_movement (product_id, batch_id, qty, kind, ref, note, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?
-        .execute((m.product, m.batch, m.qty, m.kind, m.reference, m.note, at))?;
+    db.prepare_cached("INSERT INTO stock_movement (product_id, batch_id, qty, kind, ref, note, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?.execute((
+        m.product,
+        m.batch,
+        m.qty,
+        m.kind,
+        m.reference,
+        m.note,
+        at,
+    ))?;
     db.prepare_cached("UPDATE batch SET qty = qty + ?1 WHERE id = ?2")?.execute((m.qty, m.batch))?;
     Ok(())
 }
@@ -129,9 +140,7 @@ pub fn record(db: &Connection, at: i64, m: Move) -> Result<()> {
 /// What one base unit cost most recently, for stock whose batch is unknown.
 pub fn last_cost(db: &Connection, product: &str) -> Result<(i64, i64)> {
     Ok(db
-        .query_row("SELECT cost, cost_size FROM batch WHERE product_id = ?1 AND cost > 0 ORDER BY id DESC LIMIT 1", [product], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
+        .query_row("SELECT cost, cost_size FROM batch WHERE product_id = ?1 AND cost > 0 ORDER BY id DESC LIMIT 1", [product], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?
         .unwrap_or((0, 1)))
 }
@@ -181,9 +190,7 @@ impl App {
             if change != 0 && reason.trim().is_empty() {
                 return Err(Error::new("reason_needed"));
             }
-            let step = |batch: &str, qty: i64| {
-                record(&tx, now, Move { product: &c.product_id, batch, qty, kind: "count", reference: "", note: reason.trim() })
-            };
+            let step = |batch: &str, qty: i64| record(&tx, now, Move { product: &c.product_id, batch, qty, kind: "count", reference: "", note: reason.trim() });
             // A count settles shortages first: goods sold before they were entered.
             for b in all.iter().filter(|b| b.qty < 0) {
                 step(&b.id, -b.qty)?;

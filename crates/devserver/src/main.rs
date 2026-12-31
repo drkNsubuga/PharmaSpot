@@ -4,7 +4,16 @@ mod demo;
 
 use pharmaspot_core::App;
 use serde_json::{Value, json};
-use std::{collections::HashMap, sync::{Arc, atomic::{AtomicI64, Ordering::Relaxed}}, fs, path::{Component, Path, PathBuf}, time::Instant};
+use std::{
+    collections::HashMap,
+    fs,
+    path::{Component, Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicI64, Ordering::Relaxed},
+    },
+    time::Instant,
+};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 /// Wednesday 30 December 2026, 14:00 in Kampala. Tests always see the same calendar.

@@ -19,8 +19,12 @@ fn a_year_of_sales_stays_fast() {
         format!("INSERT INTO sale {numbers} SELECT 'S' || i, i, {first} + i * {step}, 1000, 0, 1000 FROM n"),
         format!("INSERT INTO sale_line {numbers} SELECT 'L' || i, 'S' || i, 0, '{product}', 'Paracetamol 500 mg', 'Strip', 10, 1, 1000, 1000, 500 FROM n"),
         format!("INSERT INTO payment {numbers} SELECT 'P' || i, 'S' || i, 'cash', 1000, 1000, '' FROM n"),
-        format!("INSERT INTO stock_movement (product_id, batch_id, qty, kind, ref, at) {numbers} SELECT '{product}', {batch}, -10, 'sale', 'L' || i, {first} + i * {step} FROM n"),
-        format!("INSERT INTO refund {numbers} SELECT 'R' || i, 'S' || (i * 50), {first} + i * 50 * {step}, 1000, 'wrong', 0, 'cash' FROM n WHERE i <= {SALES} / 50"),
+        format!(
+            "INSERT INTO stock_movement (product_id, batch_id, qty, kind, ref, at) {numbers} SELECT '{product}', {batch}, -10, 'sale', 'L' || i, {first} + i * {step} FROM n"
+        ),
+        format!(
+            "INSERT INTO refund {numbers} SELECT 'R' || i, 'S' || (i * 50), {first} + i * 50 * {step}, 1000, 'wrong', 0, 'cash' FROM n WHERE i <= {SALES} / 50"
+        ),
         format!("INSERT INTO refund_line {numbers} SELECT 'R' || i, 'L' || (i * 50), 1, 1000, 500 FROM n WHERE i <= {SALES} / 50"),
         format!("INSERT INTO day_close VALUES ('D', {}, 0, 0, 0, '')", common::START - common::DAY),
     ] {

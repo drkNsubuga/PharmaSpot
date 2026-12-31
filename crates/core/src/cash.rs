@@ -18,10 +18,8 @@ impl App {
     /// What should be in the drawer. Only the owner sees it, and only after counting.
     pub fn cash_check(&mut self) -> Result<CashCheck> {
         self.require_owner()?;
-        let last: Option<(i64, i64)> = self
-            .db
-            .query_row("SELECT at, float_amount FROM day_close ORDER BY at DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
-            .optional()?;
+        let last: Option<(i64, i64)> =
+            self.db.query_row("SELECT at, float_amount FROM day_close ORDER BY at DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
         let (since, float_amount) = match last {
             Some(l) => l,
             None => {
@@ -45,10 +43,7 @@ impl App {
             return Err(Error::new("reason_needed"));
         }
         let now = self.now();
-        self.db.execute(
-            "INSERT INTO day_close VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            (new_id(), now, leave, check.expected, counted, note.trim()),
-        )?;
+        self.db.execute("INSERT INTO day_close VALUES (?1, ?2, ?3, ?4, ?5, ?6)", (new_id(), now, leave, check.expected, counted, note.trim()))?;
         audit(&self.db, now, "day_closed", &(counted - check.expected).to_string())?;
         if let Err(e) = self.backup_now() {
             audit(&self.db, now, "backup_failed", &e.about)?; // the day is closed either way

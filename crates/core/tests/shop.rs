@@ -5,7 +5,14 @@ use serde_json::{Value, json};
 #[test]
 fn search_finds_medicines_the_way_people_type() {
     let mut s = Shop::new();
-    for (n, d) in [("Amoxicillin", "500 mg"), ("Amoxicillin", "250 mg"), ("Paracetamol", "500 mg"), ("Metformin", "500 mg"), ("Metronidazole", "400 mg"), ("Metformin", "1000 mg")] {
+    for (n, d) in [
+        ("Amoxicillin", "500 mg"),
+        ("Amoxicillin", "250 mg"),
+        ("Paracetamol", "500 mg"),
+        ("Metformin", "500 mg"),
+        ("Metronidazole", "400 mg"),
+        ("Metformin", "1000 mg"),
+    ] {
         s.product(n, d);
     }
     let mut names = |q: &str| -> Vec<String> {
@@ -43,9 +50,14 @@ fn protected_commands_refuse_without_the_owner() {
     let mut s = Shop::new();
     let shop = s.ok("status", json!({}))["shop"].clone();
     for (name, args) in [
-        ("report_today", json!({})), ("cash_check", json!({})), ("day_close", json!({"counted": 0, "leave": 0, "note": ""})),
-        ("save_shop", json!({"shop": shop})), ("owner_change_pin", json!({"pin": "7391"})), ("delivery_approve", json!({"input": {"id": "x", "stated": null, "costs": []}})),
-        ("delivery_recount", json!({"id": "x"})), ("count_apply", json!({"lines": [], "reason": ""})),
+        ("report_today", json!({})),
+        ("cash_check", json!({})),
+        ("day_close", json!({"counted": 0, "leave": 0, "note": ""})),
+        ("save_shop", json!({"shop": shop})),
+        ("owner_change_pin", json!({"pin": "7391"})),
+        ("delivery_approve", json!({"input": {"id": "x", "stated": null, "costs": []}})),
+        ("delivery_recount", json!({"id": "x"})),
+        ("count_apply", json!({"lines": [], "reason": ""})),
         ("refund", json!({"input": {"sale_id": "x", "lines": [], "reason": "wrong_item", "to_shelf": false}})),
     ] {
         assert_eq!(s.err(name, args), "owner_needed", "{name}");

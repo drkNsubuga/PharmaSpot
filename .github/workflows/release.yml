@@ -1,0 +1,46 @@
+# Push a tag such as v2.0.0-alpha.1. When every check passes, this makes a DRAFT release.
+# Read the draft and publish it by hand. Tags of 1.x use the workflow on the 1.x branch.
+name: Release
+
+on:
+  push:
+    tags: ["v[2-9]*"]
+  # Needed on this branch, so security-1.x.yml can start the 1.x version of this file.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag matches the version of the app
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1; }
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: installer-*, path: installers, merge-multiple: true }
+      - name: Sign a statement of where these files were built
+        uses: actions/attest-build-provenance@v4
+        with: { subject-path: installers/* }
+      - run: |
+          kind=(); [[ "$GITHUB_REF_NAME" == *-* ]] && kind=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" installers/* --draft --verify-tag --generate-notes "${kind[@]}"

@@ -18,9 +18,7 @@ pub fn stamp(ms: i64, zone: &str) -> Result<String> {
 /// First and last moment (exclusive) of a shop day.
 pub fn day_bounds(day: Date, zone: &str) -> Result<(i64, i64)> {
     let zone = TimeZone::get(zone).map_err(|_| Error::about("time_zone", zone))?;
-    let start = |d: Date| {
-        d.to_zoned_datetime(zone.clone()).map(|z| z.timestamp().as_millisecond()).map_err(|e| Error::about("time", e))
-    };
+    let start = |d: Date| d.to_zoned_datetime(zone.clone()).map(|z| z.timestamp().as_millisecond()).map_err(|e| Error::about("time", e));
     Ok((start(day)?, start(day + 1.day())?))
 }
 

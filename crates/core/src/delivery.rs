@@ -1,6 +1,10 @@
 //! Receiving: anyone counts, the owner approves, and nothing is in stock until then
 //! (WHO TRS 1025, Annex 7, clause 12.17).
-use crate::{App, Error, Result, audit, catalog, new_id, stock::{self, Move}, time};
+use crate::{
+    App, Error, Result, audit, catalog, new_id,
+    stock::{self, Move},
+    time,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
