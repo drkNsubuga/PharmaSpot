@@ -11,8 +11,8 @@ const exe = resolve(process.argv[2]);
 const folder = mkdtempSync(join(tmpdir(), 'pharmaspot-desktop-'));
 const port = 9341;
 
+const env = { ...process.env, PHARMASPOT_FOLDER: folder };
 async function open() {
-	const env = { ...process.env, PHARMASPOT_FOLDER: folder };
 	// WebView2 ignores these for administrators, which CI is. There, try-installer.sh sets a policy instead.
 	if (!process.env.CI) Object.assign(env, { WEBVIEW2_USER_DATA_FOLDER: join(folder, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` });
 	const start = Date.now();
@@ -70,10 +70,21 @@ try {
 	await page.getByRole('button', { name: /T1-000001/ }).waitFor();
 	assert.ok(readdirSync(join(folder, 'backups')).length >= 1);
 	if (process.argv[3]) await page.screenshot({ path: process.argv[3] });
-	// Nothing but our own command may be reachable from the page.
-	const other = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:app|version').then(() => 'allowed', () => 'refused'));
-	assert.equal(other, 'refused');
-	console.log('ok  the desktop app sells, saves, survives a hard stop, and refuses other commands');
+	// Starting it again must not make a second window: the new one ends, the first one stays.
+	const second = spawn(exe, { env, stdio: 'ignore' });
+	const code = await Promise.race([new Promise((done) => second.once('exit', done)), new Promise((done) => setTimeout(done, 20_000, 'still running'))]);
+	if (code === 'still running') second.kill();
+	assert.equal(code, 0, 'the second start ends by itself');
+	await page.getByRole('button', { name: /T1-000001/ }).waitFor();
+	// Nothing but our own commands may be reachable from the page, and only pages about PharmaSpot may open.
+	const refused = (command, args) => page.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a).then(() => 'allowed', () => 'refused'), [command, args]);
+	assert.equal(await refused('plugin:app|version'), 'refused');
+	assert.equal(await refused('open_page', { address: 'https://example.com/' }), 'refused');
+	// The internet rule of the window: the list of versions, and nothing else.
+	const reach = (address) => page.evaluate((a) => fetch(a).then(() => 'reached', () => 'blocked'), address);
+	assert.equal(await reach('https://api.github.com/users/github'), 'blocked');
+	if (process.env.CI) assert.equal(await reach('https://api.github.com/repositories/570070511/releases?per_page=50'), 'reached');
+	console.log('ok  the desktop app sells, saves, survives a hard stop, opens only once, and refuses other commands');
 } finally {
 	await app.kill();
 	rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });

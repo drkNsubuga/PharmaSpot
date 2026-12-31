@@ -10,6 +10,9 @@ publish.workspace = true
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
+# Opens the browser through Windows itself, not through PowerShell.
+open = { version = "5.4", features = ["shellexecute-on-windows"] }
 pharmaspot-core.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.13", features = [] }
+tauri-plugin-single-instance = "2"

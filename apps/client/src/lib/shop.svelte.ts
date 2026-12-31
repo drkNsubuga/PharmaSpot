@@ -1,6 +1,7 @@
 import { call } from './core.ts';
 import type { ClockDoubt } from './bindings/ClockDoubt.ts';
 import type { Shop } from './bindings/Shop.ts';
+import { version } from './version.svelte.ts';
 import { LANGUAGES, locale, ltr, setLanguage } from './text.svelte.ts';
 
 /**
@@ -40,6 +41,7 @@ class State {
 		this.waiting = s.deliveries_waiting;
 		this.held = s.held_sales;
 		this.clock = s.clock;
+		version.mine = s.version;
 		this.ready = true;
 		chooseLanguage(s.shop?.language);
 	}

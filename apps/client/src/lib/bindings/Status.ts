@@ -4,6 +4,10 @@ import type { Shop } from "./Shop";
 
 export type Status = { 
 /**
+ * Of this app, such as 2.0.0.
+ */
+version: string, 
+/**
  * None until the first-time setup is finished.
  */
 shop: Shop | null, owner_unlocked: boolean, deliveries_waiting: number, held_sales: number, 

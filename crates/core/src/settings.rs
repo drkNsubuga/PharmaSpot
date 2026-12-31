@@ -69,6 +69,8 @@ pub struct Setup {
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct Status {
+    /// Of this app, such as 2.0.0.
+    pub version: String,
     /// None until the first-time setup is finished.
     pub shop: Option<Shop>,
     pub owner_unlocked: bool,
@@ -116,6 +118,7 @@ impl App {
             Err(e) => return Err(e),
         };
         Ok(Status {
+            version: env!("CARGO_PKG_VERSION").into(),
             shop,
             owner_unlocked: self.owner_unlocked(),
             deliveries_waiting: self.count("SELECT count(*) FROM delivery WHERE status = 'waiting'")?,
