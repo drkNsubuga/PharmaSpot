@@ -82,6 +82,8 @@ pub struct Today {
     pub attention: Vec<Product>,
     pub best: Vec<Best>,
     pub expired: Vec<Expired>,
+    /// Recalled and still in the shop.
+    pub recalled: Vec<Product>,
     pub shelf: Option<Shelf>,
     /// This month: what was sold in the last two months before it expired.
     pub in_time: i64,
@@ -178,7 +180,10 @@ impl App {
             )?
             .query_map([], |r| Ok(NewProduct { product_id: r.get(0)?, name: r.get(1)?, unit: r.get(2)?, price: r.get(3)? }))?
             .collect::<rusqlite::Result<_>>()?;
+        let (recalled, attention): (Vec<_>, Vec<_>) =
+            self.stock_list("")?.into_iter().filter(|p| !["", "expired"].contains(&p.alert.as_str())).partition(|p| p.alert == "recalled");
         Ok(Today {
+            recalled,
             cash_waiting: self.count("SELECT count(*) FROM cash_count WHERE approved_at IS NULL")?,
             new_products,
             copy_outside_days: self.copy_outside_at()?.map(|at| (self.now() - at).max(0) / 86_400_000),
@@ -192,7 +197,7 @@ impl App {
             paid,
             week,
             deliveries_waiting: self.count("SELECT count(*) FROM delivery WHERE status = 'waiting'")?,
-            attention: self.stock_list("")?.into_iter().filter(|p| !["", "expired"].contains(&p.alert.as_str())).collect(),
+            attention,
             best,
             expired,
             shelf,

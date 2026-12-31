@@ -29,6 +29,7 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 
 - **Sells fast.** Scan at any time, or search by name, strength or brand. A normal sale takes four actions.
 - **Helps with expiry dates.** It tells you which batch to take first, and refuses to sell expired medicine.
+- **Handles recalls.** Anybody can stop a dangerous batch in seconds, and sees what is left and which receipts it is on.
 - **Sells by box, strip or tablet,** and keeps one correct stock count.
 - **Receives deliveries safely.** Staff count, the owner approves.
 - **Keeps the owner in control.** Profit, refunds, large discounts and price changes need the owner's PIN.

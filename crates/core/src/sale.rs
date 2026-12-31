@@ -168,6 +168,10 @@ fn take_stock(db: &Connection, line: &QuoteLine, line_id: &str, at: i64, today: 
     let mut need = p.units[line.unit].size * line.qty;
     let name = format!("{} {}", p.name, p.strength);
     let state = stock::state(db, &p.id, today)?;
+    // What the cashier holds is then probably from the recalled batch.
+    if state.recalled > 0 && need > state.sellable {
+        return Err(Error::about("recalled", name));
+    }
     if state.only_expired {
         return Err(Error::about("expired", name));
     }
@@ -179,7 +183,7 @@ fn take_stock(db: &Connection, line: &QuoteLine, line_id: &str, at: i64, today: 
         cost += (qty * price.0 + price.1 / 2) / price.1;
         stock::record(db, at, Move { product: &p.id, batch, qty: -qty, kind: "sale", reference: line_id, note: "" })
     };
-    for b in stock::batches(db, &p.id, today)?.iter().filter(|b| !b.expired && b.qty > 0) {
+    for b in stock::batches(db, &p.id, today)?.iter().filter(|b| b.good() && b.qty > 0) {
         let qty = need.min(b.qty);
         if qty > 0 {
             take(&b.id, qty, b.cost)?;

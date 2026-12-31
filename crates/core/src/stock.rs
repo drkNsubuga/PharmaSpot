@@ -2,7 +2,7 @@
 use crate::{
     App, Error, Result, audit,
     catalog::{self, Product},
-    new_id, time,
+    new_id, recall, time,
 };
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
@@ -13,6 +13,9 @@ pub struct State {
     pub sellable: i64,
     /// Out of date, but still on the shelf.
     pub expired: i64,
+    /// Recalled, but still in the shop, and the numbers of those batches.
+    pub recalled: i64,
+    pub recalled_codes: String,
     pub next_batch: String,
     pub next_expires: String,
     /// Everything on the shelf is out of date.
@@ -27,9 +30,17 @@ pub struct Batch {
     pub expires: String,
     pub qty: i64,
     pub expired: bool,
+    pub recalled: bool,
     #[serde(skip)]
     #[ts(skip)]
     pub cost: (i64, i64),
+}
+
+impl Batch {
+    /// May be sold.
+    pub fn good(&self) -> bool {
+        !self.expired && !self.recalled
+    }
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -71,6 +82,7 @@ pub struct Difference {
 
 /// Batches with stock, first to expire first. Unknown expiry comes last.
 pub fn batches(db: &Connection, product: &str, today: Date) -> Result<Vec<Batch>> {
+    let stopped = recall::open(db, product)?;
     let list = db
         .prepare_cached(
             "SELECT id, code, expires, qty, cost, cost_size FROM batch WHERE product_id = ?1 AND qty <> 0
@@ -78,7 +90,9 @@ pub fn batches(db: &Connection, product: &str, today: Date) -> Result<Vec<Batch>
         )?
         .query_map([product], |r| {
             let expires: String = r.get(2)?;
-            Ok(Batch { id: r.get(0)?, code: r.get(1)?, expired: time::expired(&expires, today), expires, qty: r.get(3)?, cost: (r.get(4)?, r.get(5)?) })
+            let code: String = r.get(1)?;
+            let recalled = !stopped.is_empty() && stopped.contains(&recall::plain(&code));
+            Ok(Batch { id: r.get(0)?, code, recalled, expired: time::expired(&expires, today), expires, qty: r.get(3)?, cost: (r.get(4)?, r.get(5)?) })
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(list)
@@ -86,10 +100,13 @@ pub fn batches(db: &Connection, product: &str, today: Date) -> Result<Vec<Batch>
 
 pub fn state(db: &Connection, product: &str, today: Date) -> Result<State> {
     let all = batches(db, product, today)?;
-    let next = all.iter().find(|b| !b.expired && b.qty > 0);
+    let next = all.iter().find(|b| b.good() && b.qty > 0);
+    let recalled: Vec<&Batch> = all.iter().filter(|b| b.recalled && b.qty > 0).collect();
     Ok(State {
-        sellable: all.iter().filter(|b| !b.expired).map(|b| b.qty).sum(),
-        expired: all.iter().filter(|b| b.expired && b.qty > 0).map(|b| b.qty).sum(),
+        sellable: all.iter().filter(|b| b.good()).map(|b| b.qty).sum(),
+        recalled: recalled.iter().map(|b| b.qty).sum(),
+        recalled_codes: recalled.iter().map(|b| b.code.as_str()).collect::<Vec<_>>().join(", "),
+        expired: all.iter().filter(|b| b.expired && !b.recalled && b.qty > 0).map(|b| b.qty).sum(),
         only_expired: next.is_none() && all.iter().any(|b| b.expired && b.qty > 0),
         next_batch: next.map(|b| b.code.clone()).unwrap_or_default(),
         next_expires: next.map(|b| b.expires.clone()).unwrap_or_default(),

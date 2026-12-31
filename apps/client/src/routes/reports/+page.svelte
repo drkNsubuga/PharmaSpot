@@ -39,6 +39,7 @@
 			if (all.length > 3) list.push({ icon: 'stock', title: t('and_more', { count: all.length - 3 }), text: t(`filter_${filter}` as Key, { count: all.length }), action: t('job_see'), href: `/stock?filter=${filter}` });
 		};
 		const shelf = (s: string) => (s ? t('on_shelf', { shelf: ltr(s) }) : '');
+		list.push(...r.recalled.map((p) => ({ icon: 'stop' as IconName, urgent: true, title: fullName(p), text: [t('job_recalled', { batch: ltr(p.recalled_batches) }), p.shelf ? t('on_shelf', { shelf: ltr(p.shelf) }) : ''].filter(Boolean).join(' · '), action: t('job_see'), href: `/more/recall?product=${p.id}&batch=${encodeURIComponent(p.recalled_batches.split(', ')[0])}` })));
 		if (r.cash_waiting) list.push({ icon: 'cash', title: t('cash_waiting', { count: ltr(r.cash_waiting) }), text: t('job_cash'), action: t('cash_compare'), href: '/more/cash/waiting' });
 		if (r.deliveries_waiting) list.push({ icon: 'purchases', title: t('deliveries_waiting', { count: r.deliveries_waiting }), text: t('job_delivery'), action: t('job_check'), href: '/receive' });
 		some(r.expired, 'expired', (e) => ({ icon: 'stop', urgent: true, title: ltr(e.name), text: [t('job_expired'), shelf(e.shelf)].filter(Boolean).join(' · '), action: t('throw_away'), href: `/stock?id=${e.product_id}` }));

@@ -53,10 +53,13 @@ pub struct Product {
     pub stock: i64,
     /// Base units that are out of date and still on the shelf.
     pub expired_stock: i64,
+    /// Base units of recalled batches that are still in the shop, and the numbers of those batches.
+    pub recalled_stock: i64,
+    pub recalled_batches: String,
     /// The batch to take first, and when it expires.
     pub batch: String,
     pub expires: String,
-    /// "", "soon", "low", "zero", "recount" or "expired".
+    /// "", "soon", "low", "zero", "recount", "expired" or "recalled".
     pub alert: String,
     pub months_left: Option<i32>,
     /// Changes when the picture changes. 0: no picture.
@@ -115,6 +118,8 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
                     barcodes: vec![],
                     stock: 0,
                     expired_stock: 0,
+                    recalled_stock: 0,
+                    recalled_batches: String::new(),
                     batch: String::new(),
                     expires: String::new(),
                     alert: if recount { "recount".into() } else { String::new() },
@@ -137,7 +142,12 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
     let state = stock::state(db, id, today)?;
     p.stock = state.sellable;
     p.expired_stock = state.expired;
+    p.recalled_stock = state.recalled;
+    p.recalled_batches = state.recalled_codes;
     p.months_left = time::months_left(&state.next_expires, today);
+    if state.recalled > 0 {
+        p.alert = "recalled".into(); // before anything else
+    }
     if p.alert.is_empty() {
         p.alert = match () {
             () if state.only_expired => "expired",

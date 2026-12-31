@@ -1,7 +1,7 @@
 //! Receiving: anyone counts, the owner approves, and nothing is in stock until then
 //! (WHO TRS 1025, Annex 7, clause 12.17).
 use crate::{
-    App, Error, Result, audit, catalog, new_id,
+    App, Error, Result, audit, catalog, new_id, recall,
     stock::{self, Move},
     time,
 };
@@ -86,6 +86,7 @@ impl App {
             if l.batch.trim().is_empty() || p.units.get(l.unit).is_none() || !(1..=999_999).contains(&l.qty) {
                 return Err(Error::about("line_incomplete", name));
             }
+            recall::refuse(&self.db, &p.id, &name, &l.batch)?;
             let expires = time::parse_month(&l.expires)?;
             if time::expired(&expires, today) {
                 return Err(Error::about("arrived_expired", name));
@@ -168,6 +169,7 @@ impl App {
             if time::expired(&l.expires, today) {
                 return Err(Error::about("arrived_expired", format!("{} {}", p.name, p.strength)));
             }
+            recall::refuse(&tx, &p.id, &format!("{} {}", p.name, p.strength), &l.batch)?;
             l.cost = *cost;
             // The pack that was counted, even when the product has other packs by now.
             if l.size == 0 {

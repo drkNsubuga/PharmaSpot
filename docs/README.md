@@ -15,6 +15,7 @@ This manual is for everyone who works in the shop: cashiers, staff and the owner
 | Bring my products over from 1.x | [Move from version 1.x](from-version-1.md) |
 | Serve customers | [Selling](selling.md) |
 | Take something back | [Refunds](refunds.md) |
+| Stop a dangerous batch | [Recall a batch](recall.md) |
 
 ## A normal day
 

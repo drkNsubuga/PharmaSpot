@@ -19,6 +19,7 @@ Below, you see the last seven days, how customers paid, and the best sellers of 
 
 A short list with the most urgent first. Each line has a button that takes you there:
 
+- [recalled](recall.md) medicine that is still in the shop
 - [cash-ups](cash-up.md#the-owner-is-not-here) that staff did while you were away
 - expired medicine to [throw away](stock.md#throw-medicine-away)
 - deliveries that wait for you

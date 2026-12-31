@@ -177,6 +177,6 @@ test('daily work stands before settings', async ({ till, page }) => {
 	const links = (group: string) => page.getByRole('region', { name: group }).getByRole('link');
 	await expect(links('Every day')).toHaveCount(4);
 	await expect(links('Every day').nth(1)).toContainText('Cash-up');
-	await expect(links('Set up and help').first()).toContainText('Settings');
+	await expect(links('Set up and help').first()).toContainText('Recall a batch');
 	await expect(page.getByRole('navigation')).toContainText('Deliveries');
 });

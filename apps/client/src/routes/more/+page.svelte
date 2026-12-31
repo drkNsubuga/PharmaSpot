@@ -23,6 +23,7 @@
 		[
 			'more_setup',
 			[
+				['/more/recall', 'stop', 'recall', 'recall_card'],
 				['/more/settings', 'settings', 'settings', 'settings_help'],
 				['/more/receipt', 'receipt', 'receipt', 'receipt_card_help'],
 				['/more/backup', 'backup', 'backups', 'backups_help'],

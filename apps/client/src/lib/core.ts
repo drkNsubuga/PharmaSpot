@@ -15,6 +15,8 @@ import type { Pay } from './bindings/Pay.ts';
 import type { Product } from './bindings/Product.ts';
 import type { ProductInput } from './bindings/ProductInput.ts';
 import type { Quote } from './bindings/Quote.ts';
+import type { Recall } from './bindings/Recall.ts';
+import type { RecallMatch } from './bindings/RecallMatch.ts';
 import type { Receipt } from './bindings/Receipt.ts';
 import type { RefundDone } from './bindings/RefundDone.ts';
 import type { RefundInput } from './bindings/RefundInput.ts';
@@ -66,6 +68,12 @@ interface Api {
 	held_drop: [{ id: string }, null];
 	receipts: [{ query: string }, Receipt[]];
 	refund: [{ input: RefundInput }, RefundDone];
+	/** Batches that begin with a number, or everything recalled now. */
+	recall_find: [{ code: string }, RecallMatch[]];
+	/** Stops a batch at once. Needs no PIN; allowing it again does. */
+	recall_start: [{ product: string; code: string }, null];
+	recall_lift: [{ product: string; code: string }, null];
+	recall: [{ product: string; code: string }, Recall];
 	stock_list: [{ query: string }, Product[]];
 	stock_detail: [{ id: string }, StockDetail];
 	/** Throws stock of one batch away: "expired", "damaged" or "recalled". */
