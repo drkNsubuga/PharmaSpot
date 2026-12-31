@@ -33,6 +33,7 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 | `apps/client/src/lib/bindings` | Generated from Rust by `cargo test`. Never edit |
 | `apps/client/tests` | Real screens on the real core. `cashier`, `safety`, `layout`, `phone`, `decisions` |
 | `apps/client/src-tauri` | The desktop shell: one window, one command for the core and one to open our own web pages. No rules |
+| `scripts/licences.mjs` | Collects the licences of everything we ship, at every `npm run build`. A new part without a licence text stops the build |
 | `docs` | The user manual, for shop staff. Plain Markdown and pictures only: no site tool and no code. The maintainers publish it at <https://drknsubuga.github.io/PharmaSpot/> |
 | `decisions` | Why things are the way they are |
 

@@ -68,6 +68,7 @@
 			<div><dt>{t('customers')}</dt><dd>{ltr(r.customers)}</dd></div>
 		</dl>
 		{#if r.unknown_cost}<Note tone="warn">{t('cost_unknown', { count: r.unknown_cost })}</Note>{/if}
+		{#if r.paid_out}<Note action={t('job_see')} onaction={() => goto('/more/drawer')}>{t('paid_out', { money: money(r.paid_out) })}</Note>{/if}
 		{#if r.in_time}<Note tone="good" title={t('sold_in_time', { money: money(r.in_time) })}>{t('sold_in_time_help')}</Note>{/if}
 
 		<section class="flex flex-col gap-2" aria-labelledby="jobs"><h2 id="jobs">{t('for_tomorrow')}</h2>

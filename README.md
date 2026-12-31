@@ -32,7 +32,7 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 - **Sells by box, strip or tablet,** and keeps one correct stock count.
 - **Receives deliveries safely.** Staff count, the owner approves.
 - **Keeps the owner in control.** Profit, refunds, large discounts and price changes need the owner's PIN.
-- **Handles cash, mobile money and card,** refunds, sales on hold, cash-up and daily reports.
+- **Handles cash, mobile money and card,** refunds, sales on hold, expenses from the drawer, cash-up and daily reports.
 - **Survives power cuts.** An open sale comes back, and paying again never charges twice.
 - **Moves over from 1.x** with products, stock and all old sales.
 - **Shows the owner the evening at a glance:** was today good, what needs you, is the data safe.
@@ -79,4 +79,6 @@ Built with [Rust](https://www.rust-lang.org), [SQLite](https://sqlite.org), [Tau
 
 ## Licence
 
-Version 2.0 is free software under the [AGPL-3.0](LICENSE). Version 1.x stays under the MIT licence. It was adapted from [Store-POS](https://github.com/tngoman/Store-POS).
+Copyright © 2026 Patterns Digital Limited and contributors.
+
+Version 2.0 is free software under the [GNU Affero General Public License, version 3](LICENSE). It is provided without any warranty. The app lists the licences of all open-source software inside it. Version 1.x stays under the MIT licence. It was adapted from [Store-POS](https://github.com/tngoman/Store-POS).

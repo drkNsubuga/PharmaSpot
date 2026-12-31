@@ -9,10 +9,10 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "vite build",
+		"build": "node ../../scripts/licences.mjs && vite build",
 		"types": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"check": "node ../../scripts/check.mjs",
-		"demo": "vite build && cargo run -q -p pharmaspot-devserver -- build",
+		"demo": "npm run build && cargo run -q -p pharmaspot-devserver -- build",
 		"desktop": "node ../../scripts/desktop.mjs ../../target/release/pharmaspot2.exe",
 		"tauri": "tauri",
 		"prepare": "svelte-kit sync || echo ''"

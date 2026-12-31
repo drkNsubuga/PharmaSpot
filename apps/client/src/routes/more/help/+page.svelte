@@ -44,10 +44,10 @@
 
 		<section class="card flex flex-col items-start gap-4 p-5" aria-labelledby="about">
 			<h2 id="about">{t('about')}</h2>
-			<p>{t('about_by', { person: ltr('Nsubuga Derrick'), company: ltr('Patterns Digital Limited') })}</p>
-			<p>{t('about_free')}</p>
-			<p class="text-muted">{t('about_built', { names: ltr('Rust, SQLite, Tauri, Svelte') })}</p>
-			<div class="flex flex-wrap gap-x-5"><WebLink kind="quiet" href={HOME}>{t('about_source')}</WebLink><WebLink kind="quiet" href="{HOME}/blob/main/LICENSE">{t('about_licence')}</WebLink><WebLink kind="quiet" href="{HOME}/graphs/contributors">{t('about_people')}</WebLink></div>
+			<p>{t('about_by', { company: ltr('Patterns Digital Limited'), person: ltr('Nsubuga Derrick') })}</p>
+			<p>{t('about_free', { licence: ltr('GNU Affero General Public License, version 3 (AGPL-3.0)') })}</p>
+			<p class="text-muted">{t('about_built', { names: ltr('Rust, SQLite, Tauri, Svelte') })}<br />{t('about_copyright', { owner: ltr('© 2026 Patterns Digital Limited') })}</p>
+			<div class="flex flex-wrap items-center gap-x-5 gap-y-2"><Button href="/more/help/licences">{t('licences')}</Button><WebLink kind="quiet" href={HOME}>{t('about_source')}</WebLink><WebLink kind="quiet" href="{HOME}/graphs/contributors">{t('about_people')}</WebLink></div>
 			<div class="mt-auto w-full border-t border-line pt-4"><b>{t('help_details')}</b><p class="mb-3 text-muted select-all">{ltr(details)}</p><Button onclick={copy}>{copied ? t('help_copied') : t('help_copy')}</Button></div>
 		</section>
 	</div>

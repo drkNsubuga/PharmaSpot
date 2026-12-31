@@ -12,6 +12,7 @@
 	const places: [string, IconName, Key, Key][] = [
 		['/refund', 'search', 'receipts_refunds', 'receipts_refunds_help'],
 		['/more/cash', 'cash', 'cash_up', 'cash_up_help'],
+		['/more/drawer', 'drawer', 'drawer', 'drawer_card'],
 		['/stock/count', 'count', 'count_stock', 'count_sub'],
 		['/more/backup', 'backup', 'backups', 'backups_help'],
 		['/more/receipt', 'receipt', 'receipt', 'receipt_card_help'],

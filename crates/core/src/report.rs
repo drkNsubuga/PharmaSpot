@@ -49,6 +49,8 @@ pub struct Shelf {
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct Today {
+    /// Paid from the drawer today, for expenses and suppliers.
+    pub paid_out: i64,
     pub at: i64,
     /// After refunds.
     pub sales: i64,
@@ -153,7 +155,9 @@ impl App {
         )?;
         let newest = self.backups().ok().and_then(|b| b.list.into_iter().find(|b| b.name.starts_with("PharmaSpot ")));
         let backup: String = newest.map(|b| b.name.trim_start_matches("PharmaSpot ").chars().take(15).collect()).unwrap_or_default();
+        let paid_out = one("SELECT coalesce(-sum(amount), 0) FROM cash_move WHERE kind IN ('expense', 'supplier') AND at >= ?1 AND at < ?2", span)?;
         Ok(Today {
+            paid_out,
             at: span.0,
             sales,
             last_week,

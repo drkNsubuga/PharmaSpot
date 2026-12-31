@@ -2,6 +2,8 @@ import type { Approval } from './bindings/Approval.ts';
 import type { Backups } from './bindings/Backups.ts';
 import type { Cart } from './bindings/Cart.ts';
 import type { CashCheck } from './bindings/CashCheck.ts';
+import type { CashInput } from './bindings/CashInput.ts';
+import type { CashMove } from './bindings/CashMove.ts';
 import type { Counted } from './bindings/Counted.ts';
 import type { Delivery } from './bindings/Delivery.ts';
 import type { DeliveryInput } from './bindings/DeliveryInput.ts';
@@ -65,6 +67,11 @@ interface Api {
 	deliveries: [object, Delivery[]];
 	delivery_recount: [{ id: string }, null];
 	delivery_approve: [{ input: Approval }, null];
+	/** Money into or out of the drawer without a sale. Anyone may write it down. */
+	cash_move: [{ input: CashInput }, null];
+	/** Since the last cash-up, newest first. */
+	cash_moves: [object, CashMove[]];
+	cash_undo: [{ id: string }, null];
 	cash_check: [object, CashCheck];
 	day_close: [{ counted: number; leave: number; note: string }, number];
 	report_today: [object, Today];
