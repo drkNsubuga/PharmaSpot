@@ -57,7 +57,7 @@ The owner finds every closed day again under **More**, [**History**](history.md#
 
 ## What is counted
 
-Only cash is counted here. Mobile money and card are in [Reports](reports.md).
+Only cash is counted here. When a sale was paid in two ways, that is its cash part. Mobile money and card are in [Reports](reports.md).
 
 ## The drawer does not match
 

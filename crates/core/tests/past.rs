@@ -216,7 +216,7 @@ fn one_sale_shows_everything_that_belongs_to_it() {
     back(&mut s, &sold, 1, "damaged", false);
     s.lock();
     let one = s.ok("past_sale", json!({"id": sold["id"]}));
-    assert_eq!(one["reference"], "MP24817735");
+    assert_eq!(one["receipt"]["paid"][0]["reference"], "MP24817735");
     let batches = one["receipt"]["lines"][0]["batches"].as_str().unwrap();
     assert!(batches.contains("Q1 05/2027") && batches.contains("P63 05/2028"), "{batches}");
     let refunds: Vec<_> = one["refunds"].as_array().unwrap().iter().map(|r| (&r["total"], &r["reason"], &r["to_shelf"], &r["lines"][0]["qty"])).collect();

@@ -173,7 +173,7 @@ fn awkward_data_from_older_versions() {
     let nameless = named(&mut shop, "product 3");
     assert_eq!(nameless["stock"], 7);
     assert_eq!(shop.err("sale_quote", json!({"cart": cart(&[(nameless["id"].as_str().unwrap(), 0, 1)])})), "no_price", "nothing is given away");
-    assert_eq!(shop.ok("receipts", json!({"query": "zinc"}))[0]["method"], "card");
+    assert_eq!(shop.ok("receipts", json!({"query": "zinc"}))[0]["paid"][0]["method"], "card");
 }
 
 #[test]

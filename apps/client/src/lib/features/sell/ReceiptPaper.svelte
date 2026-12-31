@@ -3,7 +3,7 @@
 	import type { Shop } from '../../bindings/Shop.ts';
 	import { clockTime, fullDate, money, percent } from '../../shop.svelte.ts';
 	import { ltr, t } from '../../text.svelte.ts';
-	import { unitName } from '../../units.ts';
+	import { methodName, unitName } from '../../units.ts';
 	import { code39 } from './barcode.ts';
 
 	type Props = { r: Receipt; shop: Shop; logo: string; copy?: boolean };
@@ -37,7 +37,10 @@
 		<p class="flex justify-between gap-2"><span>* {t('vat')} {percent(taxed.vat_rate)}</span><span class="shrink-0">{money(r.vat)}</span></p>
 		<p class="mb-1 flex justify-between gap-2"><span>{t('vat_without')}</span><span class="shrink-0">{money(r.total - r.vat)}</span></p>
 	{/if}
-	<p class="flex justify-between"><span>{t(r.method === 'cash' ? 'cash' : r.method === 'mobile' ? 'mobile_money' : 'card')}</span><span>{money(r.given)}</span></p>
+	{#each r.paid as p (p.method)}
+		<p class="flex justify-between gap-2"><span>{methodName(p.method)}</span><span class="shrink-0">{money(p.given)}</span></p>
+		{#if p.reference}<p class="flex justify-between gap-2"><span class="shrink-0">{t('transaction_id')}</span><span class="text-end">{ltr(p.reference)}</span></p>{/if}
+	{/each}
 	{#if r.change}<p class="flex justify-between"><span>{t('change')}</span><span>{money(r.change)}</span></p>{/if}
 	{#if r.refunded}<p class="font-bold">{t('refunded', { money: money(r.refunded) })}</p>{/if}
 	{#if r.refunded_vat}<p class="flex justify-between gap-2"><span>{t('vat_refunded')}</span><span class="shrink-0">{money(r.refunded_vat)}</span></p>{/if}

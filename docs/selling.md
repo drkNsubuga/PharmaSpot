@@ -53,9 +53,23 @@ Choose **Discount**, then a percentage or an amount. Small discounts are free to
 > [!WARNING]
 > Never rely on the customer's phone for mobile money. A message there can be fake. Wait until the money has arrived on yours.
 
+### Two ways for one sale
+
+The customer has 7,000 in cash, and wants to pay the other 5,000 by mobile money?
+
+1. Choose **Pay in two ways**, below the payment.
+2. Choose which two: **Cash + Mobile money**, **Cash + Card** or **Mobile money + Card**.
+3. Type one of the two amounts. PharmaSpot works out the other.
+4. Did the customer give you a larger note for the cash part? Type it under **Cash received**, and you see the change. Leave the box empty when the cash is exact.
+5. For mobile money, check your own phone and type the transaction ID. Then complete the sale.
+
+![7,000 in cash and 5,000 by mobile money](images/two-ways.png)
+
+If you already typed the cash and see **Still to pay**, choose **Pay in two ways** then: the cash stays, and the rest is filled in.
+
 ## Receipt
 
-After the sale, choose **Print receipt**. To print an older one, open **Receipts** beside the search box, and choose the sale. The owner decides [what is on it](receipt.md).
+After the sale, choose **Print receipt**. To print an older one, open **Receipts** beside the search box, and choose the sale. **COPY** stands on it, so nobody takes it for the first one. The owner decides [what is on it](receipt.md).
 
 ## Put a sale on hold
 

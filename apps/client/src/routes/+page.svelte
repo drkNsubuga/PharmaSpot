@@ -6,6 +6,7 @@
 	import { ltr, t } from '#lib/text.svelte.ts';
 	import { sale } from '#lib/features/sell/sale.svelte.ts';
 	import { printReceipt } from '#lib/features/sell/print.svelte.ts';
+	import { methodName } from '#lib/units.ts';
 	import CartPanel from '#lib/features/sell/CartPanel.svelte';
 	import Results from '#lib/features/sell/Results.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -84,7 +85,7 @@
 			<Done tag={t('sale_complete')} label={r.change ? t('give_change') : t('no_change')} big={money(r.change)}>
 				<dl class="grid grid-cols-2 gap-y-2 tabular-nums [&_dd]:text-end [&_dd]:font-bold [&_dt]:text-muted">
 					<dt>{t('total')}</dt><dd>{money(r.total)}</dd>
-					<dt>{t(r.method === 'cash' ? 'cash' : r.method === 'mobile' ? 'mobile_money' : 'card')}</dt><dd>{money(r.given)}</dd>
+					{#each r.paid as p (p.method)}<dt>{methodName(p.method)}</dt><dd>{money(p.given)}</dd>{/each}
 					{#if r.discount}<dt>{t('discount')}</dt><dd>{money(r.discount)}</dd>{/if}
 					<dt>{t('receipt')}</dt><dd>{ltr(r.number)}</dd>
 				</dl>
