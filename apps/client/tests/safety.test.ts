@@ -384,6 +384,24 @@ test('the look and the sounds are chosen for this computer', async ({ till, page
 	await expect(page.locator('body')).toHaveAttribute('data-tones', '3');
 });
 
+test('sounds come back after the speaker was unplugged', async ({ till, page }) => {
+	await page.addInitScript(() => {
+		const Real = AudioContext;
+		const made: AudioContext[] = ((window as unknown as { made: AudioContext[] }).made = []);
+		window.AudioContext = class extends Real { constructor() { super(); made.push(this); } };
+	});
+	const made = () => page.evaluate(() => (window as unknown as { made: AudioContext[] }).made.length);
+	await till.open();
+	await till.scan('8901003');
+	await expect.poll(made).toBe(1);
+	await page.evaluate(() => (window as unknown as { made: AudioContext[] }).made[0].dispatchEvent(new Event('error')));
+	await till.scan('8901004');
+	await expect.poll(made).toBe(2);
+	await till.scan('8901007');
+	await expect(till.cart()).toContainText('Metformin');
+	expect(await made(), 'a speaker that works is kept').toBe(2);
+});
+
 test('the history of a product shows what left and what came', async ({ till, page }) => {
 	(till as { shop: string }).shop = `busy-${till.shop}`;
 	await till.open('/stock');

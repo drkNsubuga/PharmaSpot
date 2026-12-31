@@ -84,7 +84,9 @@ export const test = base.extend<{ till: Till }>({
 	till: async ({ page }, use, info) => {
 		const errors: string[] = [];
 		page.on('pageerror', (e) => errors.push(e.message));
-		page.on('console', (m) => m.type() === 'error' && !m.text().includes('422') && errors.push(m.text()));
+		// Refusals of the core, and the speaker of this computer, are not mistakes of the page.
+		const known = /422|audio device/;
+		page.on('console', (m) => m.type() === 'error' && !known.test(m.text()) && errors.push(m.text()));
 		const till = new Till(page, `demo-${info.testId}-${info.repeatEachIndex}-${info.retry}`);
 		await use(till);
 		expect(errors.filter((e) => !till.expected.some((x) => e.includes(x))), 'no errors in the page').toEqual([]);
