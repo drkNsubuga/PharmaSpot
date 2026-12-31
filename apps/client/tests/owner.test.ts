@@ -34,6 +34,7 @@ test('only a part of a batch can be thrown away, for a reason', async ({ till, p
 	await till.open('/stock');
 	await till.press(/Paracetamol/);
 	const side = page.getByRole('complementary');
+	await expect(side.getByRole('heading', { level: 2 })).toContainText('Paracetamol');
 	await till.click(side.getByRole('button', { name: /Throw away batch/ }));
 	await expect(side.getByRole('button', { name: /^Throw away .*340 × strip/ })).toBeDisabled();
 	await till.press('Tablet');
