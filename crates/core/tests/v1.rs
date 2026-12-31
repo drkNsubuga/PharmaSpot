@@ -225,7 +225,7 @@ fn a_shop_from_before_the_update_keeps_working() {
     old.execute_batch("PRAGMA user_version = 1; INSERT INTO sale VALUES ('00000000-0000-4000-8000-000000000001', 1, 5, 100, 0, 100);").unwrap();
     drop(old);
     let app = pharmaspot_core::App::open(&path).unwrap();
-    assert_eq!(app.count("PRAGMA user_version").unwrap(), 9);
+    assert_eq!(app.count("PRAGMA user_version").unwrap(), 10);
     assert_eq!(app.count("SELECT count(*) FROM sale WHERE old_number = ''").unwrap(), 1);
     assert!(folder.join("shop.before-update.db").exists(), "the shop as it was is kept");
     drop(app);

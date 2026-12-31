@@ -25,4 +25,8 @@ address: string,
 /**
  * VAT or TIN, with its own name in front, such as "TIN 1000123456".
  */
-tax_number: string, receipt: ReceiptStyle, };
+tax_number: string, 
+/**
+ * The standard VAT rate in hundredths of a percent: 1650 is 16.5%. 0: the shop is not registered for VAT.
+ */
+vat_rate: number, receipt: ReceiptStyle, };

@@ -1,4 +1,4 @@
-use crate::{App, Error, Result, audit, clock::ClockDoubt, owner, picture, time};
+use crate::{App, Error, Result, audit, clock::ClockDoubt, owner, picture, time, vat};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,9 @@ pub struct Shop {
     /// VAT or TIN, with its own name in front, such as "TIN 1000123456".
     #[serde(default)]
     pub tax_number: String,
+    /// The standard VAT rate in hundredths of a percent: 1650 is 16.5%. 0: the shop is not registered for VAT.
+    #[serde(default)]
+    pub vat_rate: i64,
     #[serde(default)]
     pub receipt: ReceiptStyle,
 }
@@ -109,6 +112,9 @@ fn check(shop: &Shop) -> Result<()> {
     if !code || shop.decimals > 3 || shop.discount_limit > 100 || shop.float_amount < 0 {
         return Err(Error::new("bad_request"));
     }
+    if !(0..=vat::HIGHEST).contains(&shop.vat_rate) {
+        return Err(Error::new("vat_rate_wrong"));
+    }
     time::day_of(0, &shop.time_zone).map(|_| ())
 }
 
@@ -149,6 +155,7 @@ impl App {
             float_amount: 0,
             address: String::new(),
             tax_number: String::new(),
+            vat_rate: 0,
             receipt: ReceiptStyle::default(),
         };
         check(&shop)?;
@@ -169,7 +176,7 @@ impl App {
         check(&new)?;
         let now = self.now();
         let tx = self.db.transaction()?;
-        let old = shop(&tx)?.decimals;
+        let Shop { decimals: old, vat_rate, .. } = shop(&tx)?;
         if new.decimals != old {
             let used: i64 =
                 tx.query_row("SELECT (SELECT count(*) FROM sale) + (SELECT count(*) FROM stock_movement) + (SELECT count(*) FROM cash_move)", [], |r| {
@@ -186,6 +193,9 @@ impl App {
         }
         put(&tx, "shop", &serde_json::to_string(&new)?)?;
         audit(&tx, now, "settings", &new.currency)?;
+        if new.vat_rate != vat_rate {
+            audit(&tx, now, "vat_rate", &format!("{}.{:02}%", new.vat_rate / 100, new.vat_rate % 100))?;
+        }
         tx.commit()?;
         Ok(new)
     }

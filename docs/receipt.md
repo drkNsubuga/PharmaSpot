@@ -20,4 +20,4 @@ The preview shows exactly what is printed. Choose **Print a test** before you sa
 > [!NOTE]
 > PharmaSpot prints through your computer's print window. Choose your receipt printer there once; most computers remember it.
 
-The tax number is only printed. PharmaSpot does not calculate VAT yet.
+Is your shop registered for VAT? Then the receipt also shows the VAT. See [VAT](vat.md).

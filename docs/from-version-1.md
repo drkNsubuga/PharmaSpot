@@ -33,6 +33,7 @@ Then improve your products when you have time. Choose one under **Stock**, then 
 - **Strength.** Version 1.x kept it in the name, such as “Paracetamol 500mg”. Move it to its own box.
 - **Tablet, strip or box.** Version 1.x did not say what it counted, so everything is a “Piece” at first.
 - **Shelf.** PharmaSpot then tells the cashier where to look.
+- **Price, if you used VAT.** Version 1.x added VAT on top of the price. In 2.0, the price is what the customer pays, with the [VAT](vat.md) inside. Raise your prices first if they were without VAT.
 
 ## What comes over
 

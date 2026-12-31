@@ -20,6 +20,8 @@
 	const sum = $derived(delivery.lines.reduce((s, l, i) => s + (paid[i] ?? 0) * l.line.qty, 0));
 	const invoice = $derived(parseMoney(stated));
 	const gap = $derived(invoice === null ? null : invoice - sum);
+	/** What the shop keeps of the price: the VAT inside it goes to the tax authority. */
+	const own = (i: number) => delivery.lines[i].sells_for - delivery.lines[i].vat;
 	const up = (i: number) => (delivery.lines[i].last_cost && paid[i] ? Math.round((paid[i]! / delivery.lines[i].last_cost - 1) * 100) : 0);
 
 	async function approve() {
@@ -44,7 +46,7 @@
 					<td data-label={t('counted')}>{ltr(`${l.line.qty} × ${unitLow(l.line.pack)}`)}</td>
 					<td data-label={t('batch')}>{ltr(l.line.batch)}<br />{month(l.line.expires)}</td>
 					<td data-label={t('cost_each')}><MoneyField label={t('cost_of', { name: fullName(l.product) })} bind:value={costs[i]} /></td>
-					<td data-label={t('sells_for')}>{money(l.sells_for)}{#if paid[i]}<br /><span class="text-sm {paid[i]! >= l.sells_for ? 'font-bold text-bad' : 'text-muted'}">{t('margin', { percent: Math.round((1 - paid[i]! / l.sells_for) * 100) })}</span>{/if}</td>
+					<td data-label={t('sells_for')}>{money(l.sells_for)}{#if paid[i]}<br /><span class="text-sm {paid[i]! >= own(i) ? 'font-bold text-bad' : 'text-muted'}">{t('margin', { percent: Math.round((1 - paid[i]! / own(i)) * 100) })}</span>{/if}</td>
 				</tr>
 			{/each}
 		</tbody>

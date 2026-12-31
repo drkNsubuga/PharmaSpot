@@ -60,6 +60,8 @@ interface Api {
 	retired: [object, Product[]];
 	/** The owner looked at prices that staff typed. No ids: all of them. */
 	products_checked: [{ ids: string[] }, null];
+	/** With VAT or exempt, for many at once. Answers how many changed. */
+	products_vat: [{ ids: string[]; vat: boolean }, number];
 	sale_quote: [{ cart: Cart }, Quote];
 	sale_complete: [{ id: string; cart: Cart; pay: Pay }, Receipt];
 	hold: [{ cart: Cart }, null];

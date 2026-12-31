@@ -37,6 +37,7 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 - **Survives power cuts.** An open sale comes back, and paying again never charges twice.
 - **Moves over from 1.x** with products, stock and all old sales.
 - **Shows the owner the evening at a glance:** was today good, what needs you, is the data safe.
+- **Shows VAT if your shop is registered for it,** product by product, on the receipt and in the daily report.
 - **Prints your receipt:** logo, address, tax number, 58 or 80 mm rolls or A4.
 - **Speaks English, Swahili, French and Arabic.** The last three still need a check by a native speaker. [Can you help?](https://github.com/drkNsubuga/PharmaSpot/issues)
 - **Runs without the owner.** Staff count the drawer, and the owner compares each day later.

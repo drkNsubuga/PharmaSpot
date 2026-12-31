@@ -7,7 +7,7 @@
 	import { asOwner } from '#lib/owner.svelte.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { onScan } from '#lib/scanner.ts';
-	import { amount, money, parseMoney } from '#lib/shop.svelte.ts';
+	import { amount, app, money, parseMoney } from '#lib/shop.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
 	import type { Product } from '#lib/bindings/Product.ts';
 	import { picture, small, wantPicture } from '#lib/picture.svelte.ts';
@@ -23,11 +23,11 @@
 	const id = page.url.searchParams.get('id');
 	/** Form → [base unit, does it come in strips?] */
 	const FORMS: Record<string, [string, boolean]> = { tablet: ['Tablet', true], capsule: ['Capsule', true], syrup: ['Bottle', false], cream: ['Tube', false], injection: ['Vial', false], inhaler: ['Inhaler', false], sachet: ['Sachet', false], other: ['Piece', false] };
-	const blank = () => ({ name: '', strength: '', brand: '', form: 'tablet', shelf: '', low: '', zero: 'warn', code: page.url.searchParams.get('code') ?? '', price: '', strip: '10', stripPrice: '', box: '', boxPrice: '' });
+	const blank = () => ({ name: '', strength: '', brand: '', form: 'tablet', shelf: '', low: '', zero: 'warn', code: page.url.searchParams.get('code') ?? '', price: '', strip: '10', stripPrice: '', box: '', boxPrice: '', vat: false });
 	/** A new product somebody was typing. A scanned barcode that is not the same one starts a new form. */
 	const kept = id ? null : unfinished<{ f: ReturnType<typeof blank>; fresh: string | null }>('product');
 	const back = kept && (!blank().code || blank().code === kept.f.code) ? kept : null;
-	let f = $state(back?.f ?? blank());
+	let f = $state({ ...blank(), ...back?.f });
 	let again = $state(!!back);
 	let saved = $state('');
 	/** What is saved, and the new picture: base64, "" to remove, null to keep. */
@@ -59,7 +59,7 @@
 				if (!p) return;
 				old = p;
 				const [strip, box] = ['Strip', 'Box'].map((n) => p.units.find((u, i) => i > 0 && u.name === n));
-				f = { name: p.name, strength: p.strength, brand: p.brand, form: p.form, shelf: p.shelf, low: String(p.low / (p.units[1]?.name === 'Strip' ? p.units[1].size : 1)), zero: p.zero_rule, code: p.barcodes[0] ?? '', price: amount(p.units[0].price), strip: String(strip?.size ?? ''), stripPrice: strip ? amount(strip.price) : '', box: String(box?.size ?? ''), boxPrice: box ? amount(box.price) : '' };
+				f = { name: p.name, strength: p.strength, brand: p.brand, form: p.form, shelf: p.shelf, low: String(p.low / (p.units[1]?.name === 'Strip' ? p.units[1].size : 1)), zero: p.zero_rule, code: p.barcodes[0] ?? '', price: amount(p.units[0].price), strip: String(strip?.size ?? ''), stripPrice: strip ? amount(strip.price) : '', box: String(box?.size ?? ''), boxPrice: box ? amount(box.price) : '', vat: p.vat };
 			});
 		return onScan((code) => (f.code = code));
 	});
@@ -82,8 +82,8 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		const input = { id, name: f.name, strength: f.strength, form: f.form, brand: f.brand, shelf: f.shelf, low: Math.round(Number(f.low || 0) * (usual.name === 'Strip' ? usual.size : 1)), zero_rule: f.zero, units, barcodes: [f.code, ...(old?.barcodes.slice(1) ?? [])].filter(Boolean), picture: fresh };
-		const p = await attempt(() => asOwner(t('why_product'), () => call('save_product', { input })));
+		const input = { id, name: f.name, strength: f.strength, form: f.form, brand: f.brand, shelf: f.shelf, low: Math.round(Number(f.low || 0) * (usual.name === 'Strip' ? usual.size : 1)), zero_rule: f.zero, units, barcodes: [f.code, ...(old?.barcodes.slice(1) ?? [])].filter(Boolean), picture: fresh, vat: app.shop?.vat_rate ? !!f.vat : null };
+		const p = await attempt(() => asOwner(t(id ? 'why_product' : 'why_vat'), () => call('save_product', { input })));
 		if (!p) return;
 		if (id) return goto(`/stock?id=${id}`);
 		keepUnfinished('product', null);
@@ -121,6 +121,7 @@
 			</table>
 		</div>
 		<div class="flex flex-col gap-2"><b>{t('zero_rule')}</b><Chips label={t('zero_rule')} options={[['warn', t('zero_warn')], ['block', t('zero_block')]]} bind:value={f.zero} /><span class="text-muted">{f.zero === 'warn' ? t('zero_warn_help') : t('zero_block_help')}</span></div>
+		{#if app.shop?.vat_rate}<div class="flex flex-col gap-2"><b>{t('vat')}</b><Chips label={t('vat')} options={[[false, t('vat_no')], [true, t('vat_yes')]]} bind:value={f.vat} /></div>{/if}
 	</form>
 	{#snippet side()}
 		<div class="flex flex-1 flex-col gap-4 p-5 md:p-6">

@@ -23,7 +23,15 @@ sales: number,
 /**
  * The same weekday last week, up to the same time of day. None when nothing was sold on that day.
  */
-last_week: number | null, profit: number, 
+last_week: number | null, 
+/**
+ * The VAT inside `sales`. It belongs to the tax authority.
+ */
+vat: number, 
+/**
+ * Sales without VAT, minus what the medicine cost.
+ */
+profit: number, 
 /**
  * Lines sold today whose cost is not known, so profit looks too high.
  */
