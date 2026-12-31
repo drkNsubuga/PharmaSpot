@@ -28,6 +28,8 @@ fn main() {
             let mut shop = App::open(&folder.join("shop.db"));
             if let Ok(shop) = &mut shop {
                 shop.keep_backups_in(backups);
+                // Electron keeps its data here on every system.
+                shop.look_for_v1_in(app.path().config_dir()?.join("PharmaSpot/server/databases"));
             }
             app.manage(Shop(Mutex::new(shop)));
             let handle = app.handle().clone();

@@ -1,9 +1,49 @@
-# Coming from version 1.x
+# Move from version 1.x
+
+PharmaSpot 2.0 brings over your products, prices, stock, expiry dates and old sales. Version 1.x stays on your computer, unchanged.
 
 > [!WARNING]
-> **Stay on 1.x for now.** Version 2.0 cannot bring over your products and sales yet, and it is not ready for daily work.
+> Version 2.0 is still in development. **Try the move and look around, but keep selling in 1.x for now.** You can move again later into a new, empty shop.
 
-You can try 2.0 on the same computer. It installs beside 1.x and never touches its data.
+## Before you move
+
+1. Update 1.x to [the newest version](https://github.com/drkNsubuga/PharmaSpot/releases/latest).
+2. Finish all held orders in 1.x. Orders that were never paid do not come over.
+3. Stop selling in 1.x, so that no sale is missed.
+4. In 1.x, choose **File**, then **Backup**, and save the file.
+
+## Move
+
+1. Install 2.0 and [set up your shop](first-steps.md). At the end, choose **Move from PharmaSpot 1.x**. You also find it later under **More**.
+2. If 1.x is on the same computer, 2.0 finds it by itself. Otherwise choose **Choose the backup file**.
+3. Check the numbers: products, sales and the total of all sales. Nothing has changed yet.
+4. Read **Good to know**. It lists what needs a look, such as products without a price.
+5. Choose **Bring everything over**, and type the owner's PIN.
+
+![What will come over, before anything changes](images/move.png)
+
+If one part cannot be saved, nothing is saved. You never get half a shop.
+
+## After you move
+
+**Count your stock first.** Versions before 1.6 often forgot to reduce the stock after a sale, so the numbers may be too high. Your products have no shelves yet, so they all stand under **No shelf**. You can count some of them today and the rest tomorrow. See [Count a shelf](stock.md#count-a-shelf).
+
+Then improve your products when you have time. Choose one under **Stock**, then **Edit**:
+
+- **Strength.** Version 1.x kept it in the name, such as “Paracetamol 500mg”. Move it to its own box.
+- **Tablet, strip or box.** Version 1.x did not say what it counted, so everything is a “Piece” at first.
+- **Shelf.** PharmaSpot then tells the cashier where to look.
+
+## What comes over
+
+| | |
+|---|---|
+| Products, prices, barcodes, stock, expiry dates | Yes |
+| Old sales and receipts | Yes. Find them by their old number. You can refund them. |
+| Best sellers | Yes, counted from your old sales |
+| Phone number and message on the receipt | Yes |
+| Customers, categories, suppliers and pictures | Not yet. They stay in 1.x and in your backup. |
+| Users and passwords | No. 2.0 has [the owner's PIN](owner.md) instead. |
 
 ## What is different
 
@@ -18,10 +58,4 @@ You can try 2.0 on the same computer. It installs beside 1.x and never touches i
 | Mistakes in a sale | – | A refund. The first receipt stays |
 | Backup | You start it | Every day by itself |
 
-## Shops with several users or computers
-
-Please stay on 1.x until 2.0 has staff accounts. Version 1.x keeps getting security fixes.
-
-## Count your stock
-
-Versions before 1.6 often did not reduce the stock after a sale, so the numbers may be too high. Update to [the newest 1.x](https://github.com/drkNsubuga/PharmaSpot/releases/latest) and count your shelves. It also gives you correct numbers for the day you move to 2.0.
+**Shops with several users or computers should stay on 1.x** until 2.0 has staff accounts. Version 1.x keeps getting security fixes.

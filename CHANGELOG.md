@@ -4,4 +4,4 @@ Changes in 1.x are listed [on its own branch](https://github.com/drkNsubuga/Phar
 
 ## 2.0.0 (in development)
 
-A new app, written from scratch: selling, stock with batches and expiry dates, deliveries, refunds, cash-up, reports, backups and receipts. It cannot yet import from 1.x.
+A new app, written from scratch: selling, stock with batches and expiry dates, deliveries, refunds, cash-up, reports, backups and receipts. It brings products, stock and sales over from 1.x.

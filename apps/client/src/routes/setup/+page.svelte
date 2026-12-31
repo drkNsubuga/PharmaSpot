@@ -85,7 +85,7 @@
 		{:else}
 			<h1 class="text-[2rem] leading-tight">{t('shop_ready', { name })}</h1>
 			<div class="note max-w-lg bg-warn-bg text-warn"><b>{t('recovery_write')}</b><p class="my-2 text-2xl font-bold tracking-wide select-all" data-testid="recovery">{ltr(code)}</p>{t('recovery_keep')}</div>
-			<div class="mt-auto flex max-w-md flex-col gap-2.5"><Button kind="main" onclick={() => start('/stock/product')}>{t('add_first_product')}</Button><Button onclick={() => start('/')}>{t('go_to_sell')}</Button></div>
+			<div class="mt-auto flex max-w-md flex-col gap-2.5"><Button kind="main" onclick={() => start('/stock/product')}>{t('add_first_product')}</Button><Button onclick={() => start('/more/move')}>{t('move_title')}</Button><Button onclick={() => start('/')}>{t('go_to_sell')}</Button></div>
 		{/if}
 	</main>
 	<aside aria-label={t('receipt_preview')} class="hidden w-[clamp(18rem,32vw,28rem)] flex-col items-center justify-center gap-5 bg-[#1450e0] p-6 lg:flex">

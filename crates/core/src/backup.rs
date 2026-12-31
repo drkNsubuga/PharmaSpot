@@ -117,6 +117,7 @@ impl App {
         }
         // SQLite replaces everything in one step: after a power cut it is the old shop or the new one.
         rusqlite::backup::Backup::new(&copy, &mut self.db)?.run_to_completion(1000, std::time::Duration::ZERO, None)?;
+        crate::migrate(&self.db)?; // the copy may be older than this version
         self.search_index.take();
         self.owner_lock();
         audit(&self.db, self.now(), "restored", name)

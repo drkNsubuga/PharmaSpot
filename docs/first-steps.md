@@ -23,6 +23,8 @@ The PIN has 4 digits. Anyone can sell without it. It protects profit, refunds, p
 
 ## 4. Add your first product
 
+Did you use PharmaSpot 1.x? Choose **Move from PharmaSpot 1.x** instead. See [Move from version 1.x](from-version-1.md).
+
 Choose **Add your first product**. You need a name and a price. Everything else helps you later. See [Products](products.md).
 
 ## 5. Put it in stock

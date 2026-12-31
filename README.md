@@ -23,7 +23,7 @@
 | Code | [`1.x` branch](https://github.com/drkNsubuga/PharmaSpot/tree/1.x) | This branch |
 | Licence | MIT | AGPL-3.0 |
 
-Version 2.0 is written from scratch. It installs beside 1.x and never touches its data. Moving your 1.x products and sales over is planned, but does not work yet.
+Version 2.0 is written from scratch. It installs beside 1.x and never changes its data. It can [bring over](https://drknsubuga.github.io/PharmaSpot/from-version-1) your 1.x products, stock and sales.
 
 ## What 2.0 does
 
@@ -34,13 +34,14 @@ Version 2.0 is written from scratch. It installs beside 1.x and never touches it
 - **Keeps the owner in control.** Profit, refunds, large discounts and price changes need the owner's PIN.
 - **Handles cash, mobile money and card,** refunds, sales on hold, cash-up and daily reports.
 - **Survives power cuts.** An open sale comes back, and paying again never charges twice.
+- **Moves over from 1.x** with products, stock and all old sales.
 - **Backs up every day** and checks each copy. A restore can be undone.
 
 | Stock | On a phone-sized screen | Payment |
 |---|---|---|
 | ![Stock list with batches and history](docs/images/stock.png) | ![Products on a small screen](docs/images/phone-products.png) | ![Payment on a small screen](docs/images/phone-payment.png) |
 
-**Next:** import from 1.x and from spreadsheets, label printing, Swahili, French and Arabic, then Android and iPhone.
+**Next:** import from spreadsheets, label printing, Swahili, French and Arabic, then Android and iPhone.
 
 **[Read the manual](https://drknsubuga.github.io/PharmaSpot/)** to see how everything works.
 

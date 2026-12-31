@@ -214,7 +214,7 @@ impl App {
         let ids: Vec<String> = self
             .db
             .prepare_cached(
-                "SELECT l.product_id FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id WHERE s.at >= ?1 AND s.at < ?2
+                "SELECT l.product_id FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id JOIN product p ON p.id = l.product_id WHERE p.archived = 0 AND s.at >= ?1 AND s.at < ?2
                  GROUP BY l.product_id ORDER BY count(*) DESC, l.product_id LIMIT 24",
             )?
             .query_map((until - 30 * 86_400_000, until), |r| r.get(0))?
@@ -227,7 +227,7 @@ impl App {
     fn build_index(&self) -> Result<Vec<Entry>> {
         let mut index = self
             .db
-            .prepare("SELECT id, name, strength, form, brand FROM product")?
+            .prepare("SELECT id, name, strength, form, brand FROM product WHERE archived = 0")?
             .query_map([], |r| {
                 let (name, strength): (String, String) = (r.get(1)?, r.get(2)?);
                 Ok(Entry {
@@ -247,8 +247,26 @@ impl App {
             .db
             .query_row("SELECT product_id, unit_pos FROM product_barcode WHERE code = ?1", [code.trim()], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))
             .optional()?;
-        let (id, unit) = hit.ok_or_else(|| Error::about("unknown_barcode", code.trim()))?;
+        let (id, unit) = match hit {
+            Some(hit) => hit,
+            None => self.without_zeros(code.trim())?.ok_or_else(|| Error::about("unknown_barcode", code.trim()))?,
+        };
         Ok(Scanned { product: self.product(&id)?, unit })
+    }
+
+    /// Old PharmaSpot versions saved 0012345678905 as 12345678905, and scanners differ in the zeros they send.
+    /// Long numbers are therefore the same with and without zeros in front, if exactly one product fits.
+    fn without_zeros(&self, code: &str) -> Result<Option<(String, usize)>> {
+        let short = code.trim_start_matches('0');
+        if short.len() < 7 || !short.bytes().all(|b| b.is_ascii_digit()) {
+            return Ok(None);
+        }
+        let found: Vec<(String, usize)> = self
+            .db
+            .prepare_cached("SELECT product_id, unit_pos FROM product_barcode WHERE ltrim(code, '0') = ?1 LIMIT 2")?
+            .query_map([short], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(if found.len() == 1 { found.into_iter().next() } else { None })
     }
 
     /// Anyone may add a product. Changing one, and so its prices, needs the owner.
@@ -275,7 +293,7 @@ impl App {
             .query_row(
                 "SELECT name || ' ' || strength FROM product WHERE lower(name) = lower(?1)
                  AND lower(replace(strength, ' ', '')) = lower(replace(?2, ' ', ''))
-                 AND lower(form) = lower(?3) AND lower(brand) = lower(?4) AND id <> ?5",
+                 AND lower(form) = lower(?3) AND lower(brand) = lower(?4) AND id <> ?5 AND archived = 0",
                 (&name, &strength, p.form.trim(), &text(&p.brand), &id),
                 |r| r.get(0),
             )

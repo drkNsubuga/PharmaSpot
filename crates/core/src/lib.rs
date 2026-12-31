@@ -12,13 +12,16 @@ mod sale;
 mod settings;
 mod stock;
 mod time;
+mod v1;
 
 pub use error::{Error, Result};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 
 /// Of the database tables. Raise it together with a migration.
-const VERSION: i64 = 1;
+const VERSION: i64 = MIGRATIONS.len() as i64;
+/// Each brings the database from the version before it to its own. Never change one that has been released: add another.
+const MIGRATIONS: [&str; 2] = [include_str!("schema.sql"), include_str!("migration-2.sql")];
 
 type Clock = Box<dyn Fn() -> i64 + Send>;
 
@@ -28,12 +31,38 @@ pub struct App {
     clock: Clock,
     owner_until: i64,
     backup_folder: Option<PathBuf>,
+    v1_folder: Option<PathBuf>,
+    v1: Option<v1::V1>,
     /// Filled by the first search, emptied when a product changes.
     search_index: std::cell::OnceCell<Vec<catalog::Entry>>,
 }
 
+fn version(db: &Connection) -> Result<i64> {
+    Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?)
+}
+
+/// Every step happens completely or not at all.
+fn migrate(db: &Connection) -> Result<()> {
+    let from = version(db)?;
+    if from > VERSION {
+        return Err(Error::new("newer_database"));
+    }
+    for (at, step) in MIGRATIONS.iter().enumerate().skip(from as usize) {
+        db.execute_batch(&format!("BEGIN; {step} PRAGMA user_version = {}; COMMIT;", at + 1))?;
+    }
+    Ok(())
+}
+
 impl App {
     pub fn open(path: &Path) -> Result<Self> {
+        // Before an update changes the tables, keep the shop as it was.
+        let before = Connection::open(path)?;
+        if (1..VERSION).contains(&version(&before)?) {
+            let copy = path.with_extension("before-update.db");
+            let _ = std::fs::remove_file(&copy);
+            before.execute("VACUUM INTO ?1", [copy.to_string_lossy()])?;
+        }
+        drop(before);
         Self::start(Connection::open(path)?, Box::new(|| jiff::Timestamp::now().as_millisecond()))
     }
 
@@ -46,13 +75,8 @@ impl App {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?; // a power cut must not lose a finished sale
         db.pragma_update(None, "foreign_keys", true)?;
-        let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version == 0 {
-            db.execute_batch(&format!("BEGIN; {} PRAGMA user_version = {VERSION}; COMMIT;", include_str!("schema.sql")))?;
-        } else if version > VERSION {
-            return Err(Error::new("newer_database"));
-        }
-        Ok(Self { db, clock, owner_until: 0, backup_folder: None, search_index: std::cell::OnceCell::new() })
+        migrate(&db)?;
+        Ok(Self { db, clock, owner_until: 0, backup_folder: None, v1_folder: None, v1: None, search_index: std::cell::OnceCell::new() })
     }
 
     fn now(&self) -> i64 {

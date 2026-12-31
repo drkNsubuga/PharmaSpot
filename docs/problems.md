@@ -15,6 +15,9 @@ Your data is saved after every step. Restarting PharmaSpot never loses a complet
 | **This file is damaged or is not a PharmaSpot backup** | Choose another copy. Your shop has not changed. |
 | **This shop was opened with a newer PharmaSpot** | Update PharmaSpot on this computer. |
 | **PharmaSpot cannot open your shop** | Restart the computer. If it stays, send us the line on the screen. |
+| **… has no price yet** | The owner sets a price: open the product under **Stock** and choose **Edit**. |
+| **This is not a complete PharmaSpot 1.x backup** | Make a new backup in 1.x with **File**, then **Backup**. Do not unzip it. |
+| **This shop already has products or sales** | [Moving from 1.x](from-version-1.md) works only into a new, empty shop. |
 
 ## The scanner does nothing
 

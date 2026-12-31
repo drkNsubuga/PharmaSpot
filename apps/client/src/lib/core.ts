@@ -21,6 +21,7 @@ import type { Shop } from './bindings/Shop.ts';
 import type { Status } from './bindings/Status.ts';
 import type { StockDetail } from './bindings/StockDetail.ts';
 import type { Today } from './bindings/Today.ts';
+import type { V1Summary } from './bindings/V1Summary.ts';
 
 /** Every command of the core: [arguments, answer]. Keep in step with crates/core/src/api.rs. */
 interface Api {
@@ -60,6 +61,9 @@ interface Api {
 	backups: [object, Backups];
 	backup_now: [object, string];
 	restore: [{ name: string }, null];
+	/** PharmaSpot 1.x: a backup in base64, or null to look for it on this computer. */
+	v1_read: [{ file: string | null }, V1Summary | null];
+	v1_import: [object, V1Summary];
 }
 
 export type { CoreError };
