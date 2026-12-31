@@ -5,6 +5,7 @@
 	import { call } from '../../core.ts';
 	import { ownerDid } from '../../owner.svelte.ts';
 	import { ltr, t } from '../../text.svelte.ts';
+	import { unitName } from '../../units.ts';
 	import Button from '../../ui/Button.svelte';
 	import Chips from '../../ui/Chips.svelte';
 	import Stepper from '../../ui/Stepper.svelte';
@@ -30,7 +31,7 @@
 	<b class="text-warn">{t('throw_title', { batch: batch.code ? ltr(batch.code) : t('batch_unknown') })}</b>
 	<div class="flex flex-wrap items-center gap-2">
 		<Stepper value={qty} max={most} name={ltr(product.name)} change={(n) => (qty = Math.max(1, n))} />
-		{#if product.units.length > 1}<Chips label={t('unit_of', { name: ltr(product.name) })} options={product.units.map((u, k) => [k, u.name] as [number, string]).filter(([k]) => batch.qty >= product.units[k].size)} value={unit} pick={(u) => { unit = u; qty = Math.floor(batch.qty / product.units[u].size); }} />{:else}<b>{product.units[0].name}</b>{/if}
+		{#if product.units.length > 1}<Chips label={t('unit_of', { name: ltr(product.name) })} options={product.units.map((u, k) => [k, unitName(u.name)] as [number, string]).filter(([k]) => batch.qty >= product.units[k].size)} value={unit} pick={(u) => { unit = u; qty = Math.floor(batch.qty / product.units[u].size); }} />{:else}<b>{unitName(product.units[0].name)}</b>{/if}
 	</div>
 	<Chips label={t('why')} options={[['expired', t('alert_expired')], ['damaged', t('reason_damaged')], ['recalled', t('recalled')]]} bind:value={reason} />
 	<p>{t('throw_help')}</p>

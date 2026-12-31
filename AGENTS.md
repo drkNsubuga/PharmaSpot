@@ -17,7 +17,7 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 - Buttons are filled, choices are a track (`Chips`), and only boxes you type in have an outline. Money always uses `MoneyField`.
 - A picture never replaces the name and strength, and a product without one must look complete.
 - Never reward or suggest selling more medicine: no targets, rankings or "also bought".
-- Every text a person reads is in `src/lib/texts/en.json`. Use `start`/`end`, never `left`/`right`.
+- Every text a person reads is in `src/lib/texts/en.json`, and in `sw`, `fr` and `ar`. A new text needs all four; `tests/texts.test.ts` checks it. Packs, forms and reasons are stored in English and shown through `src/lib/units.ts`. Use `start`/`end`, never `left`/`right`.
 - Wrap names, codes and amounts in `ltr()`, so they stay readable inside Arabic.
 
 ## Map

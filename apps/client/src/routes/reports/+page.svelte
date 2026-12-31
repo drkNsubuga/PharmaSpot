@@ -7,7 +7,7 @@
 	import { asOwner, lockOwner } from '#lib/owner.svelte.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { app, longDay, money, shortDay } from '#lib/shop.svelte.ts';
-	import { expiresIn, ltr, t, type Key } from '#lib/text.svelte.ts';
+	import { expiresIn, locale, ltr, t, type Key } from '#lib/text.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Icon, { type IconName } from '#lib/ui/Icon.svelte';
 	import Note from '#lib/ui/Note.svelte';
@@ -21,7 +21,7 @@
 	const top = $derived(Math.max(1, ...(r?.week.map((d) => d.sales) ?? [])));
 	const colour: Record<string, string> = { cash: 'bg-fill', mobile: 'bg-fill-2', card: 'bg-edge' };
 	const names: Record<string, Key> = { cash: 'cash', mobile: 'mobile_money', card: 'card' };
-	const weekday = (at: number) => new Date(at).toLocaleDateString(document.documentElement.lang.startsWith('x-') ? 'en' : document.documentElement.lang, { weekday: 'long', timeZone: app.shop?.time_zone });
+	const weekday = (at: number) => new Date(at).toLocaleDateString(locale(), { weekday: 'long', timeZone: app.shop?.time_zone });
 	const leave = async () => {
 		await lockOwner();
 		goto('/');

@@ -1,6 +1,6 @@
 import { call } from './core.ts';
 import type { Shop } from './bindings/Shop.ts';
-import { ltr, setLanguage } from './text.svelte.ts';
+import { LANGUAGES, locale, ltr, setLanguage } from './text.svelte.ts';
 
 /**
  * Country → sign and decimals in daily use. Where the smallest coin is gone in practice, there are no decimals.
@@ -14,10 +14,15 @@ export const COUNTRIES: Record<string, [string, number]> = {
 	YE: ['YER', 0], ZA: ['R', 2], ZM: ['K', 2], ZW: ['$', 2]
 };
 export function countries(): [string, string][] {
-	const language = document.documentElement.lang;
-	const name = new Intl.DisplayNames([!language || language.startsWith('x-') ? 'en' : language], { type: 'region' });
+	const name = new Intl.DisplayNames([locale()], { type: 'region' });
 	const all = Object.keys(COUNTRIES).map((c) => [c, name.of(c) ?? c] as [string, string]);
 	return [...all.slice(0, 4), ...all.slice(4).sort((a, b) => a[1].localeCompare(b[1]))];
+}
+
+/** What this computer chose, otherwise what the shop uses, otherwise what the computer itself speaks. */
+export function chooseLanguage(shop?: string) {
+	const wanted = [new URLSearchParams(location.search).get('lang'), localStorage.getItem('language'), shop, ...navigator.languages.map((l) => l.split('-')[0])];
+	setLanguage(wanted.find((l) => l && l in LANGUAGES) ?? 'en');
 }
 
 class State {
@@ -32,7 +37,7 @@ class State {
 		this.waiting = s.deliveries_waiting;
 		this.held = s.held_sales;
 		this.ready = true;
-		setLanguage(new URLSearchParams(location.search).get('lang') ?? s.shop?.language ?? 'en');
+		chooseLanguage(s.shop?.language);
 	}
 }
 export const app = new State();
@@ -86,9 +91,9 @@ export function handedOver(total: number): number[] {
 }
 
 const zone = () => app.shop?.time_zone;
-export const clockTime = (at: number) => ltr(new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone() }));
-export const shortDay = (at: number) => ltr(new Date(at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: zone() }));
-export const fullDate = (at: number) => ltr(new Date(at).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone() }));
-export const longDay = (at: number) => ltr(new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone() }));
+export const clockTime = (at: number) => ltr(new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone: zone() }));
+export const shortDay = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', timeZone: zone() }));
+export const fullDate = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone() }));
+export const longDay = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone() }));
 /** "2028-06" → "06/2028" */
 export const month = (expires: string) => ltr(expires ? expires.split('-').reverse().join('/') : '–');

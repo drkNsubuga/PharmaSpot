@@ -41,7 +41,7 @@ test('only a part of a batch can be thrown away, for a reason', async ({ till, p
 	await till.press('Damaged');
 	await till.click(side.getByRole('button', { name: /^Throw away .*4 × tablet/ }));
 	await till.pin();
-	await expect(side).toContainText('Thrown away: damaged');
+	await expect(side).toContainText('Thrown away: Damaged');
 	expect(await till.stock('paracetamol')).toBe(3396);
 });
 

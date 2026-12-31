@@ -4,7 +4,7 @@ From a new installation to your first sale in about ten minutes.
 
 ## 1. Tell PharmaSpot about your shop
 
-Type the shop's name and choose your country. The country sets the currency. If yours is not in the list, choose **Another country** and type the currency sign yourself.
+Choose your language. Then type the shop's name and choose your country. The country sets the currency. If yours is not in the list, choose **Another country** and type the currency sign yourself.
 
 ![Step 1: the shop's name and country, with a sample receipt](images/setup.png)
 

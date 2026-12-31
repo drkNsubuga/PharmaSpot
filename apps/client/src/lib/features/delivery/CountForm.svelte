@@ -8,6 +8,7 @@
 	import { onScan } from '../../scanner.ts';
 	import { ltr, t } from '../../text.svelte.ts';
 	import Button from '../../ui/Button.svelte';
+	import { formName, unitName } from '../../units.ts';
 	import FieldError from '../../ui/FieldError.svelte';
 	import Chips from '../../ui/Chips.svelte';
 	import SearchField from '../../ui/SearchField.svelte';
@@ -58,7 +59,7 @@
 	<SearchField bind:value={query} bind:input={search} label={t('receive_search')} icon="scan" oninput={find} onsubmit={() => matches.length === 1 && add(matches[0])} />
 	{#if matches.length}
 		<ul class="card absolute inset-x-0 top-full z-10 mt-1 overflow-hidden shadow-lg">
-			{#each matches as p (p.id)}<li><button type="button" class="min-h-12 w-full border-b border-line px-4 text-start hover:bg-soft" onclick={() => add(p)}><b>{fullName(p)}</b> {p.form}</button></li>{/each}
+			{#each matches as p (p.id)}<li><button type="button" class="min-h-12 w-full border-b border-line px-4 text-start hover:bg-soft" onclick={() => add(p)}><b>{fullName(p)}</b> {formName(p.form)}</button></li>{/each}
 		</ul>
 	{/if}
 </div>
@@ -73,7 +74,7 @@
 						<th scope="row"><b>{name}</b><br /><Button kind="quiet" class="-ms-3" aria-label={t('remove_name', { name })} onclick={() => rows.splice(i, 1)}>{t('remove')}</Button></th>
 						<td data-label={t('batch')}><input class="field uppercase" aria-label={t('batch_of', { name })} bind:value={r.batch} autocomplete="off" /></td>
 						<td data-label={t('expires')}><input class="field" aria-label={t('expiry_of', { name })} placeholder="06/2028" inputmode="numeric" bind:value={r.expires} oninput={() => (r.wrong = false)} onblur={() => tidy(r)} aria-invalid={r.wrong} aria-describedby="wrong-{i}" autocomplete="off" /><FieldError id="wrong-{i}" text={r.wrong ? t('error_bad_expiry', { about: ltr(r.expires) }) : ''} /></td>
-						<td data-label={t('how_many')}><div class="flex flex-wrap items-center gap-2"><input class="field w-20 text-end font-bold" aria-label={t('quantity_of', { name })} inputmode="numeric" bind:value={r.qty} /><Chips label={t('unit_of', { name })} options={r.product.units.map((u, k) => [k, u.name])} bind:value={r.unit} /></div></td>
+						<td data-label={t('how_many')}><div class="flex flex-wrap items-center gap-2"><input class="field w-20 text-end font-bold" aria-label={t('quantity_of', { name })} inputmode="numeric" bind:value={r.qty} /><Chips label={t('unit_of', { name })} options={r.product.units.map((u, k) => [k, unitName(u.name)])} bind:value={r.unit} /></div></td>
 					</tr>
 				{/each}
 			</tbody>

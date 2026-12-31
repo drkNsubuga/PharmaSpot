@@ -5,6 +5,7 @@
 	import { ownerDid } from '../../owner.svelte.ts';
 		import { amount, money, month, parseMoney } from '../../shop.svelte.ts';
 	import { expiresIn, ltr, t } from '../../text.svelte.ts';
+	import { unitLow } from '../../units.ts';
 	import MoneyField from '../../ui/MoneyField.svelte';
 	import Button from '../../ui/Button.svelte';
 	import { fullName } from '../sell/sale.svelte.ts';
@@ -41,7 +42,7 @@
 						{#if (l.months_left ?? 99) <= 6}<br /><span class="rounded-full bg-warn-bg px-2.5 text-[0.8125rem] font-bold text-warn">{expiresIn(l.months_left ?? 0)}</span>{/if}
 						{#if up(i) >= 5}<br /><span class="rounded-full bg-warn-bg px-2.5 text-[0.8125rem] font-bold text-warn">{t('cost_up', { percent: up(i) })}</span>{/if}
 					</th>
-					<td data-label={t('counted')}>{ltr(`${l.line.qty} × ${unit.name.toLowerCase()}`)}</td>
+					<td data-label={t('counted')}>{ltr(`${l.line.qty} × ${unitLow(unit.name)}`)}</td>
 					<td data-label={t('batch')}>{ltr(l.line.batch)}<br />{month(l.line.expires)}</td>
 					<td data-label={t('cost_each')}><MoneyField label={t('cost_of', { name: fullName(l.product) })} bind:value={costs[i]} /></td>
 					<td data-label={t('sells_for')}>{money(unit.price)}{#if paid[i]}<br /><span class="text-sm {paid[i]! >= unit.price ? 'font-bold text-bad' : 'text-muted'}">{t('margin', { percent: Math.round((1 - paid[i]! / unit.price) * 100) })}</span>{/if}</td>

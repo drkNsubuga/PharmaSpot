@@ -6,6 +6,10 @@ Thank you for helping. Reports from real pharmacies are worth the most.
 
 Search the [issues](https://github.com/drkNsubuga/PharmaSpot/issues) first, then open one. Say whether you use 1.x or 2.0. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 
+## Languages
+
+Do you speak Swahili, French or Arabic, and do you know a pharmacy? Please read the texts in [the app](apps/client/src/lib/texts) or on the screen, and open an issue with what sounds wrong. Texts about expiry, refunds and throwing medicine away matter most.
+
 ## Code
 
 **Ask in an issue before you start.** Outside code needs a signed contributor agreement, because the same core will also be used in paid modules. That agreement is not ready yet, so we cannot merge outside code today. We will announce it in [Discussions](https://github.com/drkNsubuga/PharmaSpot/discussions).
