@@ -41,7 +41,8 @@ fn a_year_of_sales_stays_fast() {
     }
     shop.owner();
     let sale = json!({"id": id(), "cart": cart(&[(&product, 1, 1)]), "pay": cash(1000)});
-    let jobs: [(&str, Value); 9] = [
+    let year = json!({"period": "dates", "from": "2025-12-30", "to": "2026-12-30", "after": null});
+    let jobs: [(&str, Value); 13] = [
         ("sale_complete", sale),
         ("popular", json!({})),
         ("receipts", json!({"query": ""})),
@@ -51,6 +52,10 @@ fn a_year_of_sales_stays_fast() {
         ("stock_detail", json!({"id": product})),
         ("cash_check", json!({})),
         ("report_today", json!({})),
+        ("past_totals", year.clone()),
+        ("past_sales", year),
+        ("past_cash_ups", json!({"after": null})),
+        ("past_changes", json!({"kind": "shop", "after": null})),
     ];
     let mut slow = vec![];
     for (name, args) in jobs {

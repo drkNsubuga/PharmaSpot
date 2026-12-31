@@ -9,6 +9,7 @@ mod error;
 mod export;
 mod import;
 mod owner;
+mod past;
 mod picture;
 mod recall;
 mod refund;

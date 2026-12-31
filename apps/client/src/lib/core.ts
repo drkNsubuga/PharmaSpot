@@ -5,12 +5,20 @@ import type { CashCheck } from './bindings/CashCheck.ts';
 import type { CashInput } from './bindings/CashInput.ts';
 import type { CashMove } from './bindings/CashMove.ts';
 import type { CashWaiting } from './bindings/CashWaiting.ts';
+import type { CashUp } from './bindings/CashUp.ts';
+import type { Change } from './bindings/Change.ts';
 import type { Counted } from './bindings/Counted.ts';
 import type { Delivery } from './bindings/Delivery.ts';
 import type { DeliveryInput } from './bindings/DeliveryInput.ts';
 import type { Difference } from './bindings/Difference.ts';
 import type { Error as CoreError } from './bindings/Error.ts';
 import type { Held } from './bindings/Held.ts';
+import type { PastDelivery } from './bindings/PastDelivery.ts';
+import type { PastMark } from './bindings/PastMark.ts';
+import type { PastPage } from './bindings/PastPage.ts';
+import type { PastReceipt } from './bindings/PastReceipt.ts';
+import type { PastSale } from './bindings/PastSale.ts';
+import type { PastTotals } from './bindings/PastTotals.ts';
 import type { Pay } from './bindings/Pay.ts';
 import type { Product } from './bindings/Product.ts';
 import type { ProductInput } from './bindings/ProductInput.ts';
@@ -106,6 +114,15 @@ interface Api {
 	cash_check: [object, CashCheck];
 	day_close: [{ counted: number; leave: number; note: string }, number];
 	report_today: [object, Today];
+	/** "today", "yesterday", "week", "month", or "dates" with the first and the last day, such as "2026-12-28". */
+	past_totals: [{ period: string; from: string; to: string }, PastTotals];
+	/** Long lists come in pages, newest first. `after` is `next` of the page before. */
+	past_sales: [{ from: string; to: string; after: PastMark | null }, PastPage<PastSale>];
+	past_sale: [{ id: string }, PastReceipt];
+	past_cash_ups: [{ after: PastMark | null }, PastPage<CashUp>];
+	past_deliveries: [{ after: PastMark | null }, PastPage<PastDelivery>];
+	/** "", "money", "stock", "products" or "shop". */
+	past_changes: [{ kind: string; after: PastMark | null }, PastPage<Change>];
 	backups: [object, Backups];
 	backup_now: [object, string];
 	/** Another folder that gets every copy. "": no longer. */

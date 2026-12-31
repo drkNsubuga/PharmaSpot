@@ -41,6 +41,8 @@ A [refund](refunds.md) gives the VAT of those items back too. When everything co
 
 [Reports](reports.md) shows the VAT of today, after refunds. This money is not yours, so it is not part of the **profit**.
 
+For a whole month or any other days, open **More**, [**History**](history.md#sales), and choose the dates.
+
 When you approve a [delivery](deliveries.md), type the costs as they are in your books. Can you claim back the VAT that you pay to suppliers? Then ask your accountant whether to type costs without it. With VAT in the cost, the profit looks lower than it is.
 
 ## When the rate changes

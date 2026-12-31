@@ -63,6 +63,7 @@ test('a list from Excel comes in after a look, and only once', async ({ till, pa
 	await expect(till.button(/^Bring in/)).toBeDisabled();
 	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
 	expect((await till.core('search', { query: 'paracetamol', limit: 1 }))[0].units[0].price, 'as before').toBe(100);
+	await expect(till.total(), 'nobody scans before the page is there').toBeVisible();
 	await till.scan('0012345678905');
 	await expect(till.total()).toContainText('6,000');
 });

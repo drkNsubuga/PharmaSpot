@@ -478,3 +478,18 @@ fn five_thousand_products_are_comfortable() {
     let most = if cfg!(debug_assertions) { 30_000 } else { 2_000 };
     assert!(times.iter().all(|(_, ms)| *ms < most), "{times:?}");
 }
+
+#[test]
+fn history_says_what_came_in_and_went_out() {
+    let mut s = Shop::new();
+    check(&mut s, &sheet("Zinc,20 mg,tablet,,,,100,,,30,,Z1,05/2028,\n"));
+    s.ok("sheet_import", json!({}));
+    export(&mut s, "sales", ("days", "2026-12-01", "2026-12-31"));
+    export(&mut s, "stock", ("", "", ""));
+    s.owner();
+    let changes = s.ok("past_changes", json!({"kind": "", "after": null}));
+    let row = |i: usize| ["action", "amount", "reason", "note"].map(|k| changes["rows"][i][k].clone());
+    assert_eq!(row(0), [json!("exported"), json!(0), json!("stock"), json!("")]);
+    assert_eq!(row(1), [json!("exported"), json!(0), json!("sales"), json!("2026-12-01 – 2026-12-31")]);
+    assert_eq!(row(2), [json!("products_imported"), json!(1), json!(""), json!("")]);
+}
