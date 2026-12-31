@@ -23,7 +23,6 @@ pub struct RecallSale {
     pub at: i64,
     /// Base units of this batch, without what came back.
     pub qty: i64,
-    pub method: String,
     /// The transaction ID of mobile money. Often the only way to reach the customer.
     pub reference: String,
 }
@@ -140,12 +139,12 @@ impl App {
         let mut sources: std::collections::BTreeMap<i64, RecallSource> = std::collections::BTreeMap::new();
         for (id, _, _) in &mine {
             let mut sold = self.db.prepare_cached(
-                "SELECT s.number, s.at, -m.qty, p.method, p.reference FROM stock_movement m JOIN sale_line l ON l.id = m.ref JOIN sale s ON s.id = l.sale_id
-                 JOIN payment p ON p.sale_id = s.id WHERE m.batch_id = ?1 AND m.kind IN ('sale', 'refund')",
+                "SELECT s.number, s.at, -m.qty, (SELECT coalesce(max(reference), '') FROM payment WHERE sale_id = s.id AND method = 'mobile') FROM stock_movement m JOIN sale_line l ON l.id = m.ref JOIN sale s ON s.id = l.sale_id
+                 WHERE m.batch_id = ?1 AND m.kind IN ('sale', 'refund')",
             )?;
-            for row in sold.query_map([id], |r| {
-                Ok((r.get::<_, i64>(0)?, RecallSale { number: String::new(), at: r.get(1)?, qty: r.get(2)?, method: r.get(3)?, reference: r.get(4)? }))
-            })? {
+            for row in
+                sold.query_map([id], |r| Ok((r.get::<_, i64>(0)?, RecallSale { number: String::new(), at: r.get(1)?, qty: r.get(2)?, reference: r.get(3)? })))?
+            {
                 let (number, one) = row?;
                 sales.entry(number).and_modify(|s| s.qty += one.qty).or_insert(RecallSale { number: sale::number_text(number), ..one });
             }

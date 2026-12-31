@@ -4,8 +4,6 @@ import { ltr, t, type Key } from '../../text.svelte.ts';
 import en from '../../texts/en.json';
 import { reasonName, unitLow } from '../../units.ts';
 
-export const method = (m: string) => t(m === 'cash' ? 'cash' : m === 'mobile' ? 'mobile_money' : 'card');
-
 /** A stored English word in the language of the shop. An unknown one stays as it is. */
 const word = (key: string, stored: string) => (key in en ? t(key as Key) : ltr(stored));
 export const refundReason = (stored: string) => word(`refund_${stored}`, stored);

@@ -61,7 +61,11 @@ pub fn trade(app: &mut App, day: usize) -> Result<()> {
             .map(|(_, p)| json!({"product_id": p["id"], "unit": usize::from(p["units"][1].is_object()), "qty": 1}))
             .take(3)
             .collect();
-        let pay = json!({"method": if n % 3 == 0 { "mobile" } else { "cash" }, "given": 1_000_000, "reference": "MP20817735"});
+        let mut pay =
+            json!({"method": if n % 3 == 0 { "mobile" } else { "cash" }, "given": 1_000_000, "reference": if n % 3 == 0 { "MP20817735" } else { "" }});
+        if n == 4 {
+            pay["part"] = json!({"method": "mobile", "amount": 500, "reference": "MP20817736"});
+        }
         let id = format!("00000000-0000-4000-8000-{:012}", day * 100 + n);
         app.call("sale_complete", &json!({"id": id, "cart": {"lines": lines, "percent": 0, "amount": 0}, "pay": pay}))?;
     }

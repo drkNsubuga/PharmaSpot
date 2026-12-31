@@ -2,10 +2,10 @@
 	import type { PastReceipt } from '../../bindings/PastReceipt.ts';
 	import { clockTime, dayMonth, fullDay, money } from '../../shop.svelte.ts';
 	import { ltr, t } from '../../text.svelte.ts';
-	import { unitLow } from '../../units.ts';
+	import { methodName, unitLow } from '../../units.ts';
 	import Button from '../../ui/Button.svelte';
 	import { printReceipt } from '../sell/print.svelte.ts';
-	import { method, refundReason } from './words.ts';
+	import { refundReason } from './words.ts';
 	/** One old sale. It is only for reading and printing. */
 	let { sale }: { sale: PastReceipt } = $props();
 	const r = $derived(sale.receipt);
@@ -22,9 +22,11 @@
 	<dt>{t('total')}</dt><dd class="text-xl">{money(r.total)}</dd>
 	{#if r.vat}<dt>{t('vat')}</dt><dd>{money(r.vat)}</dd>{/if}
 	{#if r.refunded_vat}<dt>{t('vat_refunded')}</dt><dd>{money(-r.refunded_vat)}</dd>{/if}
-	<dt>{method(r.method)}</dt><dd>{money(r.given)}</dd>
+	{#each r.paid as p (p.method)}
+		<dt>{methodName(p.method)}</dt><dd>{money(p.given)}</dd>
+		{#if p.reference}<dt>{t('transaction_id')}</dt><dd class="[overflow-wrap:anywhere]">{ltr(p.reference)}</dd>{/if}
+	{/each}
 	{#if r.change}<dt>{t('change')}</dt><dd>{money(r.change)}</dd>{/if}
-	{#if sale.reference}<dt>{t('transaction_id')}</dt><dd class="[overflow-wrap:anywhere]">{ltr(sale.reference)}</dd>{/if}
 </dl>
 {#if sale.refunds.length}
 	<section class="flex flex-col gap-2" aria-labelledby="refunds"><h3 id="refunds" class="font-bold">{t('refunds')}</h3>
@@ -32,7 +34,7 @@
 			<div class="note flex flex-col gap-1 bg-warn-bg">
 				<div class="flex justify-between gap-3 font-bold text-warn"><span>{dayMonth(back.at)}, {clockTime(back.at)}</span><span class="shrink-0 tabular-nums">{money(-back.total)}</span></div>
 				{#each back.lines as l, n (n)}<span>{ltr(l.name)}, {ltr(l.qty)} × {unitLow(l.unit)}</span>{/each}
-				<span>{refundReason(back.reason)} · {t(back.to_shelf ? 'back_on_shelf' : 'set_aside')} · {method(back.method)}</span>
+				<span>{refundReason(back.reason)} · {t(back.to_shelf ? 'back_on_shelf' : 'set_aside')} · {back.ways.map((w) => (back.ways.length > 1 ? `${methodName(w.method)} ${money(w.amount)}` : methodName(w.method))).join(' + ')}</span>
 			</div>
 		{/each}
 	</section>

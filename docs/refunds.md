@@ -11,7 +11,13 @@ A refund always starts from the receipt, and needs the owner's PIN.
 5. Choose what happens to the medicine (see below).
 6. Choose **Refund**, and type the owner's PIN.
 
-Give the money back the same way the customer paid. If there was a discount, PharmaSpot pays back only what the customer really paid.
+Give the money back the same way the customer paid. At the end, the screen says how. If there was a discount, PharmaSpot pays back only what the customer really paid.
+
+## A sale that was paid in two ways
+
+Under **How does the money go back?** you see how much goes back in each way. PharmaSpot suggests one way if that is enough, cash first. Type another amount if the customer wants something else, and the other one follows.
+
+No more can go back in one way than the customer paid in that way. Afterwards, the screen shows both amounts: give one back in cash, and send the other.
 
 ## Back on the shelf, or set aside?
 

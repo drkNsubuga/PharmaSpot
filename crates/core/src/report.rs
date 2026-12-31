@@ -1,7 +1,7 @@
 use crate::{App, Result, catalog::Product, settings, time};
 use jiff::ToSpan;
 use rusqlite::OptionalExtension;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 #[derive(Debug, Serialize, TS)]
@@ -12,7 +12,7 @@ pub struct Day {
     pub sales: i64,
 }
 
-#[derive(Debug, Serialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Paid {
     pub method: String,

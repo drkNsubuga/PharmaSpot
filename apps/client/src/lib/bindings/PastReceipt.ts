@@ -4,10 +4,6 @@ import type { Receipt } from "./Receipt";
 
 export type PastReceipt = { receipt: Receipt, 
 /**
- * The transaction ID of mobile money.
- */
-reference: string, 
-/**
  * Oldest first.
  */
 refunds: Array<PastRefund>, };

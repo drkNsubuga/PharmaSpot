@@ -493,3 +493,24 @@ fn history_says_what_came_in_and_went_out() {
     assert_eq!(row(1), [json!("exported"), json!(0), json!("sales"), json!("2026-12-01 – 2026-12-31")]);
     assert_eq!(row(2), [json!("products_imported"), json!(1), json!(""), json!("")]);
 }
+
+#[test]
+fn a_sale_paid_in_two_ways_goes_out_once() {
+    let mut s = Shop::new();
+    let p = s.product("Paracetamol", "500 mg");
+    s.receive(&p, "A", "05/2028", 2, 6500);
+    let pay = json!({"method": "cash", "given": 5000, "reference": "", "part": {"method": "mobile", "amount": 1000, "reference": "MP24817735"}});
+    let sold = s.ok("sale_complete", json!({"id": id(), "cart": cart(&[(&p, 1, 3)]), "pay": pay}));
+    s.wait(DAY);
+    s.owner();
+    s.ok(
+        "refund",
+        json!({"input": {"sale_id": sold["id"], "reason": "changed_mind", "to_shelf": true, "lines": [{"line_id": sold["lines"][0]["id"], "qty": 3}]}}),
+    );
+    let (file, content) = export(&mut s, "sales", ("month", "", ""));
+    assert_eq!(file["rows"], 2);
+    let c = columns(&mut s, &content);
+    let of = |name: &str| c.iter().find(|(h, _)| h == name).unwrap().1.clone();
+    assert_eq!((of("paid"), of("method")), (vec!["3000".to_string(), "-3000".into()], vec!["cash + mobile".to_string(), "cash + mobile".into()]));
+    assert_eq!(of("reference"), ["MP24817735"]);
+}

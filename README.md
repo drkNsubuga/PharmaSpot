@@ -33,7 +33,7 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 - **Sells by box, strip or tablet,** and keeps one correct stock count.
 - **Receives deliveries safely.** Staff count, the owner approves.
 - **Keeps the owner in control.** Profit, refunds, large discounts and price changes need the owner's PIN.
-- **Handles cash, mobile money and card,** refunds, sales on hold, expenses from the drawer, cash-up and daily reports.
+- **Handles cash, mobile money and card,** alone or two together, refunds, sales on hold, expenses from the drawer, cash-up and daily reports.
 - **Survives power cuts.** An open sale comes back, and paying again never charges twice.
 - **Moves over from 1.x** with products, stock and all old sales.
 - **Reads and writes spreadsheets.** Bring in thousands of products with their stock, and take your data out at any time.

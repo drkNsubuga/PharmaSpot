@@ -3,6 +3,7 @@
 use crate::{
     App, Error, Result,
     delivery::DeliveryLine,
+    refund::SECOND,
     report::Paid,
     sale::{self, Receipt},
     settings, time,
@@ -71,7 +72,8 @@ pub struct PastSale {
     pub refund: bool,
     /// Below 0 for a refund.
     pub amount: i64,
-    pub method: String,
+    /// One, or two when the money came or went back in two ways.
+    pub methods: Vec<String>,
     /// Of a sale: what went back until now.
     pub refunded: i64,
     /// The first medicine, and how many lines there are.
@@ -93,7 +95,8 @@ pub struct PastRefundLine {
 pub struct PastRefund {
     pub at: i64,
     pub total: i64,
-    pub method: String,
+    /// Together exactly `total`.
+    pub ways: Vec<Paid>,
     pub reason: String,
     pub to_shelf: bool,
     pub lines: Vec<PastRefundLine>,
@@ -103,8 +106,6 @@ pub struct PastRefund {
 #[ts(export)]
 pub struct PastReceipt {
     pub receipt: Receipt,
-    /// The transaction ID of mobile money.
-    pub reference: String,
     /// Oldest first.
     pub refunds: Vec<PastRefund>,
 }
@@ -194,9 +195,11 @@ pub const ACTIONS: [(&str, &str); 34] = [
 ];
 
 /// Refunds stand among the sales. Their rows come after all sales of the same moment.
+/// A refund whose money went back in two ways is one row here: see `refund::SECOND`.
 const REFUND_ROWS: i64 = 1 << 40;
 const SALES: &str = "SELECT at, rowid, id, total FROM sale WHERE at >= ?1 AND at <= ?2 AND (at < ?2 OR rowid < ?3)
-    UNION ALL SELECT at, rowid + 1099511627776, sale_id, -total FROM refund WHERE at >= ?1 AND at <= ?2 AND (at < ?2 OR rowid + 1099511627776 < ?3)
+    UNION ALL SELECT at, rowid + 1099511627776, sale_id, -total - coalesce((SELECT total FROM refund WHERE id = r.id || '+'), 0)
+    FROM refund r WHERE id NOT LIKE '%+' AND at >= ?1 AND at <= ?2 AND (at < ?2 OR rowid + 1099511627776 < ?3)
     ORDER BY 1 DESC, 2 DESC LIMIT ?4";
 const SOLD: &str = "SELECT coalesce(sum(gross), 0), coalesce(sum(discount), 0), count(*) FROM sale WHERE at >= ?1 AND at < ?2";
 const BACK: &str = "SELECT coalesce(sum(total), 0) FROM refund WHERE at >= ?1 AND at < ?2";
@@ -276,27 +279,32 @@ impl App {
             |r| r.0,
             |(mark, sale_id, amount)| {
                 let refund = mark.row >= REFUND_ROWS;
-                let (number, method, refunded) = self
+                let (number, refunded) = self
                     .db
                     .prepare_cached(
-                        "SELECT s.old_number, s.number, p.method, (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id)
-                     FROM sale s JOIN payment p ON p.sale_id = s.id WHERE s.id = ?1",
+                        "SELECT s.old_number, s.number, (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id) FROM sale s WHERE s.id = ?1",
                     )?
                     .query_row([&sale_id], |r| {
                         let old: String = r.get(0)?;
-                        Ok((if old.is_empty() { sale::number_text(r.get(1)?) } else { old }, r.get(2)?, r.get(3)?))
+                        Ok((if old.is_empty() { sale::number_text(r.get(1)?) } else { old }, r.get(2)?))
                     })?;
-                let (sql, id): (_, &dyn rusqlite::ToSql) = if refund {
+                let (sql, ways, id): (_, _, &dyn rusqlite::ToSql) = if refund {
                     (
                         "SELECT l.name, (SELECT count(*) FROM refund_line WHERE refund_id = r.id) FROM refund r JOIN refund_line b ON b.refund_id = r.id
                          JOIN sale_line l ON l.id = b.sale_line_id WHERE r.rowid = ?1 ORDER BY l.pos LIMIT 1",
+                        "SELECT w.method FROM refund r JOIN refund w ON w.id IN (r.id, r.id || '+') WHERE r.rowid = ?1 ORDER BY w.rowid",
                         &(mark.row - REFUND_ROWS),
                     )
                 } else {
-                    ("SELECT name, (SELECT count(*) FROM sale_line WHERE sale_id = ?1) FROM sale_line WHERE sale_id = ?1 ORDER BY pos LIMIT 1", &sale_id)
+                    (
+                        "SELECT name, (SELECT count(*) FROM sale_line WHERE sale_id = ?1) FROM sale_line WHERE sale_id = ?1 ORDER BY pos LIMIT 1",
+                        "SELECT method FROM payment WHERE sale_id = ?1 ORDER BY rowid",
+                        &sale_id,
+                    )
                 };
                 let (first, lines) = self.db.prepare_cached(sql)?.query_row([id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?.unwrap_or_default();
-                Ok(PastSale { number, at: mark.at, refund, amount, method, refunded: if refund { 0 } else { refunded }, first, lines, sale_id })
+                let methods = self.db.prepare_cached(ways)?.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+                Ok(PastSale { number, at: mark.at, refund, amount, methods, refunded: if refund { 0 } else { refunded }, first, lines, sale_id })
             },
         )
     }
@@ -304,14 +312,24 @@ impl App {
     /// One sale with everything that belongs to it. No PIN, as with `receipts`: anybody may look at a receipt.
     pub fn past_sale(&self, id: &str) -> Result<PastReceipt> {
         let receipt = sale::receipt(&self.db, id)?;
-        let reference = self.db.query_row("SELECT reference FROM payment WHERE sale_id = ?1", [id], |r| r.get(0))?;
-        let found: Vec<(String, PastRefund)> = self
+        let rows: Vec<(String, PastRefund)> = self
             .db
             .prepare_cached("SELECT id, at, total, method, reason, to_shelf FROM refund WHERE sale_id = ?1 ORDER BY rowid")?
             .query_map([id], |r| {
-                Ok((r.get(0)?, PastRefund { at: r.get(1)?, total: r.get(2)?, method: r.get(3)?, reason: r.get(4)?, to_shelf: r.get(5)?, lines: vec![] }))
+                let ways = vec![Paid { method: r.get(3)?, amount: r.get(2)? }];
+                Ok((r.get(0)?, PastRefund { at: r.get(1)?, total: r.get(2)?, ways, reason: r.get(4)?, to_shelf: r.get(5)?, lines: vec![] }))
             })?
             .collect::<rusqlite::Result<_>>()?;
+        let mut found: Vec<(String, PastRefund)> = vec![];
+        for (id, mut refund) in rows {
+            match found.last_mut() {
+                Some((_, first)) if id.ends_with(SECOND) => {
+                    first.total += refund.total;
+                    first.ways.append(&mut refund.ways);
+                }
+                _ => found.push((id, refund)),
+            }
+        }
         let refunds = found
             .into_iter()
             .map(|(id, refund)| {
@@ -325,7 +343,7 @@ impl App {
                 Ok(PastRefund { lines, ..refund })
             })
             .collect::<Result<_>>()?;
-        Ok(PastReceipt { receipt, reference, refunds })
+        Ok(PastReceipt { receipt, refunds })
     }
 
     /// Approved deliveries. Only for the owner, because of the costs.

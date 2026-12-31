@@ -11,6 +11,9 @@ export const unitLow = (stored: string) => unitName(stored).toLocaleLowerCase();
 /** "tablet", beside the name of a medicine. */
 export const formName = (form: string) => (FORMS.includes(form) ? (form === 'other' ? '' : t(`form_${form}` as Key).toLocaleLowerCase()) : form);
 
+/** How somebody paid: "cash", "mobile" or "card". */
+export const methodName = (stored: string) => t(stored === 'cash' ? 'cash' : stored === 'mobile' ? 'mobile_money' : 'card');
+
 /** Reasons are stored in English too. */
 const REASONS: Record<string, Key> = {
 	'Older counting mistakes': 'reason_older', Damaged: 'reason_damaged', Missing: 'reason_missing', 'Not sure': 'reason_unsure',

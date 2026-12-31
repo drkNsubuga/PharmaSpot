@@ -271,10 +271,13 @@ fn sales(e: &ExportInput, db: &Connection, shop: &settings::Shop, (from, to): (D
     let mut book = Book::new(&page, shop.decimals)?;
     book.page(1, &page[0], e.mirrored)?;
     let mut found = db.prepare(
-        "SELECT s.at AS at, s.number AS number, s.old_number, 0 AS back, l.pos AS pos, l.name, l.unit, l.unit_size, l.qty, l.price, l.net, l.cost, p.method, p.reference, '', l.vat_rate, l.vat
-         FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id JOIN payment p ON p.sale_id = s.id WHERE s.at >= ?1 AND s.at < ?2
+        "SELECT s.at AS at, s.number AS number, s.old_number, 0 AS back, l.pos AS pos, l.name, l.unit, l.unit_size, l.qty, l.price, l.net, l.cost,
+                (SELECT group_concat(method, '+') FROM (SELECT method FROM payment WHERE sale_id = s.id ORDER BY rowid)),
+                (SELECT coalesce(max(reference), '') FROM payment WHERE sale_id = s.id), '', l.vat_rate, l.vat
+         FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id WHERE s.at >= ?1 AND s.at < ?2
          UNION ALL
-         SELECT r.at, s.number, s.old_number, 1, l.pos, l.name, l.unit, l.unit_size, -b.qty, l.price, -b.amount, -b.cost, r.method, '', r.reason, l.vat_rate, -b.vat
+         SELECT r.at, s.number, s.old_number, 1, l.pos, l.name, l.unit, l.unit_size, -b.qty, l.price, -b.amount, -b.cost,
+                r.method || coalesce('+' || (SELECT method FROM refund WHERE id = r.id || '+'), ''), '', r.reason, l.vat_rate, -b.vat
          FROM refund r CROSS JOIN refund_line b ON b.refund_id = r.id JOIN sale_line l ON l.id = b.sale_line_id JOIN sale s ON s.id = l.sale_id WHERE r.at >= ?1 AND r.at < ?2
          ORDER BY at, number, back, pos",
     )?;
@@ -297,7 +300,8 @@ fn sales(e: &ExportInput, db: &Connection, shop: &settings::Shop, (from, to): (D
             if rate == 0 { Out::Empty } else { Out::Percent(rate) },
             Out::Money(r.get(16)?),
             if cost == 0 && !back { Out::Empty } else { Out::Money(cost) },
-            e.word(&r.get::<_, String>(12)?).into(),
+            // One, or two when the money came or went back in two ways. See `refund::SECOND`.
+            r.get::<_, String>(12)?.split('+').map(|m| e.word(m)).collect::<Vec<_>>().join(" + ").into(),
             r.get::<_, String>(13)?.into(),
             if reason.is_empty() { Out::Empty } else { e.word(&format!("reason_{reason}")).into() },
         ])?;

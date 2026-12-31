@@ -1,7 +1,8 @@
 //! Refunds are new entries. The original sale never changes.
 use crate::{
     App, Error, Result, audit, new_id,
-    sale::{self, Receipt, ReceiptLine},
+    report::Paid,
+    sale::{self, Receipt, ReceiptLine, ReceiptPart},
     settings,
     stock::{self, Move},
     vat,
@@ -9,6 +10,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+/// Money that goes back in two ways is two rows. The first has the lines. The second has only its part of the
+/// money, and the same id with this at the end. So every sum over `refund.total` or `refund_line` stays right.
+pub const SECOND: &str = "+";
 const REASONS: [&str; 4] = ["wrong_item", "changed_mind", "damaged", "recalled"];
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -27,14 +31,17 @@ pub struct RefundInput {
     pub reason: String,
     /// False sets the medicine aside for disposal.
     pub to_shelf: bool,
+    /// How the money goes back. Empty: the way it was paid, and with two ways as `suggest` says.
+    #[serde(default)]
+    pub ways: Vec<Paid>,
 }
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct RefundDone {
     pub total: i64,
-    /// Money goes back the way it was paid.
-    pub method: String,
+    /// Together exactly `total`.
+    pub ways: Vec<Paid>,
     pub receipt: Receipt,
 }
 
@@ -53,6 +60,37 @@ fn upto(net: i64, qty: i64, n: i64) -> i64 {
 fn vat_part(line: &ReceiptLine, more: i64) -> i64 {
     let inside = |n: i64| vat::inside(upto(line.net, line.qty, n), line.vat_rate);
     inside(line.returned + more) - inside(line.returned)
+}
+
+/// In one way if that is possible, cash first. Otherwise everything that is left of the first, and the rest by the second.
+fn suggest(paid: &[ReceiptPart], total: i64) -> Vec<Paid> {
+    let left = |p: &ReceiptPart| p.amount - p.returned;
+    if let Some(p) = paid.iter().find(|p| left(p) >= total) {
+        return vec![Paid { method: p.method.clone(), amount: total }];
+    }
+    let mut need = total;
+    let mut take = |p: &ReceiptPart| {
+        let amount = need.min(left(p));
+        need -= amount;
+        Paid { method: p.method.clone(), amount }
+    };
+    paid.iter().map(&mut take).collect()
+}
+
+/// Never more by one method than was paid by it and has not gone back yet.
+fn check(ways: &[Paid], paid: &[ReceiptPart], total: i64) -> Result<()> {
+    let mut sum = 0;
+    for (i, w) in ways.iter().enumerate() {
+        let p = paid.iter().find(|p| p.method == w.method).ok_or_else(|| Error::new("too_much_way"))?;
+        if w.amount < 1 || ways[..i].iter().any(|before| before.method == w.method) {
+            return Err(Error::new("bad_request"));
+        }
+        if w.amount > p.amount - p.returned {
+            return Err(Error::new("too_much_way"));
+        }
+        sum += w.amount;
+    }
+    if sum == total { Ok(()) } else { Err(Error::new("bad_request")) }
 }
 
 impl App {
@@ -109,7 +147,15 @@ impl App {
             return Err(Error::new("nothing_back"));
         }
         let total: i64 = parts.iter().map(|p| p.1).sum();
-        tx.execute("INSERT INTO refund VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", (&id, &r.sale_id, now, total, &r.reason, r.to_shelf, &receipt.method))?;
+        let ways = if total == 0 || r.ways.is_empty() {
+            suggest(&receipt.paid, total)
+        } else {
+            check(&r.ways, &receipt.paid, total)?;
+            r.ways
+        };
+        for (way, row) in ways.iter().zip([id.clone(), format!("{id}{SECOND}")]) {
+            tx.execute("INSERT INTO refund VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", (row, &r.sale_id, now, way.amount, &r.reason, r.to_shelf, &way.method))?;
+        }
         for (back, amount, cost, vat) in &parts {
             // Medicine that is set aside is lost, so its cost stays with the shop.
             let cost = if r.to_shelf { *cost } else { 0 };
@@ -124,7 +170,7 @@ impl App {
             }
         }
         audit(&tx, now, "refund", &format!("{} {total} {}", receipt.number, r.reason))?;
-        let done = RefundDone { total, method: receipt.method, receipt: sale::receipt(&tx, &r.sale_id)? };
+        let done = RefundDone { total, ways, receipt: sale::receipt(&tx, &r.sale_id)? };
         tx.commit()?;
         Ok(done)
     }
@@ -154,11 +200,22 @@ fn put_back(db: &rusqlite::Connection, product: &str, line: &str, mut qty: i64, 
 
 #[cfg(test)]
 mod tests {
-    use super::part;
+    use super::{ReceiptPart, part, suggest};
 
     #[test]
     fn returning_one_by_one_gives_back_exactly_what_was_paid() {
         assert_eq!((0..3).map(|n| part(1000, 3, n, 1)).sum::<i64>(), 1000);
         assert_eq!(part(1000, 3, 0, 3), 1000);
+    }
+
+    #[test]
+    fn the_suggestion_is_one_way_when_that_is_enough() {
+        let part = |method: &str, amount: i64, returned: i64| ReceiptPart { method: method.into(), amount, given: amount, reference: String::new(), returned };
+        let paid = [part("cash", 3000, 1000), part("mobile", 5000, 0)];
+        let ways = |total| suggest(&paid, total).into_iter().map(|w| (w.method, w.amount)).collect::<Vec<_>>();
+        assert_eq!(ways(2000), [("cash".into(), 2000)]);
+        assert_eq!(ways(2001), [("mobile".into(), 2001)]);
+        assert_eq!(ways(7000), [("cash".into(), 2000), ("mobile".into(), 5000)]);
+        assert_eq!(ways(0), [("cash".into(), 0)], "a gift is given back too");
     }
 }
