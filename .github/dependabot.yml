@@ -1,21 +1,21 @@
-# Security updates come from security-autofix.yml and Dependabot alerts.
-# These weekly checks keep the rest from falling behind.
+# Small updates come as one pull request a week and merge themselves when CI passes.
+# 1.x is not here: security-1.x.yml looks after it.
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly }
     groups:
-      minor-and-patch:
-        update-types: ["minor", "patch"]
-    # 1.x gets security fixes only. This does not block security updates.
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
+      minor-and-patch: { update-types: [minor, patch] }
+      minor-and-patch-security: { applies-to: security-updates, update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /apps/client
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+      minor-and-patch-security: { applies-to: security-updates, update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }

@@ -1,0 +1,7 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "main",
+	"description": "The window may only call our own command. It has no access to files, the shell or the network.",
+	"windows": ["main"],
+	"permissions": []
+}

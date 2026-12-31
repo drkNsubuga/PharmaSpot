@@ -1,89 +1,78 @@
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.svg"><img src="apps/client/static/wordmark.svg" alt="PharmaSpot" width="320"></picture></p>
+<p align="center"><b>The pharmacy till that keeps working without internet.</b></p>
 
-# PharmaSpot Point of Sale
-![GitHub package.json version](https://img.shields.io/github/package-json/v/drkNsubuga/PharmaSpot) ![GitHub all releases](https://img.shields.io/github/downloads/drkNsubuga/PharmaSpot/total) [![Build](https://github.com/drkNsubuga/PharmaSpot/actions/workflows/build.yml/badge.svg)](https://github.com/drkNsubuga/PharmaSpot/actions/workflows/build.yml) [![Release](https://github.com/drkNsubuga/PharmaSpot/actions/workflows/release.yml/badge.svg)](https://github.com/drkNsubuga/PharmaSpot/actions/workflows/release.yml) [![GitHub issues](https://img.shields.io/github/issues/drkNsubuga/PharmaSpot)](https://github.com/drkNsubuga/PharmaSpot) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/drkNsubuga/PharmaSpot/blob/main/LICENSE)
+<p align="center">
+<a href="https://github.com/drkNsubuga/PharmaSpot/actions/workflows/ci.yml"><img src="https://github.com/drkNsubuga/PharmaSpot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="https://github.com/drkNsubuga/PharmaSpot/actions/workflows/security.yml"><img src="https://github.com/drkNsubuga/PharmaSpot/actions/workflows/security.yml/badge.svg?branch=main" alt="Security"></a>
+<a href="https://github.com/drkNsubuga/PharmaSpot/releases/latest"><img src="https://img.shields.io/github/v/release/drkNsubuga/PharmaSpot?label=stable" alt="Stable version"></a>
+<a href="https://github.com/drkNsubuga/PharmaSpot/releases"><img src="https://img.shields.io/github/downloads/drkNsubuga/PharmaSpot/total" alt="Downloads"></a>
+<img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-1450e0" alt="Windows, macOS and Linux">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-1450e0" alt="License: AGPL-3.0"></a>
+<a href="https://github.com/drkNsubuga/PharmaSpot/stargazers"><img src="https://img.shields.io/github/stars/drkNsubuga/PharmaSpot?style=flat" alt="Stars"></a>
+</p>
 
-![PharmaSpot Logo](assets/images/logo.svg)
+![Selling: products with batch, expiry and shelf on the left, the current sale on the right](docs/images/sell.png)
 
-PharmaSpot is a cross-platform Point of Sale system designed for pharmacies and built to streamline operations and enhance customer service.
+> [!WARNING]
+> **Version 2.0 is in development. Do not run a shop on it yet.** For daily work, use [the stable 1.x version](https://github.com/drkNsubuga/PharmaSpot/releases/latest).
 
-## Features
+## Which version is for me?
 
-✔️ **Multi-PC Support:** Allows multiple computers on a network to access a central database, ensuring data consistency across all locations.
+| | 1.x | 2.0 |
+|---|---|---|
+| Use it for | Your shop, today | Trying it out |
+| Several users and computers | Yes | Not yet |
+| Gets | Security fixes | New features |
+| Code | [`1.x` branch](https://github.com/drkNsubuga/PharmaSpot/tree/1.x) | This branch |
+| Licence | MIT | AGPL-3.0 |
 
-✔️ **Receipt Printing:** Generate professional receipts for your customers, making transactions more convenient.
+Version 2.0 is written from scratch. It installs beside 1.x and never touches its data. Moving your 1.x products and sales over is planned, but does not work yet.
 
-✔️ **Product Search:** Quickly find products by scanning barcodes, simplifying inventory management.
+## What 2.0 does
 
-✔️ **Staff Accounts and Permissions:** Create user accounts with various permission levels to control access and actions within the system.
+- **Sells fast.** Scan at any time, or search by name, strength or brand. A normal sale takes four actions.
+- **Helps with expiry dates.** It tells you which batch to take first, and refuses to sell expired medicine.
+- **Sells by box, strip or tablet,** and keeps one correct stock count.
+- **Receives deliveries safely.** Staff count, the owner approves.
+- **Keeps the owner in control.** Profit, refunds, large discounts and price changes need the owner's PIN.
+- **Handles cash, mobile money and card,** refunds, sales on hold, cash-up and daily reports.
+- **Survives power cuts.** An open sale comes back, and paying again never charges twice.
+- **Backs up every day** and checks each copy. A restore can be undone.
 
-✔️ **Product and Category Management:** Easily manage your products and categorize them for efficient organization.
+| Stock | On a phone-sized screen | Payment |
+|---|---|---|
+| ![Stock list with batches and history](docs/images/stock.png) | ![Products on a small screen](docs/images/phone-products.png) | ![Payment on a small screen](docs/images/phone-payment.png) |
 
-✔️ **User Management:** Administer and maintain user accounts for your staff members.
+**Next:** import from 1.x and from spreadsheets, label printing, Swahili, French and Arabic, then Android and iPhone.
 
-✔️ **Basic Stock Management:** Keep track of your inventory and update stock levels as needed.
+## Try it
 
-✔️ **Open Tabs and Orders:** Manage open tabs and orders to accommodate customer preferences.
+There is no 2.0 download yet. To run it with sample products, you need [Node.js 24](https://nodejs.org) and [Rust](https://rustup.rs):
 
-✔️ **Customer Database:** Maintain a customer database to personalize interactions and build loyalty.
+```sh
+git clone https://github.com/drkNsubuga/PharmaSpot.git
+cd PharmaSpot/apps/client
+npm install
+npm run demo
+```
 
-✔️ **Transaction History:** Access a comprehensive record of all transactions for reference and reporting.
+Open <http://127.0.0.1:4173>. The owner PIN is 2468.
 
-✔️ **Transaction Filtering:** Filter transactions by till, cashier, or status, providing valuable insights into your sales.
+For the desktop app, install the [Tauri requirements](https://v2.tauri.app/start/prerequisites/) and use `npm run tauri dev`.
 
-✔️ **Date Range Filtering:** Narrow down transactions based on specific date ranges for in-depth analysis.
+## For developers
 
-✔️ **Custom Barcode Support:** Define custom barcodes for products, enhancing flexibility in inventory management.
+Built with [Rust](https://www.rust-lang.org), [SQLite](https://sqlite.org), [Tauri](https://tauri.app) and [Svelte](https://svelte.dev). [AGENTS.md](AGENTS.md) explains the code and its rules, for people and AI assistants. [docs/adr](docs/adr) explains why things are the way they are.
 
-✔️ **Product Expiry Date Tracking:** Keep an eye on product expiry dates to prevent sales of expired items.
+`npm run check` runs every test. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before you write code.
 
-✔️ **Low Stock Alerts:** Receive alerts for low stock levels to avoid running out of popular products.
+## Help and support
 
-✔️ **Expiry Date Alerts:** Stay informed about product expiration dates, reducing waste and potential liabilities.
+- Questions and ideas: [Discussions](https://github.com/drkNsubuga/PharmaSpot/discussions)
+- Something is broken: [Issues](https://github.com/drkNsubuga/PharmaSpot/issues)
+- A security problem: [report it privately](SECURITY.md)
+- Support the work: [Ko-fi](https://ko-fi.com/drkNsubuga), [Patreon](https://patreon.com/drknsubuga) or [Buy Me a Coffee](https://buymeacoffee.com/drkNsubuga)
 
-✔️ **Improved UI** Enjoy a fresh, modern look with enhanced display quality, making the user experience more appealing.
+## Licence
 
-
-## Demo
-
-https://github.com/user-attachments/assets/9b066b96-f06c-4b37-8211-58fd1fea5f01
-
-| **Point of Sale** |  **Payment Point** |
-|--|--|
-|<img src="screenshots/pos.png" alt="PharmaSpot Demo - POS" width="80%"/>  |<img src="screenshots/payment.png" alt="PharmaSpot Demo - Payment" width="80%"/>|
-| **Receipt** |  **Transactions** |
-| <img src="screenshots/receipt.png" alt="PharmaSpot Demo-Receipt" width="80%"/>| <img src="screenshots/transactions.png" alt="PharmaSpot Demo - Transactions" width="80%"/>|
-| **Status Alerts** | **More on the Roadmap** |
-|<img src="screenshots/alerts.png" alt="PharmaSpot Demo - Status Alerts" width="80%"/>| <ul><li>Bulk import</li><li>Batch tracking</li></ul>
-
-
-## Getting Started
-- Download [PharmaSpot](https://github.com/drkNsubuga/PharmaSpot/releases/latest)
-- Unzip the package to a location of your choice.
-- Click the ``PharmaSpot`` executable in the folder
-- Login for default user:
-
-	- ``username:`` admin
-	- ``password:`` admin
-- Choose your own password when asked. The default password stops working after that.
-
-## For Developers
-- Clone this project.
-- Open terminal and navigate into the cloned folder.
-- Run ```npm install``` to install dependencies.
-- Run ```npm run start```.
-- Run ```gulp``` to bundle css and js assets
-- Run ```npm run test``` to run tests
-  
-## Credits
-
-Adapted from [tngoman](https://github.com/tngoman/Store-POS).
-
-Feel free to report any issues or suggest enhancements via [GitHub Issues](https://github.com/drkNsubuga/PharmaSpot/issues). 
-
-## Contributing
-
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change. Take a moment to review the [Contributing Guidelines](https://github.com/drkNsubuga/PharmaSpot/blob/main/CONTRIBUTING.md).
-
-## License
-
-PharmaSpot Point of Sale is licensed under the [MIT License](https://github.com/drkNsubuga/PharmaSpot/blob/main/LICENSE).
+Version 2.0 is free software under the [AGPL-3.0](LICENSE). Version 1.x stays under the MIT licence. It was adapted from [Store-POS](https://github.com/tngoman/Store-POS); 2.0 contains none of its code.

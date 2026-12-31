@@ -1,0 +1,297 @@
+//! Selling. The core works out every price, so a mistake on the screen cannot change a total.
+use crate::{
+    App, Error, Result, audit, catalog, new_id, settings,
+    stock::{self, Move},
+};
+use jiff::civil::Date;
+use rusqlite::{Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CartLine {
+    /// The screen's own number for this line. It comes back in the quote.
+    #[serde(default)]
+    pub key: u32,
+    pub product_id: String,
+    pub unit: usize,
+    pub qty: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Cart {
+    pub lines: Vec<CartLine>,
+    /// Percent off, or 0.
+    pub percent: i64,
+    /// Money off, or 0. Used when percent is 0.
+    pub amount: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct QuoteLine {
+    pub key: u32,
+    pub product: catalog::Product,
+    pub unit: usize,
+    pub qty: i64,
+    pub sum: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Quote {
+    pub lines: Vec<QuoteLine>,
+    pub gross: i64,
+    pub discount: i64,
+    pub total: i64,
+    /// The discount is larger than the shop allows without the owner.
+    pub owner_needed: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
+#[ts(export)]
+pub struct Pay {
+    /// "cash", "mobile" or "card".
+    pub method: String,
+    /// Cash handed over. Ignored for other methods.
+    pub given: i64,
+    /// Transaction ID, needed for mobile money.
+    pub reference: String,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct ReceiptLine {
+    pub id: String,
+    pub name: String,
+    pub unit: String,
+    pub qty: i64,
+    pub price: i64,
+    pub net: i64,
+    pub returned: i64,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct Receipt {
+    pub id: String,
+    pub number: String,
+    pub at: i64,
+    pub lines: Vec<ReceiptLine>,
+    pub gross: i64,
+    pub discount: i64,
+    pub total: i64,
+    pub method: String,
+    pub given: i64,
+    pub change: i64,
+    pub refunded: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Held {
+    pub id: String,
+    pub at: i64,
+    pub cart: Cart,
+}
+
+fn quote(db: &Connection, cart: &Cart, today: Date) -> Result<Quote> {
+    let mut lines = vec![];
+    for l in &cart.lines {
+        let product = catalog::find(db, &l.product_id, today)?;
+        let unit = product.units.get(l.unit).ok_or_else(|| Error::new("bad_request"))?;
+        if !(1..=99_999).contains(&l.qty) {
+            return Err(Error::new("bad_quantity"));
+        }
+        let sum = unit.price.checked_mul(l.qty).ok_or_else(|| Error::new("bad_quantity"))?;
+        lines.push(QuoteLine { key: l.key, unit: l.unit, qty: l.qty, sum, product });
+    }
+    let gross: i64 = lines.iter().map(|l| l.sum).sum();
+    if !(0..=100).contains(&cart.percent) || cart.amount < 0 {
+        return Err(Error::new("bad_request"));
+    }
+    // Half a unit rounds up, in the customer's favour.
+    let off = if cart.percent > 0 { (gross * cart.percent + 50) / 100 } else { cart.amount };
+    let discount = off.min(gross);
+    let limit = i64::from(settings::shop(db)?.discount_limit);
+    let owner_needed = if cart.percent > 0 { cart.percent > limit } else { discount * 100 > gross * limit };
+    Ok(Quote { lines, gross, discount, total: gross - discount, owner_needed })
+}
+
+/// Shares the discount over the lines so that the parts add up to exactly the total.
+fn share(sums: &[i64], total: i64) -> Vec<i64> {
+    let gross: i64 = sums.iter().sum();
+    let (mut seen, mut given) = (0_i128, 0_i64);
+    sums.iter()
+        .map(|s| {
+            seen += i128::from(*s);
+            let upto = if gross == 0 { 0 } else { (seen * i128::from(total) / i128::from(gross)) as i64 };
+            let part = upto - given;
+            given = upto;
+            part
+        })
+        .collect()
+}
+
+pub fn number_text(number: i64) -> String {
+    format!("T1-{number:06}")
+}
+
+/// Takes stock from the batches that expire first. Returns what it cost.
+fn take_stock(db: &Connection, line: &QuoteLine, line_id: &str, at: i64, today: Date) -> Result<i64> {
+    let p = &line.product;
+    let mut need = p.units[line.unit].size * line.qty;
+    let name = format!("{} {}", p.name, p.strength);
+    let state = stock::state(db, &p.id, today)?;
+    if state.only_expired {
+        return Err(Error::about("expired", name));
+    }
+    if need > state.sellable && p.zero_rule == "block" {
+        return Err(Error::about("none_left", name));
+    }
+    let mut cost = 0;
+    let mut take = |batch: &str, qty: i64, price: (i64, i64)| {
+        cost += (qty * price.0 + price.1 / 2) / price.1;
+        stock::record(db, at, Move { product: &p.id, batch, qty: -qty, kind: "sale", reference: line_id, note: "" })
+    };
+    for b in stock::batches(db, &p.id, today)?.iter().filter(|b| !b.expired && b.qty > 0) {
+        let qty = need.min(b.qty);
+        if qty > 0 {
+            take(&b.id, qty, b.cost)?;
+            need -= qty;
+        }
+    }
+    if need > 0 {
+        // The item is in the cashier's hand, so the count is wrong. Sell it and ask for a recount.
+        let price = stock::last_cost(db, &p.id)?;
+        take(&stock::batch_id(db, &p.id, "", "", price)?, need, price)?;
+        db.execute("UPDATE product SET recount = 1 WHERE id = ?1", [&p.id])?;
+    }
+    Ok(cost)
+}
+
+pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
+    let mut r = db
+        .query_row(
+            "SELECT s.id, s.number, s.at, s.gross, s.discount, s.total, p.method, p.given, p.amount,
+                    (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id)
+             FROM sale s JOIN payment p ON p.sale_id = s.id WHERE s.id = ?1",
+            [id],
+            |r| {
+                Ok(Receipt {
+                    id: r.get(0)?,
+                    number: number_text(r.get(1)?),
+                    at: r.get(2)?,
+                    lines: vec![],
+                    gross: r.get(3)?,
+                    discount: r.get(4)?,
+                    total: r.get(5)?,
+                    method: r.get(6)?,
+                    given: r.get(7)?,
+                    change: r.get::<_, i64>(7)? - r.get::<_, i64>(8)?,
+                    refunded: r.get(9)?,
+                })
+            },
+        )
+        .optional()?
+        .ok_or_else(|| Error::new("no_receipt"))?;
+    r.lines = db
+        .prepare_cached(
+            "SELECT l.id, l.name, l.unit, l.qty, l.price, l.net,
+                    (SELECT coalesce(sum(qty), 0) FROM refund_line WHERE sale_line_id = l.id)
+             FROM sale_line l WHERE sale_id = ?1 ORDER BY pos",
+        )?
+        .query_map([id], |r| {
+            Ok(ReceiptLine { id: r.get(0)?, name: r.get(1)?, unit: r.get(2)?, qty: r.get(3)?, price: r.get(4)?, net: r.get(5)?, returned: r.get(6)? })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(r)
+}
+
+impl App {
+    pub fn sale_quote(&self, cart: Cart) -> Result<Quote> {
+        quote(&self.db, &cart, self.today()?)
+    }
+
+    /// Everything happens or nothing does. Sending the same `id` again returns the first receipt,
+    /// so a double click or a retry never charges twice.
+    pub fn sale_complete(&mut self, id: &str, cart: Cart, pay: Pay) -> Result<Receipt> {
+        if self.db.query_row("SELECT 1 FROM sale WHERE id = ?1", [id], |_| Ok(())).optional()?.is_some() {
+            return receipt(&self.db, id);
+        }
+        if uuid::Uuid::parse_str(id).is_err() || cart.lines.is_empty() {
+            return Err(Error::new("bad_request"));
+        }
+        let (now, today) = (self.now(), self.today()?);
+        let q = quote(&self.db, &cart, today)?;
+        if q.owner_needed {
+            self.require_owner()?;
+        }
+        let given = match pay.method.as_str() {
+            "cash" if pay.given < q.total => return Err(Error::about("not_enough", q.total - pay.given)),
+            "cash" => pay.given,
+            "mobile" if pay.reference.trim().len() < 6 => return Err(Error::new("reference_needed")),
+            "mobile" | "card" => q.total,
+            _ => return Err(Error::new("bad_request")),
+        };
+        let tx = self.db.transaction()?;
+        let number: i64 = tx.query_row("SELECT coalesce(max(number), 0) + 1 FROM sale", [], |r| r.get(0))?;
+        tx.execute("INSERT INTO sale VALUES (?1, ?2, ?3, ?4, ?5, ?6)", (id, number, now, q.gross, q.discount, q.total))?;
+        let nets = share(&q.lines.iter().map(|l| l.sum).collect::<Vec<_>>(), q.total);
+        for (pos, (line, net)) in q.lines.iter().zip(nets).enumerate() {
+            let line_id = new_id();
+            let cost = take_stock(&tx, line, &line_id, now, today)?;
+            let (p, u) = (&line.product, &line.product.units[line.unit]);
+            tx.execute(
+                "INSERT INTO sale_line VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                (&line_id, id, pos as i64, &p.id, format!("{} {}", p.name, p.strength).trim(), &u.name, u.size, line.qty, u.price, net, cost),
+            )?;
+        }
+        tx.execute("INSERT INTO payment VALUES (?1, ?2, ?3, ?4, ?5, ?6)", (new_id(), id, &pay.method, q.total, given, pay.reference.trim()))?;
+        if q.owner_needed {
+            audit(&tx, now, "large_discount", &format!("{} {}", number_text(number), q.discount))?;
+        }
+        let done = receipt(&tx, id)?;
+        tx.commit()?;
+        Ok(done)
+    }
+
+    pub fn hold(&mut self, cart: Cart) -> Result<()> {
+        if cart.lines.is_empty() {
+            return Err(Error::new("bad_request"));
+        }
+        self.db.execute("INSERT INTO held_sale VALUES (?1, ?2, ?3)", (new_id(), self.now(), serde_json::to_string(&cart)?))?;
+        Ok(())
+    }
+
+    pub fn held(&self) -> Result<Vec<Held>> {
+        let rows: Vec<(String, i64, String)> = self
+            .db
+            .prepare_cached("SELECT id, at, body FROM held_sale ORDER BY at DESC, id DESC")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        rows.into_iter().map(|(id, at, body)| Ok(Held { id, at, cart: serde_json::from_str(&body)? })).collect()
+    }
+
+    /// Brings a held sale back and removes it from the list.
+    pub fn resume(&mut self, id: &str) -> Result<Cart> {
+        let tx = self.db.transaction()?;
+        let body: Option<String> = tx.query_row("DELETE FROM held_sale WHERE id = ?1 RETURNING body", [id], |r| r.get(0)).optional()?;
+        tx.commit()?;
+        Ok(serde_json::from_str(&body.ok_or_else(|| Error::new("no_receipt"))?)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discount_shares_add_up() {
+        assert_eq!(share(&[100, 100, 100], 200), [66, 67, 67]);
+        assert_eq!(share(&[3000, 6300, 12000], 18105).iter().sum::<i64>(), 18105);
+        assert_eq!(share(&[0, 0], 0), [0, 0]);
+    }
+}

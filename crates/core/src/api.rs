@@ -1,0 +1,58 @@
+//! One door into the core. The desktop app and the test server both call `App::call`.
+use crate::{App, Error, Result};
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
+
+fn arg<T: DeserializeOwned>(args: &Value, name: &str) -> Result<T> {
+    serde_json::from_value(args.get(name).cloned().unwrap_or(Value::Null)).map_err(|e| Error::about("bad_request", format!("{name}: {e}")))
+}
+
+fn out<T: Serialize>(value: T) -> Result<Value> {
+    Ok(serde_json::to_value(value)?)
+}
+
+impl App {
+    /// Keep in step with `Api` in apps/client/src/lib/core.ts.
+    pub fn call(&mut self, name: &str, a: &Value) -> Result<Value> {
+        let text = |n: &str| arg::<String>(a, n);
+        match name {
+            "status" => out(self.status()?),
+            "setup" => out(self.setup(arg(a, "input")?)?),
+            "save_shop" => out(self.save_shop(arg(a, "shop")?)?),
+            "owner_unlock" => out(self.owner_unlock(&text("pin")?)?),
+            "owner_confirm" => out(self.require_owner()?),
+            "owner_lock" => {
+                self.owner_lock();
+                out(())
+            }
+            "owner_recover" => out(self.owner_recover(&text("code")?, &text("pin")?)?),
+            "owner_change_pin" => out(self.owner_change_pin(&text("pin")?)?),
+            "search" => out(self.search(&text("query")?, arg(a, "limit")?)?),
+            "scan" => out(self.scan(&text("code")?)?),
+            "product" => out(self.product(&text("id")?)?),
+            "save_product" => out(self.save_product(arg(a, "input")?)?),
+            "sale_quote" => out(self.sale_quote(arg(a, "cart")?)?),
+            "sale_complete" => out(self.sale_complete(&text("id")?, arg(a, "cart")?, arg(a, "pay")?)?),
+            "hold" => out(self.hold(arg(a, "cart")?)?),
+            "held" => out(self.held()?),
+            "resume" => out(self.resume(&text("id")?)?),
+            "receipts" => out(self.receipts(&text("query")?)?),
+            "refund" => out(self.refund(arg(a, "input")?)?),
+            "stock_list" => out(self.stock_list(&text("query")?)?),
+            "stock_detail" => out(self.stock_detail(&text("id")?)?),
+            "count_compare" => out(self.count_compare(arg(a, "lines")?)?),
+            "count_apply" => out(self.count_apply(arg(a, "lines")?, &text("reason")?)?),
+            "delivery_count" => out(self.delivery_count(arg(a, "input")?)?),
+            "deliveries" => out(self.deliveries()?),
+            "delivery_recount" => out(self.delivery_recount(&text("id")?)?),
+            "delivery_approve" => out(self.delivery_approve(arg(a, "input")?)?),
+            "cash_check" => out(self.cash_check()?),
+            "day_close" => out(self.day_close(arg(a, "counted")?, arg(a, "leave")?, &text("note")?)?),
+            "report_today" => out(self.report_today()?),
+            "backups" => out(self.backups()?),
+            "backup_now" => out(self.backup_now()?),
+            "restore" => out(self.restore(&text("name")?)?),
+            _ => Err(Error::about("bad_request", name)),
+        }
+    }
+}

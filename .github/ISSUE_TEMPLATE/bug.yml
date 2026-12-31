@@ -1,0 +1,20 @@
+name: Something is broken
+description: The app does something wrong
+labels: [bug]
+body:
+  - type: dropdown
+    id: version
+    attributes: { label: Version, options: ["1.6", "1.5 or older", "2.0 (in development)"] }
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes: { label: Computer, options: [Windows, Mac, Linux] }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: What did you do?, description: "Step by step. Please remove customer names from pictures.", placeholder: "1. I scanned…" }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: "What happened, and what should have happened?" }
+    validations: { required: true }

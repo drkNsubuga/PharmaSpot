@@ -1,0 +1,72 @@
+//! Random shop days. Whatever people do, money and stock must add up.
+mod common;
+use common::*;
+use proptest::prelude::*;
+use serde_json::json;
+
+#[derive(Debug, Clone)]
+enum Act {
+    Sell { product: usize, unit: usize, qty: i64, percent: i64, retry: bool },
+    Receive { product: usize, boxes: i64, month: i64 },
+    Refund { pick: usize, qty: i64, shelf: bool },
+    Count { product: usize, qty: i64 },
+    Wait { days: i64 },
+}
+
+fn act() -> impl Strategy<Value = Act> {
+    prop_oneof![
+        5 => (0..3_usize, 0..3_usize, 1..15_i64, 0..=30_i64, any::<bool>())
+            .prop_map(|(product, unit, qty, percent, retry)| Act::Sell { product, unit, qty, percent, retry }),
+        2 => (0..3_usize, 1..4_i64, 1..=12_i64).prop_map(|(product, boxes, month)| Act::Receive { product, boxes, month }),
+        2 => (any::<usize>(), 1..6_i64, any::<bool>()).prop_map(|(pick, qty, shelf)| Act::Refund { pick, qty, shelf }),
+        1 => (0..3_usize, 0..400_i64).prop_map(|(product, qty)| Act::Count { product, qty }),
+        1 => (1..40_i64).prop_map(|days| Act::Wait { days }),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 48, ..ProptestConfig::default() })]
+    #[test]
+    fn money_and_stock_always_add_up(acts in prop::collection::vec(act(), 1..40)) {
+        let mut s = Shop::new();
+        let products = [s.product("Aspirin", "75 mg"), s.product("Zinc", "20 mg"), s.product_with("Morphine", "10 mg", "block")];
+        for a in acts {
+            match a {
+                Act::Sell { product, unit, qty, percent, retry } => {
+                    if percent > 10 { s.owner(); }
+                    let mut c = cart(&[(&products[product], unit, qty), (&products[(product + 1) % 3], 0, 1)]);
+                    c["percent"] = json!(percent);
+                    let args = json!({"id": id(), "cart": c, "pay": cash(10_000_000)});
+                    let first = s.app.call("sale_complete", &args);
+                    if retry && first.is_ok() { prop_assert_eq!(first, s.app.call("sale_complete", &args)); }
+                }
+                Act::Receive { product, boxes, month } => s.receive(&products[product], "B", &format!("{month:02}/2028"), boxes, 5000 + month * 37),
+                Act::Refund { pick, qty, shelf } => {
+                    let all = s.ok("receipts", json!({"query": ""}));
+                    let all = all.as_array().unwrap();
+                    if !all.is_empty() {
+                        let r = &all[pick % all.len()];
+                        s.owner();
+                        let _ = s.app.call("refund", &json!({"input": {"sale_id": r["id"], "reason": "wrong_item", "to_shelf": shelf, "lines": [{"line_id": r["lines"][0]["id"], "qty": qty}]}}));
+                    }
+                }
+                Act::Count { product, qty } => {
+                    s.owner();
+                    s.ok("count_apply", json!({"lines": [{"product_id": products[product], "qty": qty}], "reason": "Random"}));
+                    let total: i64 = s.app.count(&format!("SELECT coalesce(sum(qty), 0) FROM batch WHERE product_id = '{}'", products[product])).unwrap();
+                    prop_assert_eq!(total, qty);
+                }
+                Act::Wait { days } => s.wait(days * DAY),
+            }
+        }
+        let zero = |sql: &str| s.app.count(sql).unwrap();
+        prop_assert_eq!(zero("SELECT count(*) FROM batch b WHERE qty <> (SELECT coalesce(sum(qty), 0) FROM stock_movement WHERE batch_id = b.id)"), 0, "stock equals its movements");
+        prop_assert_eq!(zero("SELECT count(*) FROM sale s WHERE total <> (SELECT sum(net) FROM sale_line WHERE sale_id = s.id)"), 0, "lines add up to the total");
+        prop_assert_eq!(zero("SELECT count(*) FROM sale s WHERE total <> (SELECT sum(amount) FROM payment WHERE sale_id = s.id)"), 0, "every sale is paid");
+        prop_assert_eq!(zero("SELECT count(*) FROM sale s WHERE total < (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id)"), 0, "never refund more than was paid");
+        prop_assert_eq!(zero("SELECT count(*) FROM sale_line l WHERE qty < (SELECT coalesce(sum(qty), 0) FROM refund_line WHERE sale_line_id = l.id)"), 0, "never return more than was sold");
+        prop_assert_eq!(zero("SELECT count(*) FROM sale_line l WHERE qty * unit_size <> (SELECT -sum(qty) FROM stock_movement WHERE ref = l.id AND kind = 'sale')"), 0, "every sale left the shelf");
+        let block = &products[2];
+        prop_assert_eq!(zero(&format!("SELECT count(*) FROM batch WHERE qty < 0 AND product_id = '{block}'")), 0, "controlled medicine never goes below zero");
+    }
+}

@@ -1,68 +1,18 @@
-# Contributing to PharmaSpot
+# Contributing
 
-Thank you for considering contributing to PharmaSpot! We welcome your help and appreciate your interest in improving this project.
+Thank you for helping. Reports from real pharmacies are worth the most.
 
-## Getting Started
+## Reports and ideas
 
-- Make sure you have a [GitHub account](https://github.com/signup).
-- Fork the repository on GitHub.
+Search the [issues](https://github.com/drkNsubuga/PharmaSpot/issues) first, then open one. Say whether you use 1.x or 2.0. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 
-## Issues
+## Code
 
-Before contributing, check the [issue tracker](https://github.com/drkNsubuga/PharmaSpot/issues) for existing issues. If your issue or feature request is not already documented, feel free to open a new issue.
+**Ask in an issue before you start.** Outside code needs a signed contributor agreement, because the same core will also be used in paid modules. That agreement is not ready yet, so we cannot merge outside code today. We will announce it in [Discussions](https://github.com/drkNsubuga/PharmaSpot/discussions).
 
-## Development Setup
+1. Read [AGENTS.md](AGENTS.md). Its rules are strict, above all: never copy anything from 1.x.
+2. In `apps/client`, run `npm install`, then `npm run check`. It must pass before and after your change. The screen tests need Google Chrome.
+3. Add a test that fails without your change.
+4. Open a pull request against `main`. Fixes for 1.x go to the `1.x` branch, which takes security fixes only.
 
-1. Clone your fork of the repository:
-   ```bash
-   git clone (https://github.com/drkNsubuga/PharmaSpot.git
-   cd PharmaSpot
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Make sure the tests pass:
-   ```bash
-   npm test
-   ```
-
-## Pull Requests
-
-1. Create a new branch for your contribution:
-   ```bash
-   git checkout -b feature/your-feature
-   ```
-
-2. Make your changes and test thoroughly.
-
-3. Commit your changes with a descriptive commit message:
-   ```bash
-   git commit -m "Add your descriptive message here"
-   ```
-
-4. Push your changes to your fork:
-   ```bash
-   git push origin feature/your-feature
-   ```
-
-5. Open a pull request against the `main` branch of the original repository.
-
-## Coding Guidelines
-
-- Follow the existing code style and conventions used in the project.
-- Write clear and concise code with comments where necessary.
-- Write meaningful commit messages and PR titles.
-
-## License
-
-By contributing to this project, you agree that your contributions will be licensed under the project's [LICENSE](./LICENSE).
-
-## Code of Conduct
-
-Please review and adhere to our [Code of Conduct](./CODE_OF_CONDUCT.md).
-
-Thank you for your contribution!
-```
+Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).

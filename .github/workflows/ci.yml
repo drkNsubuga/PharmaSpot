@@ -1,0 +1,103 @@
+# Every rule, every screen, and the real app installed on Windows, Mac and Linux.
+# release.yml runs this too, and publishes the installers that passed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  core:
+    name: Core rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --check
+      - run: cargo clippy --locked -p pharmaspot-core -p pharmaspot-devserver --all-targets -- -D warnings
+      - run: cargo test --locked -p pharmaspot-core
+      - name: The generated types are committed
+        run: git diff --exit-code -- apps/client/src/lib/bindings
+
+  screens:
+    name: Screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@v7
+        with: { node-version: "24", cache: npm, cache-dependency-path: apps/client/package-lock.json }
+      - run: npm ci
+        working-directory: apps/client
+      - run: npm run types && npm run build
+        working-directory: apps/client
+      - run: cargo build --locked -p pharmaspot-devserver
+      - run: npx playwright test
+        working-directory: apps/client
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: failed-screens, path: apps/client/test-results, retention-days: 7 }
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    strategy:
+      # One failing system must not hide the results of the others.
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, bundles: nsis }
+          - { name: Mac, os: macos-latest, bundles: dmg, target: --target universal-apple-darwin }
+          # The oldest Ubuntu, so the app also starts on older systems.
+          - { name: Linux, os: ubuntu-22.04, bundles: "deb,rpm" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev patchelf rpm xvfb
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@v7
+        with: { node-version: "24", cache: npm, cache-dependency-path: apps/client/package-lock.json }
+      - run: npm ci
+        working-directory: apps/client
+      - name: Build the installer
+        run: npm run tauri build -- --bundles ${{ matrix.bundles }} ${{ matrix.target }}
+        working-directory: apps/client
+      - if: runner.os == 'Linux'
+        run: cargo clippy --locked -p pharmaspot -- -D warnings
+      - name: Collect the installers
+        run: |
+          mkdir installers
+          find target -path '*/release/bundle/*' -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} installers/ \;
+          ls -l installers
+      - uses: actions/upload-artifact@v7
+        with: { name: "installer-${{ matrix.name }}", path: installers, if-no-files-found: error, retention-days: 7 }
+      - name: Install it and use it
+        run: bash scripts/try-installer.sh installers
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "screenshot-${{ matrix.name }}", path: screenshots, retention-days: 7 }
