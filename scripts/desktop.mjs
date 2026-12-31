@@ -12,7 +12,9 @@ const folder = mkdtempSync(join(tmpdir(), 'pharmaspot-desktop-'));
 const port = 9341;
 
 async function open() {
-	const env = { ...process.env, PHARMASPOT_FOLDER: folder, WEBVIEW2_USER_DATA_FOLDER: join(folder, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` };
+	const env = { ...process.env, PHARMASPOT_FOLDER: folder };
+	// WebView2 ignores these for administrators, which CI is. There, try-installer.sh sets a policy instead.
+	if (!process.env.CI) Object.assign(env, { WEBVIEW2_USER_DATA_FOLDER: join(folder, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` });
 	const start = Date.now();
 	const app = spawn(exe, { env, stdio: 'ignore' });
 	let ended;

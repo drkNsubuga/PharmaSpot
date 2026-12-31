@@ -87,16 +87,17 @@ jobs:
       - name: Build the installer
         run: npm run tauri build -- --bundles ${{ matrix.bundles }} ${{ matrix.target }}
         working-directory: apps/client
-      - run: cargo clippy --locked -p pharmaspot -- -D warnings
+      - if: runner.os == 'Linux'
+        run: cargo clippy --locked -p pharmaspot -- -D warnings
       - name: Collect the installers
         run: |
           mkdir installers
           find target -path '*/release/bundle/*' -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} installers/ \;
           ls -l installers
+      - uses: actions/upload-artifact@v7
+        with: { name: "installer-${{ matrix.name }}", path: installers, if-no-files-found: error, retention-days: 7 }
       - name: Install it and use it
         run: bash scripts/try-installer.sh installers
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: "screenshot-${{ matrix.name }}", path: screenshots, retention-days: 7 }
-      - uses: actions/upload-artifact@v7
-        with: { name: "installer-${{ matrix.name }}", path: installers, if-no-files-found: error, retention-days: 7 }

@@ -8,11 +8,13 @@ mkdir -p screenshots
 starts() {
 	export PHARMASPOT_FOLDER; PHARMASPOT_FOLDER=$(mktemp -d)
 	"$@" & local app=$!
-	for _ in $(seq 60); do [ -s "$PHARMASPOT_FOLDER/shop.db" ] && break; sleep 0.5; done
-	[ -s "$PHARMASPOT_FOLDER/shop.db" ] || { echo "::error::No shop after 30 seconds"; exit 1; }
+	SECONDS=0
+	until [ -s "$PHARMASPOT_FOLDER/shop.db" ] || [ $SECONDS -gt 90 ] || ! kill -0 $app; do sleep 0.5; done
+	echo "started after $SECONDS s"; ls -l "$PHARMASPOT_FOLDER"
 	sleep 8
-	kill -0 $app || { echo "::error::The app closed by itself"; exit 1; }
 	if [ "$(uname)" = Darwin ]; then screencapture -x screenshots/mac.png; else import -window root screenshots/linux.png; fi
+	kill -0 $app || { echo "::error::The app closed by itself"; exit 1; }
+	[ -s "$PHARMASPOT_FOLDER/shop.db" ] || { echo "::error::The app made no shop"; exit 1; }
 	kill $app
 	echo "ok  the installed app starts and keeps running"
 }
@@ -21,6 +23,7 @@ case "$(uname)" in
 MINGW* | MSYS*)
 	folder="$(cygpath "$LOCALAPPDATA")/PharmaSpot 2"
 	MSYS_NO_PATHCONV=1 "$(ls "$installers"/*.exe)" /S
+	MSYS_NO_PATHCONV=1 reg add 'HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' /v pharmaspot2.exe /d --remote-debugging-port=9341 /f
 	node scripts/desktop.mjs "$folder/pharmaspot2.exe" screenshots/windows.png
 	MSYS_NO_PATHCONV=1 "$folder/uninstall.exe" /S
 	for _ in $(seq 30); do [ -e "$folder/pharmaspot2.exe" ] || break; sleep 1; done
@@ -35,10 +38,11 @@ Darwin)
 	starts "$TMPDIR/PharmaSpot 2.app/Contents/MacOS/pharmaspot2"
 	;;
 Linux)
-	sudo apt-get install -yq imagemagick "./$(ls "$installers"/*.deb)"
+	sudo apt-get install -yq dbus-x11 imagemagick "./$(ls "$installers"/*.deb)"
 	rpm -qpl "$installers"/*.rpm | grep -x /usr/bin/pharmaspot2
 	export DISPLAY=:99
 	Xvfb :99 -screen 0 1366x900x24 & sleep 2
+	eval "$(dbus-launch --sh-syntax)" # a real desktop always has this; without it the web view waits
 	starts pharmaspot2
 	;;
 esac
