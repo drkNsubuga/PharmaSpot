@@ -17,7 +17,7 @@
 	const start = untrack(() => (product.units[1] && batch.qty % product.units[1].size === 0 ? 1 : 0));
 	let unit = $state(start);
 	let qty = $state(untrack(() => batch.qty / product.units[start].size));
-	let reason = $state<string | null>(untrack(() => (batch.expired ? 'expired' : null)));
+	let reason = $state<string | null>(untrack(() => (batch.recalled ? 'recalled' : batch.expired ? 'expired' : null)));
 	const size = $derived(product.units[unit].size);
 	const most = $derived(Math.floor(batch.qty / size));
 

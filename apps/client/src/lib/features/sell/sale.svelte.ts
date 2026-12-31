@@ -143,6 +143,11 @@ class CurrentSale {
 		}
 		this.focus();
 		const name = fullName(p);
+		if (p.recalled_stock && p.stock <= 0) {
+			sound('look');
+			this.message = { tone: 'bad', title: t('cannot_sell', { name }), text: t('recalled_help', { batch: ltr(p.recalled_batches) }), action: t('details'), run: () => goto(`/more/recall?product=${p.id}&batch=${encodeURIComponent(p.recalled_batches.split(', ')[0])}`) };
+			return;
+		}
 		if (p.alert === 'expired') {
 			sound('look');
 			this.message = { tone: 'bad', title: t('cannot_sell', { name }), text: t('expired_help', { shelf: ltr(p.shelf || '–') }) };
@@ -166,7 +171,9 @@ class CurrentSale {
 		this.message =
 			p.stock <= 0
 				? { tone: 'warn', title: t('added', { name }), text: t('zero_help'), ...undo }
-				: { tone: 'good', title: t('added', { name }), text: p.batch ? t('take_batch', { batch: ltr(p.batch), expires: month(p.expires), shelf: ltr(p.shelf || '–') }) : '', ...undo };
+				: p.recalled_stock
+					? { tone: 'warn', title: t('added', { name }), text: t('recalled_other', { good: ltr(p.batch), bad: ltr(p.recalled_batches) }), ...undo }
+					: { tone: 'good', title: t('added', { name }), text: p.batch ? t('take_batch', { batch: ltr(p.batch), expires: month(p.expires), shelf: ltr(p.shelf || '–') }) : '', ...undo };
 	}
 
 	async restore(lines: CartLine[]) {

@@ -1,7 +1,7 @@
 /** The real languages on every page. The made-up ones in layout.test.ts find layout mistakes; these find forgotten texts. */
 import { test, expect, type Till } from './till.ts';
 
-const PAGES = ['/', '/stock', '/stock/product', '/stock/count', '/receive', '/refund', '/reports', '/more', '/more/cash', '/more/settings', '/more/receipt', '/more/backup', '/more/move', '/more/help', '/more/help/licences', '/more/drawer', '/more/cash/waiting'];
+const PAGES = ['/', '/stock', '/stock/product', '/stock/count', '/receive', '/refund', '/reports', '/more', '/more/cash', '/more/settings', '/more/receipt', '/more/backup', '/more/move', '/more/help', '/more/help/licences', '/more/drawer', '/more/cash/waiting', '/more/recall'];
 const OWNER = ['/reports', '/more/settings', '/more/receipt', '/more/cash/waiting'];
 
 /**

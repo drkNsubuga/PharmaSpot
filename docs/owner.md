@@ -11,6 +11,7 @@ There are no passwords for staff. Selling is open to everyone, and the owner's P
 | Add a product | Change a product or its price |
 | Count a shelf | Correct the stock after a count |
 | Count a delivery | See costs and approve a delivery |
+| [Recall a batch](recall.md) | Allow a recalled batch again |
 | Count the drawer, and send the count | Compare with sales and close the day |
 | Make a backup | Restore a backup, or choose a second place for copies |
 | | Throw medicine away |

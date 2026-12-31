@@ -17,6 +17,8 @@ Your data is saved after every step. Restarting PharmaSpot never loses a complet
 | **The copy could not be made** | The disk may be full. Make space, then try again under **More**, **Backups**. |
 | **This file is damaged or is not a PharmaSpot backup** | Choose another copy. Your shop has not changed. |
 | **This shop was opened with a newer PharmaSpot** | Update PharmaSpot on this computer. |
+| **… a batch is recalled, and not enough is left of the good ones** | Sell less, or another medicine. Do not take the recalled batch. See [Recall a batch](recall.md). |
+| **… is recalled. Do not accept it** | Give the boxes back to the supplier. |
 | **The browser did not open** | Type the address on the screen into your browser yourself. |
 | **PharmaSpot cannot open your shop** | Restart the computer. If it stays, send us the line on the screen. |
 | **… has no price yet** | The owner sets a price: open the product under **Stock** and choose **Edit**. |

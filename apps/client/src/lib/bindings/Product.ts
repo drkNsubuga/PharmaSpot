@@ -11,11 +11,15 @@ stock: number,
  */
 expired_stock: number, 
 /**
+ * Base units of recalled batches that are still in the shop, and the numbers of those batches.
+ */
+recalled_stock: number, recalled_batches: string, 
+/**
  * The batch to take first, and when it expires.
  */
 batch: string, expires: string, 
 /**
- * "", "soon", "low", "zero", "recount" or "expired".
+ * "", "soon", "low", "zero", "recount", "expired" or "recalled".
  */
 alert: string, months_left: number | null, 
 /**

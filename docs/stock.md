@@ -12,6 +12,7 @@ Choose a product to see its batches and everything that changed its stock: deliv
 
 | Label | Meaning | What to do |
 |---|---|---|
+| **Recalled** | A batch may not be sold any more. | Take it off the shelf now. See [Recall a batch](recall.md). |
 | **Expired** | Everything left is out of date. | Take it off the shelf. It cannot be sold. |
 | **Expires in …** | The next batch expires within two months. | Move it to the front. |
 | **Low stock** | Less is left than you want to keep. | Order more. |

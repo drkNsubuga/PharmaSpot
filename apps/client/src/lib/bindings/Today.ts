@@ -35,7 +35,11 @@ week: Array<Day>, deliveries_waiting: number,
 /**
  * Everything with an alert, except expired products: those are in `expired`.
  */
-attention: Array<Product>, best: Array<Best>, expired: Array<Expired>, shelf: Shelf | null, 
+attention: Array<Product>, best: Array<Best>, expired: Array<Expired>, 
+/**
+ * Recalled and still in the shop.
+ */
+recalled: Array<Product>, shelf: Shelf | null, 
 /**
  * This month: what was sold in the last two months before it expired.
  */

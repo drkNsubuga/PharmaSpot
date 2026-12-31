@@ -34,10 +34,11 @@
 	let message = $state('');
 	let panel = $state<HTMLElement>();
 
-	const filters = ['expired', 'soon', 'zero', 'low', 'recount'] as const;
+	/** "Recalled" is only there when it is needed, and then it comes first. */
+	const filters = ['recalled', 'expired', 'soon', 'zero', 'low', 'recount'] as const;
 	const gone = $derived(!!detail && retired.some((p) => p.id === detail!.product.id));
 	const shown = $derived(filter === 'retired' ? retired : filter === 'new' ? list.filter((p) => p.unchecked) : filter === 'all' ? list : list.filter((p) => p.alert === filter));
-	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string]), ...(list.some((p) => p.unchecked) ? [['new', t('filter_new', { count: list.filter((p) => p.unchecked).length })] as [string, string]] : []), ...(retired.length ? [['retired', t('filter_retired', { count: retired.length })] as [string, string]] : [])]);
+	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.filter((f) => f !== 'recalled' || list.some((p) => p.alert === f)).map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string]), ...(list.some((p) => p.unchecked) ? [['new', t('filter_new', { count: list.filter((p) => p.unchecked).length })] as [string, string]] : []), ...(retired.length ? [['retired', t('filter_retired', { count: retired.length })] as [string, string]] : [])]);
 
 	const load = async () => {
 		list = (await attempt(() => call('stock_list', { query }))) ?? [];
@@ -90,7 +91,7 @@
 				{#each shown as p (p.id)}
 					<tr class={detail?.product.id === p.id ? 'bg-soft' : ''}>
 						<th scope="row"><button type="button" aria-pressed={detail?.product.id === p.id} onclick={() => open(p)} class="-ms-2.5 flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-[0.625rem] px-2.5 text-start"><b>{fullName(p)}</b> {formName(p.form)} <Tag product={p} /></button></th>
-						<td data-label={t('in_stock')}>{#if p.expired_stock}<span>{t('stock_to_sell', { amount: packs(p, p.stock) })}<b class="block text-bad">{t('stock_expired', { amount: packs(p, p.expired_stock) })}</b></span>{:else}{packs(p, p.stock)}{/if}</td><td data-label={t('next_expiry')}>{month(p.expires)}</td><td data-label={t('shelf')}>{ltr(p.shelf || '–')}</td>
+						<td data-label={t('in_stock')}>{#if p.expired_stock || p.recalled_stock}<span>{t('stock_to_sell', { amount: packs(p, p.stock) })}{#if p.recalled_stock}<b class="block text-bad">{t('stock_recalled', { amount: packs(p, p.recalled_stock) })}</b>{/if}{#if p.expired_stock}<b class="block text-bad">{t('stock_expired', { amount: packs(p, p.expired_stock) })}</b>{/if}</span>{:else}{packs(p, p.stock)}{/if}</td><td data-label={t('next_expiry')}>{month(p.expires)}</td><td data-label={t('shelf')}>{ltr(p.shelf || '–')}</td>
 					</tr>
 				{/each}
 			</tbody>
@@ -105,12 +106,12 @@
 				<div><h2 class="text-[1.375rem]">{fullName(p)}</h2><span class="text-muted">{[formName(p.form), `${t('shelf')} ${ltr(p.shelf || '–')}`].filter(Boolean).join(', ')}</span></div>
 				{#if p.unchecked && !gone}<div class="note flex flex-col gap-3 bg-soft"><span>{t('price_new')} {#each p.units as u (u.name)}<b class="block tabular-nums">{t('price_each', { price: money(u.price), unit: unitLow(u.name) })}</b>{/each}</span><Button onclick={() => priceRight([p.id])}>{t('price_right')}</Button></div>{/if}
 				{#if gone}<div class="note bg-soft">{t('retired_note')}</div>
-				{:else if p.alert}<div class="note {p.alert === 'expired' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{t(`advice_${p.alert}` as Key)}</div>{/if}
+				{:else if p.alert}<div class="note {['expired', 'recalled'].includes(p.alert) ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{t(`advice_${p.alert}` as Key)}</div>{/if}
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('batches')}</h3>
-					{#each detail.batches as b (b.id)}<div class="flex gap-3 border-b border-line py-2"><b class="flex-1">{b.code ? ltr(b.code) : t('batch_unknown')}</b><span class="flex-1 {b.expired ? 'font-bold text-bad' : ''}">{month(b.expires)}</span><span class="flex-1 text-end">{packs(p, b.qty)}</span></div>
+					{#each detail.batches as b (b.id)}<div class="flex gap-3 border-b border-line py-2"><b class="flex-1 {b.recalled ? 'text-bad' : ''}">{b.code ? ltr(b.code) : t('batch_unknown')}{#if b.recalled}<a href="/more/recall?product={p.id}&batch={encodeURIComponent(b.code)}" class="block text-sm underline underline-offset-4">{t('recalled')}</a>{/if}</b><span class="flex-1 {b.expired ? 'font-bold text-bad' : ''}">{month(b.expires)}</span><span class="flex-1 text-end">{packs(p, b.qty)}</span></div>
 						{#if throwing === b.id}<ThrowAway product={p} batch={b} close={() => (throwing = '')} done={async () => { await load(); await open(p, false); }} />
 						{:else if correcting === b.id}<CorrectBatch batch={b} close={() => (correcting = '')} done={async () => { await load(); await open(p, false); }} />
-						{:else if b.qty > 0}<div class="flex flex-wrap justify-end gap-1"><Button kind="quiet" aria-label={t('batch_correct_title', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => { correcting = b.id; throwing = ''; }}>{t('batch_correct')}</Button><Button kind={b.expired ? 'plain' : 'quiet'} class="self-end" aria-label={t('throw_batch', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => { throwing = b.id; correcting = ''; }}>{t('throw_away')}…</Button></div>{/if}{:else}<p class="text-muted">{t('no_batches')}</p>{/each}
+						{:else if b.qty > 0}<div class="flex flex-wrap justify-end gap-1"><Button kind="quiet" aria-label={t('batch_correct_title', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => { correcting = b.id; throwing = ''; }}>{t('batch_correct')}</Button><Button kind={b.expired || b.recalled ? 'plain' : 'quiet'} class="self-end" aria-label={t('throw_batch', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => { throwing = b.id; correcting = ''; }}>{t('throw_away')}…</Button></div>{/if}{:else}<p class="text-muted">{t('no_batches')}</p>{/each}
 				</section>
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('what_changed')}</h3>
 					{#each detail.movements as m, i (i)}<div class="flex gap-3 border-b border-line py-2"><span class="w-20 shrink-0 text-muted">{dayMonth(m.at)}</span><span class="flex-1">{t(`move_${m.kind}` as Key)}{m.note ? `: ${reasonName(m.note)}` : ''}</span><b class="text-end">{m.qty > 0 ? '+' : '−'}{packs(p, Math.abs(m.qty))}</b></div>{/each}
