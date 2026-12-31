@@ -8,8 +8,11 @@
 	import { onScan } from '#lib/scanner.ts';
 	import { amount, money, parseMoney } from '#lib/shop.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
+	import { sale } from '#lib/features/sell/sale.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
+	import FieldError from '#lib/ui/FieldError.svelte';
+	import MoneyField from '#lib/ui/MoneyField.svelte';
 	import Note from '#lib/ui/Note.svelte';
 	import Page from '#lib/ui/Page.svelte';
 
@@ -36,6 +39,8 @@
 		...(strips && f.stripPrice ? [{ name: 'Strip', size: Number(f.strip), price: parseMoney(f.stripPrice) ?? 0 }] : []),
 		...(f.boxPrice ? [{ name: 'Box', size: Number(f.box), price: parseMoney(f.boxPrice) ?? 0 }] : [])
 	]);
+	/** Said right at the box, before anybody tries to save. */
+	const boxWrong = $derived(f.box && f.boxPrice && Number(f.box) <= (units.length > 2 ? units[1].size : 1) ? t('box_too_small') : '');
 	const usual = $derived(units[Math.min(1, units.length - 1)]);
 	const each = (price: string, size: string) => {
 		const p = parseMoney(price);
@@ -48,6 +53,10 @@
 		const p = await attempt(() => asOwner(t('why_product'), () => call('save_product', { input })));
 		if (!p) return;
 		if (id) return goto(`/stock?id=${id}`);
+		if (page.url.searchParams.has('sale')) {
+			await sale.add(p); // the customer is still waiting
+			return goto('/');
+		}
 		saved = `${p.name} ${p.strength}`;
 		f = { ...blank(), form: f.form, strip: f.strip, code: '' };
 	}
@@ -67,9 +76,9 @@
 			<table class="rows">
 				<thead><tr><th scope="col">{t('sell_by')}</th><th scope="col">{t('contains')}</th><th scope="col">{t('price')}</th></tr></thead>
 				<tbody>
-					<tr><th scope="row"><b>{base}</b></th><td data-label={t('contains')}>1</td><td data-label={t('price')}><input class="field text-end font-bold" aria-label={t('price_of', { unit: base })} inputmode="decimal" bind:value={f.price} /></td></tr>
-					{#if strips}<tr><th scope="row"><b>{t('strip')}</b></th><td data-label={t('contains')}><input class="field w-24 text-end" aria-label={t('units_in', { unit: t('strip') })} inputmode="numeric" bind:value={f.strip} /></td><td data-label={t('price')}><input class="field text-end font-bold" aria-label={t('price_of', { unit: t('strip') })} inputmode="decimal" bind:value={f.stripPrice} /><span class="block text-end text-sm text-muted">{each(f.stripPrice, f.strip)}</span></td></tr>{/if}
-					<tr><th scope="row"><b>{t('box')}</b><span class="block text-sm text-muted">{t('optional')}</span></th><td data-label={t('contains')}><input class="field w-24 text-end" aria-label={t('units_in', { unit: t('box') })} inputmode="numeric" bind:value={f.box} /></td><td data-label={t('price')}><input class="field text-end font-bold" aria-label={t('price_of', { unit: t('box') })} inputmode="decimal" bind:value={f.boxPrice} /><span class="block text-end text-sm text-muted">{each(f.boxPrice, f.box)}</span></td></tr>
+					<tr><th scope="row"><b>{base}</b></th><td data-label={t('contains')}>1</td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: base })} bind:value={f.price} /></td></tr>
+					{#if strips}<tr><th scope="row"><b>{t('strip')}</b></th><td data-label={t('contains')}><input class="field w-24 text-end" aria-label={t('units_in', { unit: t('strip') })} inputmode="numeric" bind:value={f.strip} /></td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: t('strip') })} bind:value={f.stripPrice} /><span class="block text-end text-sm text-muted">{each(f.stripPrice, f.strip)}</span></td></tr>{/if}
+					<tr><th scope="row"><b>{t('box')}</b><span class="block text-sm text-muted">{t('optional')}</span></th><td data-label={t('contains')}><input class="field w-24 text-end" aria-label={t('units_in', { unit: t('box') })} inputmode="numeric" bind:value={f.box} aria-invalid={!!boxWrong} aria-describedby="box-wrong" /><FieldError id="box-wrong" text={boxWrong} /></td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: t('box') })} bind:value={f.boxPrice} /><span class="block text-end text-sm text-muted">{each(f.boxPrice, f.box)}</span></td></tr>
 				</tbody>
 			</table>
 		</div>
@@ -79,7 +88,7 @@
 		<div class="flex flex-1 flex-col gap-4 p-5 md:p-6">
 			<h2>{t('shelf_label')}</h2>
 			<div class="flex flex-col items-center gap-2 rounded-md border border-edge bg-white px-4 py-5 text-center text-[#14202e]"><b>{f.name ? ltr(`${f.name} ${f.strength}`) : t('medicine_name')}</b><span class="tracking-widest text-[#4b5a6d]">{ltr(f.code || '–')}</span><strong class="text-2xl">{money(usual.price)}</strong><span class="text-[#4b5a6d]">{t('per', { unit: usual.name.toLowerCase() })}</span></div>
-			<div class="mt-auto"><Button kind="main" type="submit" form="product" disabled={!f.name.trim() || !f.price} class="w-full">{t('save_product')}</Button></div>
+			<div class="mt-auto"><Button kind="main" type="submit" form="product" disabled={!f.name.trim() || !f.price || !!boxWrong} class="w-full">{t('save_product')}</Button></div>
 		</div>
 	{/snippet}
 </Page>

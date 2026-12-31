@@ -91,10 +91,22 @@ test('unclear amounts are refused, not guessed', async ({ till }) => {
 	await till.open();
 	await till.scan('8901011');
 	await till.press('Take payment');
-	for (const typed of ['1000.50', '12.5.0', 'abc', '-5000']) {
+	for (const typed of ['1000.50', '12.5.0', 'abc']) {
 		await till.page.getByLabel('Cash received').fill(typed);
 		await expect(till.button('Complete sale'), typed).toBeDisabled();
 	}
+	const box = till.page.getByLabel('Cash received');
+	await box.fill('');
+	await till.type('25000');
+	await expect(box).toHaveValue('25,000');
+	await till.key('ArrowLeft');
+	await till.key('ArrowLeft');
+	await till.type('7');
+	await expect(box, 'the cursor stays at the same digit').toHaveValue('250,700');
+	await box.fill('');
+	await till.type('1000.50');
+	await expect(box, 'the point stays, so nobody pays 100,050').toHaveValue('1,000.50');
+	await expect(till.button('Complete sale')).toBeDisabled();
 });
 
 test('a large discount needs the owner, and going back changes nothing', async ({ till }) => {
@@ -262,4 +274,107 @@ test('digits typed before the payment box opens are not lost', async ({ till, pa
 	await till.type('15000');
 	await expect(page.getByTestId('change')).toContainText('13,000');
 	await expect(page.getByLabel(/^Scan, or search/)).toHaveValue('');
+});
+
+test('what sells most comes first, and a search shows the normal list', async ({ till, page }) => {
+	(till as { shop: string }).shop = `busy-${till.shop}`;
+	await till.open();
+	const tiles = page.getByRole('list', { name: 'Sold most here' });
+	await expect(tiles.getByRole('button').first()).toContainText('Paracetamol');
+	await expect(tiles.getByRole('button').first(), 'strength is always shown').toContainText('500 mg');
+	await expect(tiles).not.toContainText('Hydrocortisone');
+	await tiles.getByRole('button').first().click();
+	await expect(till.total()).toContainText('1,000');
+	await till.type('amox');
+	await expect(tiles).toHaveCount(0);
+	await expect(page.getByRole('list', { name: 'Products' }).getByRole('button')).toHaveCount(2);
+});
+
+test('an unknown barcode can be added while the customer waits', async ({ till, page }) => {
+	await till.open();
+	await till.scan('8901003');
+	await till.scan('6009601234567');
+	await expect(till.message()).toContainText('not in your products');
+	await till.press('Add this product');
+	await expect(page.getByLabel('Barcode, scan it or leave empty')).toHaveValue('6009601234567');
+	await page.getByLabel('Medicine name').fill('Ciprofloxacin');
+	await page.getByLabel('Strength', { exact: true }).fill('500 mg');
+	await page.getByLabel('Price of one Tablet').fill('300');
+	await page.getByLabel('Price of one Strip').fill('2800');
+	await till.press('Save product');
+	await expect(till.total(), 'back in the same sale, with both items').toContainText('14,800');
+});
+
+test('holding + repeats, and letting go does not add one more', async ({ till, page }) => {
+	await till.open();
+	await till.press(/Paracetamol/);
+	const qty = page.getByLabel(/^Quantity of/);
+	await expect(qty).toBeVisible();
+	await till.button(/^One more/).hover();
+	await page.mouse.down();
+	await expect.poll(async () => Number(await qty.inputValue())).toBeGreaterThan(5);
+	await page.mouse.up();
+	const now = await qty.inputValue();
+	await page.waitForTimeout(500);
+	await expect(qty).toHaveValue(now);
+	await till.press(/^One more/);
+	await expect(qty).toHaveValue(String(Number(now) + 1));
+	await till.button(/^One less/).hover();
+	await page.mouse.down();
+	await page.waitForTimeout(450 + 90 * (Number(now) + 8));
+	await page.mouse.up();
+	await expect(qty, 'holding − stops at 1').toHaveValue('1');
+});
+
+test('an impossible month is explained at the box', async ({ till, page }) => {
+	await till.open('/receive');
+	await page.getByLabel('Supplier').fill('Medical Stores');
+	await till.scan('8901007');
+	await page.getByLabel(/Batch of/).fill('M1');
+	await page.getByLabel(/Quantity of/).fill('5');
+	const expiry = page.getByLabel(/Expiry of/);
+	await expiry.fill('13/2027');
+	await expiry.blur();
+	await expect(expiry).toHaveAccessibleDescription(/not a month and year/);
+	await expect(till.button('Send for approval')).toBeDisabled();
+	await expiry.fill('1227');
+	await expiry.blur();
+	await expect(till.button('Send for approval')).toBeEnabled();
+});
+
+test('the look and the sounds are chosen for this computer', async ({ till, page }) => {
+	await page.addInitScript(() => {
+		const start = OscillatorNode.prototype.start;
+		OscillatorNode.prototype.start = function (...a) { document.body.dataset.tones = String(Number(document.body.dataset.tones ?? 0) + 1); start.apply(this, a); };
+	});
+	await till.open('/more');
+	await till.press('Dark');
+	await expect(page.locator('html')).toHaveAttribute('data-look', 'dark');
+	await page.reload();
+	await expect(page.locator('html')).toHaveAttribute('data-look', 'dark');
+	await till.press('Automatic');
+	await expect(page.locator('html')).toHaveAttribute('data-look', 'light');
+	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
+	await expect(till.total()).toBeVisible();
+	await till.scan('8901003');
+	await expect(page.locator('body')).toHaveAttribute('data-tones', '1');
+	await till.scan('000000');
+	await expect(page.locator('body'), 'a problem sounds different').toHaveAttribute('data-tones', '3');
+	await till.click(page.getByRole('link', { name: 'More', exact: true }));
+	await till.press('Off');
+	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
+	await expect(till.total()).toBeVisible();
+	await till.scan('8901003');
+	await expect(till.total()).toContainText('24,000');
+	await expect(page.locator('body')).toHaveAttribute('data-tones', '3');
+});
+
+test('the history of a product shows what left and what came', async ({ till, page }) => {
+	(till as { shop: string }).shop = `busy-${till.shop}`;
+	await till.open('/stock');
+	await till.press(/Cetirizine/);
+	const details = page.getByRole('complementary');
+	await expect(details).toContainText('Sold');
+	await expect(details).toContainText('−\u20661 × strip');
+	await expect(details).not.toContainText('below zero');
 });

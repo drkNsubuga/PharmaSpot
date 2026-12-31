@@ -12,6 +12,8 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 - Stock changes only through `stock::record`. Completed sales are never edited; add a refund instead.
 - Protected commands start with `self.require_owner()?`. In a screen, wrap them in `asOwner` or `ownerDid`.
 - When a screen changes, change its page in `docs` too. Use the exact words of the buttons.
+- Buttons are filled, choices are a track (`Chips`), and only boxes you type in have an outline. Money always uses `MoneyField`.
+- Never reward or suggest selling more medicine: no targets, rankings or "also bought".
 - Every text a person reads is in `src/lib/texts/en.json`. Use `start`/`end`, never `left`/`right`.
 - Wrap names, codes and amounts in `ltr()`, so they stay readable inside Arabic.
 

@@ -5,6 +5,7 @@
 	import { app } from '#lib/shop.svelte.ts';
 	import { t } from '#lib/text.svelte.ts';
 	import PrintedReceipt from '#lib/features/sell/PrintedReceipt.svelte';
+	import '#lib/theme.svelte.ts';
 	import Nav from '#lib/ui/Nav.svelte';
 	import OwnerDialog from '#lib/ui/OwnerDialog.svelte';
 

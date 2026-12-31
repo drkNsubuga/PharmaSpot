@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Product } from '../bindings/Product.ts';
 	import { expiresIn, t } from '../text.svelte.ts';
+	import Icon from './Icon.svelte';
 	let { product }: { product: Product } = $props();
 	const text = $derived(
 		{
@@ -14,5 +15,5 @@
 </script>
 
 {#if text}
-	<span class="rounded-full px-2.5 py-px text-[0.8125rem] font-bold whitespace-nowrap {product.alert === 'expired' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{text}</span>
+	<span class="inline-flex items-center gap-1 rounded-full px-2 py-px text-[0.8125rem] font-bold whitespace-nowrap {product.alert === 'expired' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}"><Icon name={product.alert === 'expired' ? 'stop' : 'warn'} small />{text}</span>
 {/if}

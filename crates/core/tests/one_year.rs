@@ -32,8 +32,9 @@ fn a_year_of_sales_stays_fast() {
     }
     shop.owner();
     let sale = json!({"id": id(), "cart": cart(&[(&product, 1, 1)]), "pay": cash(1000)});
-    let jobs: [(&str, Value); 8] = [
+    let jobs: [(&str, Value); 9] = [
         ("sale_complete", sale),
+        ("popular", json!({})),
         ("receipts", json!({"query": ""})),
         ("receipts", json!({"query": "T1-054321"})),
         ("receipts", json!({"query": "nothing like this"})),

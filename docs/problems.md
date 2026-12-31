@@ -4,7 +4,7 @@ Your data is saved after every step. Restarting PharmaSpot never loses a complet
 
 | Message or problem | What to do |
 |---|---|
-| **Barcode … is not in your products** | Add the product under **Stock**. The open sale stays as it is. |
+| **Barcode … is not in your products** | Choose **Add this product**. The open sale waits for you. |
 | **… cannot be sold. It has expired** | Take it off the shelf. If the box shows a later date, receive it as a [delivery](deliveries.md) with the right batch. |
 | **Not enough left. This product is blocked** | The owner chose this for controlled medicines. [Count the shelf](stock.md#count-a-shelf). |
 | **You already have …** | The product exists. For a new batch, receive a [delivery](deliveries.md). |

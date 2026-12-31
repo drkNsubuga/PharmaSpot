@@ -44,3 +44,29 @@ pub fn fill(app: &mut App) -> Result<()> {
     app.call("owner_lock", &json!({}))?;
     Ok(())
 }
+
+/// A day of invented sales. Paracetamol sells most, then amoxicillin, and so on.
+pub fn trade(app: &mut App, day: usize) -> Result<()> {
+    let ranks = ["paracetamol", "amoxicillin 500", "oral", "cetirizine", "artemether", "metronidazole", "metformin", "ibuprofen"];
+    let mut ids = vec![];
+    for name in ranks {
+        ids.push(app.call("search", &json!({"query": name, "limit": 1}))?[0].clone());
+    }
+    for n in 0..14 + day % 4 {
+        let lines: Vec<Value> = ids
+            .iter()
+            .enumerate()
+            .filter(|(rank, _)| n % (rank + 1) == 0 && (*rank < 7 || day > 6))
+            .map(|(_, p)| json!({"product_id": p["id"], "unit": usize::from(p["units"][1].is_object()), "qty": 1}))
+            .take(3)
+            .collect();
+        let pay = json!({"method": if n % 3 == 0 { "mobile" } else { "cash" }, "given": 1_000_000, "reference": "MP20817735"});
+        let id = format!("00000000-0000-4000-8000-{:012}", day * 100 + n);
+        app.call("sale_complete", &json!({"id": id, "cart": {"lines": lines, "percent": 0, "amount": 0}, "pay": pay}))?;
+    }
+    app.call("owner_unlock", &json!({"pin": "2468"}))?;
+    let counted = app.call("cash_check", &json!({}))?["expected"].clone();
+    app.call("day_close", &json!({"counted": counted, "leave": 0, "note": ""}))?;
+    app.call("owner_lock", &json!({}))?;
+    Ok(())
+}

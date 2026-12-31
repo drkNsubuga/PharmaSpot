@@ -4,7 +4,7 @@
 
 ## A normal sale
 
-1. **Scan** the product, or **type** part of its name, strength or brand and press **Enter**.
+1. **Scan** the product, **tap** it, or **type** part of its name, strength or brand and press **Enter**.
 2. Choose **Take payment**, or press **F9**.
 3. Choose **Exact**, or the note the customer gives you.
 4. Choose **Complete sale**, and give the change shown on the screen.
@@ -17,17 +17,22 @@ The change stays on the screen until you scan the next product. You do not need 
 
 ## Finding a product
 
-- **Scan at any time.** It does not matter where the cursor is.
+- **Sold most here** shows what your shop sells most often. The order changes only overnight, so your hand can learn it.
+- **Scan at any time.** It does not matter where the cursor is. One high tone means “added”. Two low tones mean “look at the screen”.
 - **Small typing mistakes are fine.** “paracetmol” still finds paracetamol.
 - **Several matches?** PharmaSpot never guesses. Pick the right one with a click, or with the arrow keys and **Enter**. Check the strength.
 
 ## Strips, tablets and quantity
 
-In **Current sale**, choose whether you sell a tablet, a strip or a box. Then use **−** and **+**, or type the number.
+In **Current sale**, choose whether you sell a tablet, a strip or a box. Then use **−** and **+**, or type the number. Hold **+** down for larger numbers.
 
 For 15 loose capsules, choose **Capsule** and type 15.
 
 Went wrong? **Undo** takes back the last step. **−** on a quantity of 1 removes the product.
+
+## A barcode PharmaSpot does not know
+
+Choose **Add this product**, type its name and price, and save. You are back in the same sale, with the new product in it.
 
 ## Discount
 

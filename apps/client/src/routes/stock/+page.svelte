@@ -66,7 +66,7 @@
 					{#each detail.batches as b (b.id)}<div class="flex gap-3 border-b border-line py-2"><b class="flex-1">{b.code ? ltr(b.code) : t('batch_unknown')}</b><span class="flex-1 {b.expired ? 'font-bold text-bad' : ''}">{month(b.expires)}</span><span class="flex-1 text-end">{packs(p, b.qty)}</span></div>{:else}<p class="text-muted">{t('no_batches')}</p>{/each}
 				</section>
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('what_changed')}</h3>
-					{#each detail.movements as m, i (i)}<div class="flex gap-3 border-b border-line py-2"><span class="w-16 shrink-0 text-muted">{shortDay(m.at)}</span><span class="flex-1">{t(`move_${m.kind}` as Key)}{m.note ? `: ${m.note}` : ''}</span><b class="text-end">{m.qty > 0 ? '+' : ''}{packs(p, m.qty)}</b></div>{/each}
+					{#each detail.movements as m, i (i)}<div class="flex gap-3 border-b border-line py-2"><span class="w-16 shrink-0 text-muted">{shortDay(m.at)}</span><span class="flex-1">{t(`move_${m.kind}` as Key)}{m.note ? `: ${m.note}` : ''}</span><b class="text-end">{m.qty > 0 ? '+' : '−'}{packs(p, Math.abs(m.qty))}</b></div>{/each}
 				</section>
 				<div class="mt-auto"><Button href="/stock/product?id={p.id}" class="w-full">{t('edit')}</Button></div>
 			{/if}

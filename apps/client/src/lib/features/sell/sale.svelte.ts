@@ -1,3 +1,5 @@
+import { goto } from '$app/navigation';
+import { sound } from '../../sound.ts';
 import { call, isCoreError } from '../../core.ts';
 import type { Cart } from '../../bindings/Cart.ts';
 import type { CartLine } from '../../bindings/CartLine.ts';
@@ -34,6 +36,7 @@ class CurrentSale {
 	message = $state<Message | null>(null);
 	query = $state('');
 	results = $state<Product[]>([]);
+	popular = $state<Product[]>([]);
 	selected = $state(-1);
 	/** Set by the page: puts the cursor back in the search box. */
 	focus = () => {};
@@ -43,6 +46,7 @@ class CurrentSale {
 	#opened = false;
 	/** What the last scan, tap or typed quantity started. */
 	#work: Promise<unknown> = Promise.resolve();
+	#scans: Promise<unknown> = Promise.resolve();
 	#asked = 0;
 	#searched = 0;
 
@@ -54,6 +58,7 @@ class CurrentSale {
 	async open() {
 		this.search();
 		this.focus();
+		call('popular', {}).then((list) => (this.popular = list));
 		if (this.#opened) return this.price();
 		this.#opened = true;
 		const saved = JSON.parse(localStorage.getItem(DRAFT) ?? 'null') as { id: string; cart: Cart } | null;
@@ -96,8 +101,9 @@ class CurrentSale {
 		else if (this.results.length > 1) this.message = { tone: 'info', title: t('many_match', { count: this.results.length }), text: t('many_match_help') };
 	}
 
+	/** One scan after another, so the answer to a later one is never covered by an earlier one. */
 	scan(code: string) {
-		return (this.#work = this.#scan(code));
+		return (this.#work = this.#scans = this.#scans.catch(() => {}).then(() => this.#scan(code)));
 	}
 
 	async #scan(code: string) {
@@ -107,7 +113,9 @@ class CurrentSale {
 			await this.#add(hit.product, hit.unit);
 		} catch (e) {
 			if (!isCoreError(e)) throw e;
-			this.message = { tone: 'bad', title: errorText(e), text: t('sale_safe') };
+			sound('look');
+			const unknown = e.code === 'unknown_barcode';
+			this.message = { tone: 'bad', title: errorText(e), text: t('sale_safe'), ...(unknown && { action: t('add_this_product'), run: () => goto(`/stock/product?sale=1&code=${encodeURIComponent(code)}`) }) };
 		}
 		this.search();
 		this.focus();
@@ -126,6 +134,7 @@ class CurrentSale {
 		this.focus();
 		const name = fullName(p);
 		if (p.alert === 'expired') {
+			sound('look');
 			this.message = { tone: 'bad', title: t('cannot_sell', { name }), text: t('expired_help', { shelf: ltr(p.shelf || '–') }) };
 			return;
 		}
@@ -135,6 +144,7 @@ class CurrentSale {
 		if (same) same.qty += 1;
 		else this.lines.unshift({ key: 1 + Math.max(0, ...this.lines.map((l) => l.key)), product_id: p.id, unit, qty: 1 });
 		this.mode = 'cart';
+		sound(p.stock <= 0 ? 'look' : 'added');
 		await this.price();
 		const undo = { action: t('undo'), run: () => this.restore(before) };
 		this.message =
@@ -205,6 +215,7 @@ class CurrentSale {
 	async startPay() {
 		if (this.mode === 'pay' || this.early !== null) return;
 		this.early = '';
+		await this.#scans;
 		for (let work; work !== this.#work; ) await (work = this.#work);
 		if (!this.quote || this.mode !== 'cart') {
 			this.early = null;

@@ -1,5 +1,5 @@
 //! Products: saving, scanning and searching.
-use crate::{App, Error, Result, audit, new_id, stock, time};
+use crate::{App, Error, Result, audit, new_id, settings, stock, time};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -204,6 +204,23 @@ impl App {
             found = hits(|t, w| w.starts_with(t) || nearly(t, w));
         }
         Ok(found.iter().map(|e| e.id.as_str()).collect())
+    }
+
+    /// What this shop sells most often, from the 30 days before today.
+    /// Today's sales do not count yet, so products keep their place all day and the hand learns it.
+    pub fn popular(&self) -> Result<Vec<Product>> {
+        let today = self.today()?;
+        let (until, _) = time::day_bounds(today, &settings::shop(&self.db)?.time_zone)?;
+        let ids: Vec<String> = self
+            .db
+            .prepare_cached(
+                "SELECT l.product_id FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id WHERE s.at >= ?1 AND s.at < ?2
+                 GROUP BY l.product_id ORDER BY count(*) DESC, l.product_id LIMIT 24",
+            )?
+            .query_map((until - 30 * 86_400_000, until), |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let all = ids.iter().map(|id| find(&self.db, id, today)).collect::<Result<Vec<_>>>()?;
+        Ok(all.into_iter().filter(|p| p.alert != "expired").take(12).collect())
     }
 
     /// Sorted by name, then lowest strength first, by number and not by letters.
