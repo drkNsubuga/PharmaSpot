@@ -36,6 +36,7 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 - **Handles cash, mobile money and card,** refunds, sales on hold, expenses from the drawer, cash-up and daily reports.
 - **Survives power cuts.** An open sale comes back, and paying again never charges twice.
 - **Moves over from 1.x** with products, stock and all old sales.
+- **Reads and writes spreadsheets.** Bring in thousands of products with their stock, and take your data out at any time.
 - **Shows the owner the evening at a glance:** was today good, what needs you, is the data safe.
 - **Prints your receipt:** logo, address, tax number, 58 or 80 mm rolls or A4.
 - **Speaks English, Swahili, French and Arabic.** The last three still need a check by a native speaker. [Can you help?](https://github.com/drkNsubuga/PharmaSpot/issues)
@@ -47,7 +48,7 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 |---|---|---|
 | ![Stock list with batches and history](docs/images/stock.png) | ![Products on a small screen](docs/images/phone-products.png) | ![Payment on a small screen](docs/images/phone-payment.png) |
 
-**Next:** import from spreadsheets, label printing, then Android and iPhone.
+**Next:** label printing, then Android and iPhone.
 
 **[Read the manual](https://drknsubuga.github.io/PharmaSpot/)** to see how everything works.
 

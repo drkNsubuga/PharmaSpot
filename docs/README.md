@@ -13,6 +13,7 @@ This manual is for everyone who works in the shop: cashiers, staff and the owner
 |---|---|
 | Set up a new shop | [First steps](first-steps.md) |
 | Bring my products over from 1.x | [Move from version 1.x](from-version-1.md) |
+| Bring many products in from Excel, or take my data out | [Spreadsheets](spreadsheets.md) |
 | Serve customers | [Selling](selling.md) |
 | Take something back | [Refunds](refunds.md) |
 | Stop a dangerous batch | [Recall a batch](recall.md) |

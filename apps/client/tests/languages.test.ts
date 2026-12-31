@@ -1,7 +1,7 @@
 /** The real languages on every page. The made-up ones in layout.test.ts find layout mistakes; these find forgotten texts. */
 import { test, expect, type Till } from './till.ts';
 
-const PAGES = ['/', '/stock', '/stock/product', '/stock/count', '/receive', '/refund', '/reports', '/more', '/more/cash', '/more/settings', '/more/receipt', '/more/backup', '/more/move', '/more/help', '/more/help/licences', '/more/drawer', '/more/cash/waiting', '/more/recall'];
+const PAGES = ['/', '/stock', '/stock/product', '/stock/count', '/receive', '/refund', '/reports', '/more', '/more/cash', '/more/settings', '/more/receipt', '/more/backup', '/more/move', '/more/help', '/more/help/licences', '/more/drawer', '/more/cash/waiting', '/more/recall', '/more/spreadsheets'];
 const OWNER = ['/reports', '/more/settings', '/more/receipt', '/more/cash/waiting'];
 
 /**
@@ -10,7 +10,7 @@ const OWNER = ['/reports', '/more/settings', '/more/receipt', '/more/cash/waitin
  */
 const forgotten = (till: Till) =>
 	till.page.evaluate(() => {
-		const known = ['PharmaSpot', 'File', 'Backup', 'JPEG', 'PNG', 'USB', 'TIN', 'mm', 'x', 'A', 'Kiswahili', 'English', 'Français', 'Enter', 'F', 'Sunrise', 'Pharmacy', 'GitHub', 'OneDrive'];
+		const known = ['PharmaSpot', 'File', 'Backup', 'JPEG', 'PNG', 'USB', 'TIN', 'mm', 'x', 'A', 'Kiswahili', 'English', 'Français', 'Enter', 'F', 'Sunrise', 'Pharmacy', 'GitHub', 'OneDrive', 'Excel', 'xlsx', 'csv'];
 		const out: string[] = [];
 		const check = (raw: string) => {
 			const text = raw.replace(/\u2066[^\u2069]*\u2069/g, ' ');

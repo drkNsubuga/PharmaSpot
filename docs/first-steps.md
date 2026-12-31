@@ -29,6 +29,8 @@ Did you use PharmaSpot 1.x? Choose **Move from PharmaSpot 1.x** instead. See [Mo
 
 Choose **Add your first product**. You need a name and a price. Everything else helps you later. See [Products](products.md).
 
+Do you have a list in Excel? Bring all products in at once, also with their stock: see [Spreadsheets](spreadsheets.md).
+
 ## 5. Put it in stock
 
 A new product starts with a stock of 0. Add what you have as a delivery: open **Deliveries**, count the boxes, and let the owner approve them. See [Deliveries](deliveries.md).

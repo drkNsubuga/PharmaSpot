@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 argon2 = "0.6"
 base64 = "0.23.1"
+calamine = "0.41"
 jiff = "1.1"
 rusqlite = { version = "0.44", features = ["backup", "bundled"] }
 serde.workspace = true

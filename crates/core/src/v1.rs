@@ -23,7 +23,7 @@ use std::{
 use ts_rs::TS;
 
 /// Something the owner should know before or after the move.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct V1Note {
     pub kind: String,
@@ -250,10 +250,10 @@ fn moment(v: &Value, zone: &str) -> Option<i64> {
 }
 
 #[derive(Default)]
-struct Notes(Vec<V1Note>);
+pub struct Notes(pub Vec<V1Note>);
 
 impl Notes {
-    fn add(&mut self, kind: &str, name: &str) {
+    pub fn add(&mut self, kind: &str, name: &str) {
         let at = self.0.iter().position(|n| n.kind == kind).unwrap_or_else(|| {
             self.0.push(V1Note { kind: kind.into(), count: 0, names: vec![] });
             self.0.len() - 1

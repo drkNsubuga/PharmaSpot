@@ -21,6 +21,11 @@ import type { Receipt } from './bindings/Receipt.ts';
 import type { RefundDone } from './bindings/RefundDone.ts';
 import type { RefundInput } from './bindings/RefundInput.ts';
 import type { Scanned } from './bindings/Scanned.ts';
+import type { ExportInput } from './bindings/ExportInput.ts';
+import type { SheetCheck } from './bindings/SheetCheck.ts';
+import type { SheetFile } from './bindings/SheetFile.ts';
+import type { SheetRead } from './bindings/SheetRead.ts';
+import type { SheetWord } from './bindings/SheetWord.ts';
 import type { Setup } from './bindings/Setup.ts';
 import type { Shop } from './bindings/Shop.ts';
 import type { Status } from './bindings/Status.ts';
@@ -104,6 +109,14 @@ interface Api {
 	/** Another folder that gets every copy. "": no longer. */
 	backup_second: [{ folder: string }, null];
 	restore: [{ name: string }, null];
+	/** A spreadsheet in base64. Says what each column holds, and changes nothing. */
+	sheet_read: [{ file: string; words: SheetWord[] }, SheetRead];
+	/** What each column holds, or "". Shows what would come in. */
+	sheet_check: [{ columns: string[] }, SheetCheck];
+	/** Saves what `sheet_check` showed: all of it, or nothing. */
+	sheet_import: [object, SheetCheck];
+	/** Use `saveSheet`. */
+	sheet_export: [{ input: ExportInput }, SheetFile];
 	/** PharmaSpot 1.x: a backup in base64, or null to look for it on this computer. */
 	v1_read: [{ file: string | null }, V1Summary | null];
 	v1_import: [object, V1Summary];
@@ -127,6 +140,23 @@ export async function openPage(address: string): Promise<void> {
 export async function pickFolder(): Promise<string | null> {
 	const { invoke } = await import('@tauri-apps/api/core');
 	return invoke('pick_folder');
+}
+
+/**
+ * Makes a spreadsheet and saves it where the person wants. False when they went back.
+ * In the app the file goes from the core to the disk, so the screens never write files.
+ */
+export async function saveSheet(input: ExportInput): Promise<boolean> {
+	if (isDesktop()) {
+		const { invoke } = await import('@tauri-apps/api/core');
+		return invoke('save_sheet', { input });
+	}
+	const { name, content } = await call('sheet_export', { input });
+	const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
+	const address = URL.createObjectURL(new Blob([bytes]));
+	Object.assign(document.createElement('a'), { href: address, download: name }).click();
+	setTimeout(() => URL.revokeObjectURL(address), 60_000);
+	return true;
 }
 
 /** In the app this reaches Rust through Tauri. The web build talks to crates/devserver. */

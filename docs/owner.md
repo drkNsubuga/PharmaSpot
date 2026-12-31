@@ -17,6 +17,7 @@ There are no passwords for staff. Selling is open to everyone, and the owner's P
 | | Throw medicine away |
 | | Correct a batch or an expiry date |
 | | Stop selling a product, or bring it back |
+| | Bring products in from a [spreadsheet](spreadsheets.md), or take data out |
 | | Reports, profit and settings |
 
 After you type the PIN, the owner's pages stay open for one minute without use. Going back to **Sell** locks them at once.

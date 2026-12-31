@@ -1,7 +1,7 @@
 // No extra console window next to the app on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use pharmaspot_core::{App, Error};
+use pharmaspot_core::{App, Error, ExportInput};
 use serde_json::Value;
 use std::sync::{
     Mutex, PoisonError,
@@ -31,6 +31,21 @@ fn core(shop: State<Shop>, copies: State<Copies>, name: &str, args: Value) -> Re
 fn pick_folder(app: tauri::AppHandle) -> Option<String> {
     let folder = app.dialog().file().blocking_pick_folder()?;
     Some(folder.into_path().ok()?.display().to_string())
+}
+
+/// Makes a spreadsheet and asks where to save it. False when the person goes back.
+/// The screens cannot choose what is written or where: the core makes the file, and the person picks the place.
+#[tauri::command(async)]
+fn save_sheet(app: tauri::AppHandle, shop: State<Shop>, input: ExportInput) -> Result<bool, Error> {
+    // The shop is free again before the window opens, so a sale never waits for it.
+    let sheet = shop.0.lock().unwrap_or_else(PoisonError::into_inner).as_mut().map_err(|e| e.clone())?.sheet_export(input)?;
+    let Some(place) = app.dialog().file().set_file_name(&sheet.name).add_filter("Excel", &["xlsx"]).blocking_save_file() else {
+        return Ok(false);
+    };
+    let failed = |e: String| Error::about("sheet_not_saved", e);
+    let place = place.into_path().map_err(|e| failed(e.to_string()))?;
+    std::fs::write(place, sheet.content.0).map_err(|e| failed(e.to_string()))?;
+    Ok(true)
 }
 
 /// Pages about PharmaSpot that a person may open in the browser. Nothing else can be opened from the screens.
@@ -98,7 +113,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![core, open_page, pick_folder])
+        .invoke_handler(tauri::generate_handler![core, open_page, pick_folder, save_sheet])
         .run(tauri::generate_context!())
         .expect("PharmaSpot could not start");
 }

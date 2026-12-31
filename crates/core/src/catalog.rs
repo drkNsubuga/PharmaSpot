@@ -15,7 +15,7 @@ pub struct Unit {
     pub price: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ProductInput {
     /// None for a new product.
@@ -383,6 +383,18 @@ impl App {
             self.require_owner()?;
         }
         let by_staff = p.id.is_none() && !self.owner_unlocked();
+        let (now, today) = (self.now(), self.today()?);
+        let tx = self.db.transaction()?;
+        let id = Self::write_product(&tx, &p, now, by_staff)?;
+        let saved = find(&tx, &id, today)?;
+        audit(&tx, now, if p.id.is_some() { "product_changed" } else { "product_added" }, &format!("{} {}", saved.name, saved.strength))?;
+        tx.commit()?;
+        self.search_index.take();
+        Ok(saved)
+    }
+
+    /// Checks and writes one product, also for the import of a spreadsheet. Returns its id.
+    pub(crate) fn write_product(tx: &Connection, p: &ProductInput, now: i64, by_staff: bool) -> Result<String> {
         let (name, strength) = (text(&p.name), text(&p.strength));
         if name.is_empty() {
             return Err(Error::new("name_needed"));
@@ -394,11 +406,8 @@ impl App {
         if !sizes_ok || p.units.iter().any(|u| u.price <= 0 || u.name.trim().is_empty()) {
             return Err(Error::new("units_wrong"));
         }
-        let now = self.now();
-        let today = self.today()?;
         let id = p.id.clone().unwrap_or_else(new_id);
-        let tx = self.db.transaction()?;
-        if let Some(twin) = twin(&tx, &id, &name, &strength, p.form.trim(), &text(&p.brand))? {
+        if let Some(twin) = twin(tx, &id, &name, &strength, p.form.trim(), &text(&p.brand))? {
             return Err(Error::about("already_have", twin));
         }
         tx.execute(
@@ -426,13 +435,9 @@ impl App {
             tx.execute("INSERT INTO product_barcode VALUES (?1, ?2, ?3)", (code, &id, unit))?;
         }
         if let Some(new) = &p.picture {
-            picture::save(&tx, &id, new, now)?;
+            picture::save(tx, &id, new, now)?;
         }
-        audit(&tx, now, if p.id.is_some() { "product_changed" } else { "product_added" }, &format!("{name} {strength}"))?;
-        let saved = find(&tx, &id, today)?;
-        tx.commit()?;
-        self.search_index.take();
-        Ok(saved)
+        Ok(id)
     }
 }
 
