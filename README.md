@@ -2,22 +2,10 @@
 <p align="center"><b>The pharmacy till that keeps working without internet.</b></p>
 
 <p align="center">
-<a href="https://github.com/drkNsubuga/PharmaSpot/releases/latest"><img src="https://img.shields.io/github/v/release/drkNsubuga/PharmaSpot?label=stable&color=2f6f0c" alt="Newest stable version"></a>
-<a href="#which-version-is-for-me"><img src="https://img.shields.io/badge/2.0-in%20development-b86e00" alt="Version 2.0 is in development"></a>
-<a href="https://github.com/drkNsubuga/PharmaSpot/releases"><img src="https://img.shields.io/github/downloads/drkNsubuga/PharmaSpot/total?label=downloads&color=1450e0" alt="Downloads"></a>
-<img src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-1450e0" alt="Runs on Windows, macOS and Linux">
-<img src="https://img.shields.io/badge/internet-not%20needed-1450e0" alt="Works without internet">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-1450e0" alt="License: AGPL-3.0"></a>
-</p>
-
-<p align="center">
 <a href="https://github.com/drkNsubuga/PharmaSpot/actions/workflows/ci.yml"><img src="https://github.com/drkNsubuga/PharmaSpot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-<a href="https://github.com/drkNsubuga/PharmaSpot/actions/workflows/security.yml"><img src="https://github.com/drkNsubuga/PharmaSpot/actions/workflows/security.yml/badge.svg?branch=main" alt="Security"></a>
-<a href="https://tauri.app"><img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri 2"></a>
-<a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-2024-000000?logo=rust" alt="Rust 2024"></a>
-<a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?logo=svelte&logoColor=white" alt="Svelte 5"></a>
-<a href="https://drknsubuga.github.io/PharmaSpot/"><img src="https://img.shields.io/badge/manual-read%20online-1450e0" alt="User manual"></a>
-<a href="https://github.com/drkNsubuga/PharmaSpot/discussions"><img src="https://img.shields.io/github/discussions/drkNsubuga/PharmaSpot?color=1450e0" alt="Discussions"></a>
+<a href="https://github.com/drkNsubuga/PharmaSpot/releases/latest"><img src="https://img.shields.io/github/v/release/drkNsubuga/PharmaSpot" alt="Latest release"></a>
+<a href="https://github.com/drkNsubuga/PharmaSpot/releases"><img src="https://img.shields.io/github/downloads/drkNsubuga/PharmaSpot/total" alt="Downloads"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
 
 ![Selling: products with batch, expiry and shelf on the left, the current sale on the right](docs/images/sell.png)
