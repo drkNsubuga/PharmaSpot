@@ -1,0 +1,1 @@
+import{at as e,it as i,n,vt as r}from"./chunks/framework.CeqYAGsE.js";import{t}from"./chunks/assets.DL_gCFP6.js";var a=JSON.parse(`{"title":"VAT","description":"","frontmatter":{},"headers":[],"relativePath":"vat.md","filePath":"vat.md"}`),o=n({name:`vat.md`},[[`render`,function(n,a,o,s,c,l){return r(),i(`div`,null,[...a[0]||=[e("",24)]])}]]);export{a as __pageData,o as default};
