@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { app } from '#lib/shop.svelte.ts';
-	import { t } from '#lib/text.svelte.ts';
+	import { current, t } from '#lib/text.svelte.ts';
 	import PrintedReceipt from '#lib/features/sell/PrintedReceipt.svelte';
 	import '#lib/theme.svelte.ts';
 	import Nav from '#lib/ui/Nav.svelte';
@@ -27,7 +27,7 @@
 	<div class="flex h-dvh flex-col md:flex-row print:hidden">
 		{#if !setup}<Nav />{/if}
 		<!-- Until there is a shop, only the setup page may ask the core for anything. -->
-		{#if app.shop || setup}{@render children()}{/if}
+		{#key current()}{#if app.shop || setup}{@render children()}{/if}{/key}
 	</div>
 	<OwnerDialog />
 	<PrintedReceipt />

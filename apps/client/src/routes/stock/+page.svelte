@@ -10,6 +10,7 @@
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { month, shortDay } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
+	import { formName, reasonName } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import Page from '#lib/ui/Page.svelte';
@@ -24,7 +25,6 @@
 	let throwing = $state('');
 	let panel = $state<HTMLElement>();
 
-	const NOTES: Record<string, Key> = { expired: 'alert_expired', damaged: 'reason_damaged', recalled: 'recalled' };
 	const filters = ['expired', 'soon', 'zero', 'low', 'recount'] as const;
 	const shown = $derived(filter === 'all' ? list : list.filter((p) => p.alert === filter));
 	const options = $derived<[string, string][]>([['all', t('filter_all', { count: list.length })], ...filters.map((f) => [f, t(`filter_${f}`, { count: list.filter((p) => p.alert === f).length })] as [string, string])]);
@@ -55,7 +55,7 @@
 			<tbody>
 				{#each shown as p (p.id)}
 					<tr class={detail?.product.id === p.id ? 'bg-soft' : ''}>
-						<th scope="row"><button type="button" aria-pressed={detail?.product.id === p.id} onclick={() => open(p)} class="-ms-2.5 flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-[0.625rem] px-2.5 text-start"><b>{fullName(p)}</b> {p.form} <Tag product={p} /></button></th>
+						<th scope="row"><button type="button" aria-pressed={detail?.product.id === p.id} onclick={() => open(p)} class="-ms-2.5 flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-[0.625rem] px-2.5 text-start"><b>{fullName(p)}</b> {formName(p.form)} <Tag product={p} /></button></th>
 						<td data-label={t('in_stock')}>{packs(p, p.stock)}</td><td data-label={t('next_expiry')}>{month(p.expires)}</td><td data-label={t('shelf')}>{ltr(p.shelf || '–')}</td>
 					</tr>
 				{/each}
@@ -68,7 +68,7 @@
 			{#if detail}
 				{const p = $derived(detail.product)}
 				<Picture product={p} name={t('picture_of', { name: fullName(p) })} class="h-40 w-full" />
-				<div><h2 class="text-[1.375rem]">{fullName(p)}</h2><span class="text-muted">{p.form}, {t('shelf')} {ltr(p.shelf || '–')}</span></div>
+				<div><h2 class="text-[1.375rem]">{fullName(p)}</h2><span class="text-muted">{[formName(p.form), `${t('shelf')} ${ltr(p.shelf || '–')}`].filter(Boolean).join(', ')}</span></div>
 				{#if p.alert}<div class="note {p.alert === 'expired' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{t(`advice_${p.alert}` as Key)}</div>{/if}
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('batches')}</h3>
 					{#each detail.batches as b (b.id)}<div class="flex gap-3 border-b border-line py-2"><b class="flex-1">{b.code ? ltr(b.code) : t('batch_unknown')}</b><span class="flex-1 {b.expired ? 'font-bold text-bad' : ''}">{month(b.expires)}</span><span class="flex-1 text-end">{packs(p, b.qty)}</span></div>
@@ -76,7 +76,7 @@
 						{:else if b.qty > 0}<Button kind={b.expired ? 'plain' : 'quiet'} class="self-end" aria-label={t('throw_batch', { batch: b.code ? ltr(b.code) : t('batch_unknown') })} onclick={() => (throwing = b.id)}>{t('throw_away')}…</Button>{/if}{:else}<p class="text-muted">{t('no_batches')}</p>{/each}
 				</section>
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('what_changed')}</h3>
-					{#each detail.movements as m, i (i)}<div class="flex gap-3 border-b border-line py-2"><span class="w-16 shrink-0 text-muted">{shortDay(m.at)}</span><span class="flex-1">{t(`move_${m.kind}` as Key)}{m.note ? `: ${m.kind === 'disposal' ? t(NOTES[m.note] ?? 'move_disposal').toLowerCase() : m.note}` : ''}</span><b class="text-end">{m.qty > 0 ? '+' : '−'}{packs(p, Math.abs(m.qty))}</b></div>{/each}
+					{#each detail.movements as m, i (i)}<div class="flex gap-3 border-b border-line py-2"><span class="w-16 shrink-0 text-muted">{shortDay(m.at)}</span><span class="flex-1">{t(`move_${m.kind}` as Key)}{m.note ? `: ${reasonName(m.note)}` : ''}</span><b class="text-end">{m.qty > 0 ? '+' : '−'}{packs(p, Math.abs(m.qty))}</b></div>{/each}
 				</section>
 				<div class="mt-auto"><Button href="/stock/product?id={p.id}" class="w-full">{t('edit')}</Button></div>
 			{/if}

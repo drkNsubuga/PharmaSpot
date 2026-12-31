@@ -10,6 +10,7 @@
 	import { clockTime, money, shortDay } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
 	import { printReceipt } from '#lib/features/sell/print.svelte.ts';
+	import { unitLow } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import Done from '#lib/ui/Done.svelte';
@@ -74,7 +75,7 @@
 				<thead><tr><th scope="col" class="w-[44%]">{t('coming_back')}</th><th scope="col">{t('sold')}</th><th scope="col">{t('price_paid')}</th><th scope="col">{t('return')}</th></tr></thead>
 				<tbody>
 					{#each receipt.lines as l (l.id)}
-						<tr><th scope="row"><b>{ltr(l.name)}</b></th><td data-label={t('sold')}>{ltr(l.qty - l.returned)} {l.unit.toLowerCase()}</td><td data-label={t('price_paid')}>{money(l.net)}</td><td data-label={t('return')}><Stepper value={back[l.id] ?? 0} min={0} max={l.qty - l.returned} name={ltr(l.name)} change={(n) => (back[l.id] = Math.max(0, n))} /></td></tr>
+						<tr><th scope="row"><b>{ltr(l.name)}</b></th><td data-label={t('sold')}>{ltr(l.qty - l.returned)} {unitLow(l.unit)}</td><td data-label={t('price_paid')}>{money(l.net)}</td><td data-label={t('return')}><Stepper value={back[l.id] ?? 0} min={0} max={l.qty - l.returned} name={ltr(l.name)} change={(n) => (back[l.id] = Math.max(0, n))} /></td></tr>
 					{/each}
 				</tbody>
 			</table>

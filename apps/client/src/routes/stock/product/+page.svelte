@@ -11,6 +11,7 @@
 	import type { Product } from '#lib/bindings/Product.ts';
 	import { picture, small, wantPicture } from '#lib/picture.svelte.ts';
 	import { sale } from '#lib/features/sell/sale.svelte.ts';
+	import { unitLow, unitName } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import FieldError from '#lib/ui/FieldError.svelte';
@@ -63,7 +64,7 @@
 	const usual = $derived(units[Math.min(1, units.length - 1)]);
 	const each = (price: string, size: string) => {
 		const p = parseMoney(price);
-		return p && Number(size) ? t('price_each', { price: money(Math.round(p / Number(size))), unit: base.toLowerCase() }) : '';
+		return p && Number(size) ? t('price_each', { price: money(Math.round(p / Number(size))), unit: unitLow(base) }) : '';
 	};
 
 	async function save(e: SubmitEvent) {
@@ -93,14 +94,14 @@
 	<form id="product" onsubmit={save} class="flex flex-col gap-4.5">
 		<div class="flex flex-wrap gap-3">{@render text(t('medicine_name'), 'name', 'grow-3 basis-56')}{@render text(t('strength'), 'strength', 'grow basis-28')}{@render text(t('brand_optional'), 'brand', 'grow-2 basis-40')}</div>
 		<div class="flex flex-col gap-1.5"><span class="text-sm font-semibold">{t('form')}</span><Chips label={t('form')} options={Object.keys(FORMS).map((k) => [k, t(`form_${k as 'tablet'}`)])} bind:value={f.form} /></div>
-		<div class="flex flex-wrap gap-3">{@render text(t('barcode_optional'), 'code', 'grow-2 basis-48')}{@render text(t('shelf'), 'shelf', 'grow basis-24')}{@render text(t('warn_below', { unit: usual.name.toLowerCase() }), 'low', 'grow basis-40', 'numeric')}</div>
+		<div class="flex flex-wrap gap-3">{@render text(t('barcode_optional'), 'code', 'grow-2 basis-48')}{@render text(t('shelf'), 'shelf', 'grow basis-24')}{@render text(t('warn_below', { unit: unitLow(usual.name) }), 'low', 'grow basis-40', 'numeric')}</div>
 		<div class="card overflow-x-auto">
 			<table class="rows">
 				<thead><tr><th scope="col">{t('sell_by')}</th><th scope="col">{t('contains')}</th><th scope="col">{t('price')}</th></tr></thead>
 				<tbody>
-					<tr><th scope="row"><b>{base}</b></th><td data-label={t('contains')}>1</td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: base })} bind:value={f.price} /></td></tr>
-					{#if strips}<tr><th scope="row"><b>{t('strip')}</b></th><td data-label={t('contains')}><input class="field w-24 text-end" aria-label={t('units_in', { unit: t('strip') })} inputmode="numeric" bind:value={f.strip} /></td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: t('strip') })} bind:value={f.stripPrice} /><span class="block text-end text-sm text-muted">{each(f.stripPrice, f.strip)}</span></td></tr>{/if}
-					<tr><th scope="row"><b>{t('box')}</b><span class="block text-sm text-muted">{t('optional')}</span></th><td data-label={t('contains')}><input class="field w-24 text-end" aria-label={t('units_in', { unit: t('box') })} inputmode="numeric" bind:value={f.box} aria-invalid={!!boxWrong} aria-describedby="box-wrong" /><FieldError id="box-wrong" text={boxWrong} /></td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: t('box') })} bind:value={f.boxPrice} /><span class="block text-end text-sm text-muted">{each(f.boxPrice, f.box)}</span></td></tr>
+					<tr><th scope="row"><b>{unitName(base)}</b></th><td data-label={t('contains')}>1</td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: unitName(base) })} bind:value={f.price} /></td></tr>
+					{#if strips}<tr><th scope="row"><b>{t('unit_strip')}</b></th><td data-label={t('contains')}><input class="field w-24 text-end" aria-label={t('units_in', { unit: t('unit_strip') })} inputmode="numeric" bind:value={f.strip} /></td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: t('unit_strip') })} bind:value={f.stripPrice} /><span class="block text-end text-sm text-muted">{each(f.stripPrice, f.strip)}</span></td></tr>{/if}
+					<tr><th scope="row"><b>{t('unit_box')}</b><span class="block text-sm text-muted">{t('optional')}</span></th><td data-label={t('contains')}><input class="field w-24 text-end" aria-label={t('units_in', { unit: t('unit_box') })} inputmode="numeric" bind:value={f.box} aria-invalid={!!boxWrong} aria-describedby="box-wrong" /><FieldError id="box-wrong" text={boxWrong} /></td><td data-label={t('price')}><MoneyField label={t('price_of', { unit: t('unit_box') })} bind:value={f.boxPrice} /><span class="block text-end text-sm text-muted">{each(f.boxPrice, f.box)}</span></td></tr>
 				</tbody>
 			</table>
 		</div>
@@ -109,7 +110,7 @@
 	{#snippet side()}
 		<div class="flex flex-1 flex-col gap-4 p-5 md:p-6">
 			<h2>{t('shelf_label')}</h2>
-			<div class="flex flex-col items-center gap-2 rounded-md border border-edge bg-white px-4 py-5 text-center text-[#14202e]"><b>{f.name ? ltr(`${f.name} ${f.strength}`) : t('medicine_name')}</b><span class="tracking-widest text-[#4b5a6d]">{ltr(f.code || '–')}</span><strong class="text-2xl">{money(usual.price)}</strong><span class="text-[#4b5a6d]">{t('per', { unit: usual.name.toLowerCase() })}</span></div>
+			<div class="flex flex-col items-center gap-2 rounded-md border border-edge bg-white px-4 py-5 text-center text-[#14202e]"><b>{f.name ? ltr(`${f.name} ${f.strength}`) : t('medicine_name')}</b><span class="tracking-widest text-[#4b5a6d]">{ltr(f.code || '–')}</span><strong class="text-2xl">{money(usual.price)}</strong><span class="text-[#4b5a6d]">{t('per', { unit: unitLow(usual.name) })}</span></div>
 			<div class="flex flex-col gap-2">
 				<h2>{t('picture_optional')}</h2>
 				<input bind:this={file} type="file" accept="image/*" class="sr-only" tabindex="-1" aria-label={t('picture_choose')} onchange={(e) => { take(e.currentTarget.files); e.currentTarget.value = ''; }} />

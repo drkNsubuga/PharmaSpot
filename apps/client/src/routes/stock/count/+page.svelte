@@ -10,6 +10,7 @@
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { money } from '#lib/shop.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
+	import { unitLow } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import Done from '#lib/ui/Done.svelte';
@@ -61,8 +62,8 @@
 						{const pack = $derived(p.units[1])}
 						<tr>
 							<th scope="row"><b>{fullName(p)}</b></th>
-							<td data-label={t('full_packs')}>{#if pack && got[p.id]}<label class="flex items-center gap-2"><input class="field w-22 text-end font-bold" inputmode="numeric" aria-label={t('full_of', { name: fullName(p) })} bind:value={() => got[p.id].packs, (v) => (got[p.id].packs = only(v))} />{t('pack_of', { pack: pack.name.toLowerCase(), size: pack.size })}</label>{/if}</td>
-							<td data-label={t('loose')}>{#if got[p.id]}<label class="flex items-center gap-2"><input class="field w-22 text-end font-bold" inputmode="numeric" aria-label={t('loose_of', { name: fullName(p) })} bind:value={() => got[p.id].loose, (v) => (got[p.id].loose = only(v))} />{p.units[0].name.toLowerCase()}</label>{/if}</td>
+							<td data-label={t('full_packs')}>{#if pack && got[p.id]}<label class="flex items-center gap-2"><input class="field w-22 text-end font-bold" inputmode="numeric" aria-label={t('full_of', { name: fullName(p) })} bind:value={() => got[p.id].packs, (v) => (got[p.id].packs = only(v))} />{t('pack_of', { pack: unitLow(pack.name), size: pack.size })}</label>{/if}</td>
+							<td data-label={t('loose')}>{#if got[p.id]}<label class="flex items-center gap-2"><input class="field w-22 text-end font-bold" inputmode="numeric" aria-label={t('loose_of', { name: fullName(p) })} bind:value={() => got[p.id].loose, (v) => (got[p.id].loose = only(v))} />{ltr(unitLow(p.units[0].name))}</label>{/if}</td>
 						</tr>
 					{/each}
 				</tbody>

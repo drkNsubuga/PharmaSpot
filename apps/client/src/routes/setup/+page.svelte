@@ -4,11 +4,12 @@
 	import { attempt, problem } from '#lib/problem.svelte.ts';
 	import { app, COUNTRIES, countries } from '#lib/shop.svelte.ts';
 	import { theme } from '#lib/theme.svelte.ts';
-	import { ltr, t } from '#lib/text.svelte.ts';
+	import { current, ltr, t } from '#lib/text.svelte.ts';
 	import BackupList from '#lib/features/backup/BackupList.svelte';
 	import Currency from '#lib/features/shop/Currency.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
+	import Language from '#lib/ui/Language.svelte';
 	import Note from '#lib/ui/Note.svelte';
 
 	/** The four most likely countries are one tap. The rest are in a list. */
@@ -28,7 +29,7 @@
 	const digits = (s: string) => s.replace(/\D/g, '').slice(0, 4);
 
 	async function finish() {
-		const input = { name, country, currency, decimals, language: 'en', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, pin };
+		const input = { name, country, currency, decimals, language: current(), time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, pin };
 		const made = await attempt(() => call('setup', { input }));
 		if (made) {
 			code = made;
@@ -59,6 +60,7 @@
 			<Button class="mt-auto max-w-md" onclick={() => (restoring = false)}>{t('back')}</Button>
 		{:else if step === 1}
 			<form class="contents" onsubmit={(e) => { e.preventDefault(); if (name.trim()) step = 2; }}>
+				<Language />
 				<h1 class="text-[2rem] leading-tight">{t('setup_shop')}</h1>
 				<label class="flex max-w-md flex-col gap-1.5"><b>{t('shop_name')}</b><input class="field h-13 text-lg" bind:value={name} autocomplete="organization" /></label>
 				<div class="flex flex-col gap-2"><b>{t('country')}</b><Chips label={t('country')} {options} value={other ? 'other' : country} pick={(c) => { other = c === 'other'; country = other ? 'GH' : c; [currency, decimals] = COUNTRIES[country]; }} /></div>

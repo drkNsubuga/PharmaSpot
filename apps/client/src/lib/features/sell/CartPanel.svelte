@@ -3,6 +3,7 @@
 	import { ltr, t } from '../../text.svelte.ts';
 	import Button from '../../ui/Button.svelte';
 	import Chips from '../../ui/Chips.svelte';
+	import { unitName } from '../../units.ts';
 	import MoneyField from '../../ui/MoneyField.svelte';
 	import Stepper from '../../ui/Stepper.svelte';
 	import { fullName, type Sale } from './sale.svelte.ts';
@@ -47,7 +48,7 @@
 			<div class="flex flex-col gap-1.5 border-b border-line py-2.5">
 				<div class="flex justify-between gap-3"><b>{name}</b><b class="shrink-0 tabular-nums">{money(l.sum)}</b></div>
 				<div class="flex items-center gap-2">
-					<div class="min-w-0 flex-1"><Chips label={t('unit_of', { name })} options={l.product.units.map((u, k) => [k, u.name])} value={line.unit} pick={(u) => sale.setUnit(l.key, u)} fill /></div>
+					<div class="min-w-0 flex-1"><Chips label={t('unit_of', { name })} options={l.product.units.map((u, k) => [k, unitName(u.name)])} value={line.unit} pick={(u) => sale.setUnit(l.key, u)} fill /></div>
 					<Stepper value={line.qty} {name} change={(n) => (n < 1 ? sale.remove(l.key, name) : sale.setQty(l.key, n))} />
 				</div>
 			</div>

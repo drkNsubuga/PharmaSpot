@@ -39,6 +39,13 @@ Open **More**, then **Settings**.
 - **Cash kept in the drawer overnight:** the amount that [cash-up](cash-up.md) suggests.
 - **New PIN:** change it when somebody may have seen it.
 
-## Light, dark and sounds
+## Language, look and sounds
 
-Open **More**. Under **This computer**, anyone can choose a light or dark look and switch the scanning sounds off. This changes only the computer you are using.
+Open **More**. Under **This computer**, anyone can choose the language, a light or dark look, and whether scanning makes a sound. PharmaSpot speaks English, Swahili (Kiswahili), French (Français) and Arabic (العربية).
+
+> [!NOTE]
+> Swahili, French and Arabic are new, and no pharmacist has checked them yet. If a text could be misunderstood, use English and [tell us](https://github.com/drkNsubuga/PharmaSpot/issues).
+
+Medicine names, amounts and dates look the same in every language.
+
+ This changes only the computer you are using.

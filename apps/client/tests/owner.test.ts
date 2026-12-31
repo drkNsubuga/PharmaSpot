@@ -19,9 +19,9 @@ test('the evening page says what to do, and doing it takes the job away', async 
 	const side = page.getByRole('complementary');
 	await till.click(side.getByRole('button', { name: /Throw away batch .*H31/ }));
 	await expect(side).toContainText('Follow the rules for medicine waste');
-	await till.click(side.getByRole('button', { name: /Throw away .*11 × tube/ }));
+	await till.click(side.getByRole('button', { name: /Throw away .*11 × .?tube/ }));
 	await expect(side).toContainText('Thrown away');
-	await expect(side).toContainText('−⁦11 × tube 15 g');
+	await expect(side).toContainText(/−.?11 × .?tube 15 g/);
 	await till.click(page.getByRole('link', { name: 'Reports', exact: true }));
 	await expect(jobs).toBeVisible();
 	await expect(jobs).not.toContainText('Hydrocortisone');
@@ -34,6 +34,7 @@ test('only a part of a batch can be thrown away, for a reason', async ({ till, p
 	await till.open('/stock');
 	await till.press(/Paracetamol/);
 	const side = page.getByRole('complementary');
+	await expect(side.getByRole('heading', { level: 2 })).toContainText('Paracetamol');
 	await till.click(side.getByRole('button', { name: /Throw away batch/ }));
 	await expect(side.getByRole('button', { name: /^Throw away .*340 × strip/ })).toBeDisabled();
 	await till.press('Tablet');
@@ -41,7 +42,7 @@ test('only a part of a batch can be thrown away, for a reason', async ({ till, p
 	await till.press('Damaged');
 	await till.click(side.getByRole('button', { name: /^Throw away .*4 × tablet/ }));
 	await till.pin();
-	await expect(side).toContainText('Thrown away: damaged');
+	await expect(side).toContainText('Thrown away: Damaged');
 	expect(await till.stock('paracetamol')).toBe(3396);
 });
 
