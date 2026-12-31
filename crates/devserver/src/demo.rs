@@ -22,7 +22,7 @@ const PRODUCTS: [Row; 12] = [
 
 pub fn fill(app: &mut App) -> Result<()> {
     let setup =
-        json!({"name": "Sunrise Pharmacy", "country": "UG", "currency": "USh", "decimals": 0, "language": "en", "time_zone": "Africa/Kampala", "pin": "2468"});
+        json!({"name": "Sunrise Pharmacy", "country": "UG", "currency": "UGX", "decimals": 0, "language": "en", "time_zone": "Africa/Kampala", "pin": "2468"});
     app.call("setup", &json!({"input": setup}))?;
     let (mut lines, mut costs): (Vec<Value>, Vec<i64>) = (vec![], vec![]);
     for (name, strength, form, brand, base, price, strip, code, shelf, batch, expires, qty, cost) in PRODUCTS {

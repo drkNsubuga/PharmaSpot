@@ -105,7 +105,7 @@ fn a_copy_from_an_older_version_is_brought_up_to_date() {
     let copy = shop.ok("backup_now", json!({}));
     let old = rusqlite::Connection::open(at.join(copy.as_str().unwrap())).unwrap();
     old.execute_batch(
-        "DROP TABLE cash_move; ALTER TABLE day_close DROP COLUMN cash_to; DROP TRIGGER audit_seen; DROP TRIGGER movement_seen; ALTER TABLE day_close DROP COLUMN sale_to; ALTER TABLE day_close DROP COLUMN refund_to; DROP TABLE product_picture; DROP INDEX movement_disposal; ALTER TABLE product DROP COLUMN counted_at; DROP INDEX sale_old_number; ALTER TABLE sale DROP COLUMN old_number; ALTER TABLE product DROP COLUMN archived; PRAGMA user_version = 1;",
+        "DROP TABLE cash_move; ALTER TABLE day_close DROP COLUMN cash_to; DROP TRIGGER audit_seen; DROP TRIGGER movement_seen; ALTER TABLE day_close DROP COLUMN sale_to; ALTER TABLE day_close DROP COLUMN refund_to; DROP TABLE product_picture; DROP INDEX movement_disposal; ALTER TABLE product DROP COLUMN counted_at; DROP INDEX sale_old_number; ALTER TABLE sale DROP COLUMN old_number; ALTER TABLE product DROP COLUMN archived; UPDATE setting SET value = json_set(value, '$.country', 'KE', '$.currency', 'KSh') WHERE key = 'shop'; PRAGMA user_version = 1;",
     )
     .unwrap();
     drop(old);
@@ -113,5 +113,6 @@ fn a_copy_from_an_older_version_is_brought_up_to_date() {
     shop.ok("restore", json!({"name": copy}));
     shop.sell(&p, 1, 1);
     assert_eq!(shop.ok("receipts", json!({"query": ""}))[0]["number"], "T1-000001");
+    assert_eq!(shop.ok("status", json!({}))["shop"]["currency"], "KES", "the old sign becomes the official code");
     fs::remove_dir_all(at).unwrap();
 }

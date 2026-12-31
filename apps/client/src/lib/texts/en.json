@@ -298,7 +298,7 @@
 	"your_shop": "Your shop",
 	"country": "Country",
 	"another_country": "Another country",
-	"currency_sign": "Currency sign",
+	"currency": "Currency",
 	"smallest_amount": "Smallest amount",
 	"setup_pin": "Choose your owner PIN",
 	"setup_pin_help": "Anyone can sell without it. It protects your sales totals, profit, refunds, stock changes and settings.",

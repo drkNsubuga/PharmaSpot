@@ -3,7 +3,7 @@ import type { ReceiptStyle } from "./ReceiptStyle";
 
 export type Shop = { name: string, country: string, phone: string, 
 /**
- * Shown before amounts, for example USh.
+ * The official code of three letters (ISO 4217), such as UGX. Shown before amounts.
  */
 currency: string, 
 /**

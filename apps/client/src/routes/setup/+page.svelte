@@ -2,7 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { call } from '#lib/core.ts';
 	import { attempt, problem } from '#lib/problem.svelte.ts';
-	import { app, COUNTRIES, countries } from '#lib/shop.svelte.ts';
+	import { CURRENCY_OF, decimalsOf } from '#lib/currency.ts';
+	import { app, countries } from '#lib/shop.svelte.ts';
 	import { theme } from '#lib/theme.svelte.ts';
 	import { current, ltr, t } from '#lib/text.svelte.ts';
 	import BackupList from '#lib/features/backup/BackupList.svelte';
@@ -20,7 +21,7 @@
 	let name = $state('');
 	let country = $state('UG');
 	let other = $state(false);
-	let currency = $state('USh');
+	let currency = $state('UGX');
 	let decimals = $state(0);
 	let pin = $state('');
 	let again = $state('');
@@ -63,7 +64,7 @@
 				<Language />
 				<h1 class="text-[2rem] leading-tight">{t('setup_shop')}</h1>
 				<label class="flex max-w-md flex-col gap-1.5"><b>{t('shop_name')}</b><input class="field h-13 text-lg" bind:value={name} autocomplete="organization" /></label>
-				<div class="flex flex-col gap-2"><b>{t('country')}</b><Chips label={t('country')} {options} value={other ? 'other' : country} pick={(c) => { other = c === 'other'; country = other ? 'GH' : c; [currency, decimals] = COUNTRIES[country]; }} /></div>
+				<div class="flex flex-col gap-2"><b>{t('country')}</b><Chips label={t('country')} {options} value={other ? 'other' : country} pick={(c) => { other = c === 'other'; country = other ? 'GH' : c; currency = CURRENCY_OF[country]; decimals = decimalsOf(currency); }} /></div>
 				{#if other}<div class="max-w-2xl"><Currency bind:country bind:currency bind:decimals /></div>{/if}
 				<Button kind="main" type="submit" disabled={!name.trim()} class="mt-auto max-w-md">{t('continue')}</Button>
 				<Button kind="quiet" class="self-start" onclick={() => (restoring = true)}>{t('have_backup')}</Button>
