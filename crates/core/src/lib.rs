@@ -6,6 +6,8 @@ mod catalog;
 mod clock;
 mod delivery;
 mod error;
+mod export;
+mod import;
 mod many;
 mod owner;
 mod past;
@@ -15,6 +17,7 @@ mod refund;
 mod report;
 mod sale;
 mod settings;
+mod sheet;
 mod stock;
 mod strength;
 mod time;
@@ -23,6 +26,7 @@ mod vat;
 
 pub use backup::CopyOut;
 pub use error::{Error, Result};
+pub use export::{ExportInput, SheetFile};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 
@@ -51,6 +55,8 @@ pub struct App {
     v1_folder: Option<PathBuf>,
     v1: Option<v1::V1>,
     v1_pictures: Option<v1::Waiting>,
+    /// The spreadsheet that is being looked at, until its products come in.
+    sheet: Option<import::Sheet>,
     /// Filled by the first search, emptied when a product changes.
     search_index: std::cell::OnceCell<Vec<catalog::Entry>>,
 }
@@ -103,6 +109,7 @@ impl App {
             v1_folder: None,
             v1: None,
             v1_pictures: None,
+            sheet: None,
             search_index: std::cell::OnceCell::new(),
         })
     }

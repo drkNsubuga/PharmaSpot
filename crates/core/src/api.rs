@@ -97,6 +97,10 @@ impl App {
             }
             "backup_second" => out(self.backup_second(&text("folder")?)?),
             "restore" => out(self.restore(&text("name")?)?),
+            "sheet_read" => out(self.sheet_read(&text("file")?, arg(a, "words")?)?),
+            "sheet_check" => out(self.sheet_check(arg(a, "columns")?)?),
+            "sheet_import" => out(self.sheet_import()?),
+            "sheet_export" => out(self.sheet_export(arg(a, "input")?)?),
             "v1_read" => out(self.v1_read(arg(a, "file")?)?),
             "v1_next_picture" => out(self.v1_next_picture()?),
             "v1_save_picture" => out(self.v1_save_picture(&text("content")?)?),

@@ -23,7 +23,7 @@ export function changeText(c: Change): { text: string; note: string } {
 		money: money(gap),
 		count: ltr(gap),
 		amount: `${ltr(gap)}${c.note ? ` × ${unitLow(c.note)}` : ''}`,
-		reason: word(`cash_${c.reason}`, c.reason || '–'),
+		reason: word(`${c.action === 'exported' ? 'sheet' : 'cash'}_${c.reason}`, c.reason || '–'),
 		right: ltr(c.note),
 		result: gap === 0 ? t('exactly_right') : gap < 0 ? t('short_by', { money: money(-gap) }) : t('over_by', { money: money(gap) }),
 		when: fullDay(gap, true)
@@ -34,7 +34,8 @@ export function changeText(c: Change): { text: string; note: string } {
 		disposal: () => stockReason(c.reason),
 		cash_move: () => ltr(c.note),
 		cash_undone: () => ltr(c.note),
-		backup_failed: () => ltr(c.note)
+		backup_failed: () => ltr(c.note),
+		exported: () => ltr(c.note)
 	};
 	return { text, note: c.note || c.reason ? (note[c.action]?.() ?? '') : '' };
 }

@@ -16,7 +16,7 @@ pub struct Unit {
     pub price: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ProductInput {
     /// None for a new product.
@@ -111,7 +111,7 @@ fn scans(db: &Connection, id: &str, units: &[Unit]) -> Result<BTreeMap<String, u
 
 /// A long number without its zeros in front. Old PharmaSpot versions saved 0012345678905 as 12345678905, and scanners
 /// differ in the zeros they send.
-fn long_number(code: &str) -> Option<&str> {
+pub fn long_number(code: &str) -> Option<&str> {
     let short = code.trim_start_matches('0');
     (short.len() >= 7 && short.bytes().all(|b| b.is_ascii_digit())).then_some(short)
 }
@@ -475,6 +475,18 @@ impl App {
             self.require_owner()?;
         }
         let by_staff = p.id.is_none() && !self.owner_unlocked();
+        let (now, today) = (self.now(), self.today()?);
+        let tx = self.db.transaction()?;
+        let id = Self::write_product(&tx, &p, now, by_staff)?;
+        let saved = find(&tx, &id, today)?;
+        audit(&tx, now, if p.id.is_some() { "product_changed" } else { "product_added" }, &format!("{} {}", saved.name, saved.strength))?;
+        tx.commit()?;
+        self.search_index.take();
+        Ok(saved)
+    }
+
+    /// Checks and writes one product, also for the import of a spreadsheet. Returns its id.
+    pub(crate) fn write_product(tx: &Connection, p: &ProductInput, now: i64, by_staff: bool) -> Result<String> {
         let (name, strength) = (text(&p.name), text(&p.strength));
         if name.is_empty() {
             return Err(Error::new("name_needed"));
@@ -486,11 +498,8 @@ impl App {
         if !sizes_ok || p.units.iter().any(|u| u.price <= 0 || u.name.trim().is_empty()) {
             return Err(Error::new("units_wrong"));
         }
-        let now = self.now();
-        let today = self.today()?;
         let id = p.id.clone().unwrap_or_else(new_id);
-        let tx = self.db.transaction()?;
-        if let Some(twin) = twin(&tx, &id, &name, &strength, p.form.trim(), &text(&p.brand))? {
+        if let Some(twin) = twin(tx, &id, &name, &strength, p.form.trim(), &text(&p.brand))? {
             return Err(Error::about("already_have", twin));
         }
         tx.execute(
@@ -499,24 +508,20 @@ impl App {
              ON CONFLICT (id) DO UPDATE SET unchecked = 0, name = ?2, strength = ?3, form = ?4, brand = ?5, shelf = ?6, low = ?7, zero_rule = ?8",
             (&id, &name, &strength, p.form.trim(), &text(&p.brand), p.shelf.trim(), p.low, &p.zero_rule, now, by_staff),
         )?;
-        let before = packs_scanned(&tx, &id)?;
+        let before = packs_scanned(tx, &id)?;
         tx.execute("DELETE FROM product_unit WHERE product_id = ?1", [&id])?;
         tx.execute("DELETE FROM product_barcode WHERE product_id = ?1", [&id])?;
         for (pos, u) in p.units.iter().enumerate() {
             tx.execute("INSERT INTO product_unit VALUES (?1, ?2, ?3, ?4, ?5)", (&id, pos as i64, u.name.trim(), u.size, u.price))?;
         }
-        save_barcodes(&tx, &id, &p, &before)?;
+        save_barcodes(tx, &id, p, &before)?;
         if let Some(new) = &p.picture {
-            picture::save(&tx, &id, new, now)?;
+            picture::save(tx, &id, new, now)?;
         }
-        audit(&tx, now, if p.id.is_some() { "product_changed" } else { "product_added" }, &format!("{name} {strength}"))?;
         if let Some(with) = p.vat {
-            vat::mark(&tx, now, &id, with)?;
+            vat::mark(tx, now, &id, with)?;
         }
-        let saved = find(&tx, &id, today)?;
-        tx.commit()?;
-        self.search_index.take();
-        Ok(saved)
+        Ok(id)
     }
 }
 

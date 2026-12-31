@@ -17,6 +17,7 @@ There are no passwords for staff. Selling is open to everyone, and the owner's P
 | | Throw medicine away |
 | | Correct a batch or an expiry date |
 | | Stop selling a product, or bring it back |
+| | Bring products in from a [spreadsheet](spreadsheets.md), or take data out |
 | | Change the [shelf or strength of many products](products.md#many-products-at-once) |
 | | Reports, profit, [history](history.md) and settings |
 | | [VAT](vat.md): the rate, and which products have it |

@@ -157,7 +157,7 @@ pub struct Change {
 }
 
 /// Every action that `audit` writes, and the filter it belongs to. A test looks for forgotten ones.
-pub const ACTIONS: [(&str, &str); 34] = [
+pub const ACTIONS: [(&str, &str); 36] = [
     ("refund", "money"),
     ("large_discount", "money"),
     ("cash_move", "money"),
@@ -179,6 +179,7 @@ pub const ACTIONS: [(&str, &str); 34] = [
     ("product_strength", "products"),
     ("product_vat", "products"),
     ("product_exempt", "products"),
+    ("products_imported", "products"),
     ("setup", "shop"),
     ("settings", "shop"),
     ("vat_rate", "shop"),
@@ -192,6 +193,7 @@ pub const ACTIONS: [(&str, &str); 34] = [
     ("second_folder", "shop"),
     ("restored", "shop"),
     ("moved_from_v1", "shop"),
+    ("exported", "shop"),
 ];
 
 /// Refunds stand among the sales. Their rows come after all sales of the same moment.
@@ -445,10 +447,19 @@ impl App {
             "cash_counted" | "day_closed" | "products_checked" | "wrong_pin" | "clock_right" => {
                 Change { about: String::new(), amount: number(detail), ..whole }
             }
-            // "12 products, 300 sales" and "3 products, Damaged"
-            "count" | "moved_from_v1" => match detail.split_once(" products, ") {
+            // "12 products, 300 sales", "12 products, 9 batches" and "3 products, Damaged"
+            "count" | "moved_from_v1" | "products_imported" => match detail.split_once(" products, ") {
                 Some((many, rest)) => {
                     Change { about: String::new(), amount: number(many), reason: if action == "count" { rest.into() } else { String::new() }, ..whole }
+                }
+                None => whole,
+            },
+            // "sales 2026-12-01 2026-12-31". For the other files, the day is the day it was made.
+            "exported" => match detail.split_once(' ') {
+                Some((what, days)) => {
+                    Change {
+                        about: String::new(), reason: what.into(), note: if what == "sales" { days.replace(' ', " – ") } else { String::new() }, ..whole
+                    }
                 }
                 None => whole,
             },

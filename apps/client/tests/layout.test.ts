@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './till.ts';
 
-const PAGES = ['/', '/stock', '/stock/product', '/stock/count', '/receive', '/refund', '/reports', '/more', '/more/cash', '/more/backup', '/more/move', '/more/settings', '/more/receipt', '/more/help', '/more/help/licences', '/more/drawer', '/more/cash/waiting', '/more/recall', '/more/past', '/more/vat', '/more/many'];
+const PAGES = ['/', '/stock', '/stock/product', '/stock/count', '/receive', '/refund', '/reports', '/more', '/more/cash', '/more/backup', '/more/move', '/more/settings', '/more/receipt', '/more/help', '/more/help/licences', '/more/drawer', '/more/cash/waiting', '/more/recall', '/more/past', '/more/vat', '/more/many', '/more/spreadsheets'];
 const OWNER = ['/reports', '/more/settings', '/more/receipt', '/more/cash/waiting', '/more/past', '/more/vat', '/more/many'];
 
 test('setting up a shop starts without an error', async ({ till, page }) => {

@@ -3,7 +3,7 @@ import { unitLow } from '../../units.ts';
 import { ltr, t } from '../../text.svelte.ts';
 
 /** 896 capsules in strips of 10 → "89 × strip + 6 × capsule". People count packs, not tablets. */
-export function packs(p: Product, qty: number): string {
+export function packs(p: Pick<Product, 'units'>, qty: number): string {
 	const pack = p.units.length > 1 ? p.units[1] : null;
 	const n = Math.abs(qty);
 	const parts = [

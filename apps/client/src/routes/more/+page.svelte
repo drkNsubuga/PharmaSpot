@@ -29,6 +29,7 @@
 				['/more/settings', 'settings', 'settings', 'settings_help'],
 				['/more/receipt', 'receipt', 'receipt', 'receipt_card_help'],
 				['/more/backup', 'backup', 'backups', 'backups_help'],
+				['/more/spreadsheets', 'sheet', 'sheets', 'sheets_card'],
 				['/more/move', 'purchases', 'move_title', 'move_card_help'],
 				['/more/help', 'help', 'help', 'help_card']
 			]
