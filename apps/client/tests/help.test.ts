@@ -1,7 +1,12 @@
 /** The version, the help pages, and what is told to the outside world: nothing about the shop. */
 import type { Page, Request } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { newest } from '../src/lib/versions.ts';
 import { test, expect } from './till.ts';
+
+/** Read from the project, so these tests stay right after every release. */
+const MINE: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const NEWER = '9.9.9';
 
 /** Answers for GitHub and remembers what it was asked. */
 async function github(page: Page, tags: string[] | null): Promise<Request[]> {
@@ -24,13 +29,13 @@ test('the right version is offered', () => {
 });
 
 test('a new version is announced where the owner looks, and not in the way of selling', async ({ till, page }) => {
-	const asked = await github(page, ['v1.6.0', 'v2.0.0-alpha.9']);
+	const asked = await github(page, ['v1.6.0', `v${NEWER}`]);
 	await till.open('/more/help');
-	await expect(page.getByRole('main')).toContainText(/You have PharmaSpot .?2\.0\.0-alpha\.1/);
+	await expect(page.getByRole('main')).toContainText(new RegExp(`You have PharmaSpot .?${MINE.replaceAll('.', '\\.')}`));
 	expect(asked, 'a page never asks by itself').toHaveLength(0);
 	await till.press('Look now');
 	const news = page.getByRole('link', { name: 'See what is new' });
-	await expect(news).toHaveAttribute('href', 'https://github.com/drkNsubuga/PharmaSpot/releases/tag/v2.0.0-alpha.9');
+	await expect(news).toHaveAttribute('href', `https://github.com/drkNsubuga/PharmaSpot/releases/tag/v${NEWER}`);
 
 	expect(asked).toHaveLength(1);
 	expect(asked[0].url()).toBe('https://api.github.com/repositories/570070511/releases?per_page=50');
@@ -39,7 +44,7 @@ test('a new version is announced where the owner looks, and not in the way of se
 	expect(Object.keys(await asked[0].allHeaders()).filter((h) => /referer|cookie|shop|authorization/.test(h))).toEqual([]);
 
 	await till.click(page.getByRole('link', { name: 'More', exact: false }).first());
-	await expect(page.getByRole('main')).toContainText(/PharmaSpot .?2\.0\.0-alpha\.9.? is ready/);
+	await expect(page.getByRole('main')).toContainText(new RegExp(`PharmaSpot .?${NEWER.replaceAll('.', '\\.')}.? is ready`));
 	await page.reload();
 	await expect(page.getByRole('navigation'), 'remembered without internet').toContainText('is ready');
 	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
@@ -78,7 +83,7 @@ test('the installed app looks once a day, unless the shop says no, and opens pag
 			}
 		});
 	}, till.shop);
-	const asked = await github(page, ['v2.0.0-alpha.9']);
+	const asked = await github(page, [`v${NEWER}`]);
 	const back = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await till.open('/more/help');
 	await till.click(page.getByRole('group', { name: 'Look for new versions' }).getByRole('button', { name: 'Off' }));
@@ -97,6 +102,6 @@ test('the installed app looks once a day, unless the shop says no, and opens pag
 	await expect.poll(() => page.evaluate(() => (window as unknown as { opened: string[] }).opened.length)).toBe(2);
 	const [manual, report] = await page.evaluate(() => (window as unknown as { opened: string[] }).opened);
 	expect(manual).toBe('https://drknsubuga.github.io/PharmaSpot/');
-	expect(report).toMatch(/^https:\/\/github\.com\/drkNsubuga\/PharmaSpot\/issues\/new\?template=bug\.yml&version=2\.0\.0-alpha\.1&system=(Windows|Mac|Linux)$/);
+	expect(['Windows', 'Mac', 'Linux'].map((system) => `https://github.com/drkNsubuga/PharmaSpot/issues/new?template=bug.yml&version=${MINE}&system=${system}`)).toContain(report);
 	expect(page.context().pages(), 'nothing opens inside the app').toHaveLength(1);
 });
