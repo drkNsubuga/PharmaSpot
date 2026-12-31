@@ -15,8 +15,10 @@ async function open() {
 	const env = { ...process.env, PHARMASPOT_FOLDER: folder, WEBVIEW2_USER_DATA_FOLDER: join(folder, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` };
 	const start = Date.now();
 	const app = spawn(exe, { env, stdio: 'ignore' });
-	const stopped = new Promise((done) => app.once('exit', done));
-	for (let i = 0; i < 100; i++) {
+	let ended;
+	const stopped = new Promise((done) => app.once('exit', (code) => done((ended = code ?? 'killed'))));
+	// The first start on a new computer can be slow.
+	while (Date.now() - start < 60_000 && ended === undefined) {
 		const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null);
 		const page = browser?.contexts()[0]?.pages()[0];
 		if (page) {
@@ -29,7 +31,7 @@ async function open() {
 		await new Promise((r) => setTimeout(r, 100));
 	}
 	app.kill();
-	throw new Error('the window never appeared');
+	throw new Error(ended === undefined ? 'the window never appeared' : `the app closed by itself: ${ended}`);
 }
 
 let app = await open();

@@ -37,7 +37,8 @@ Darwin)
 Linux)
 	sudo apt-get install -yq imagemagick "./$(ls "$installers"/*.deb)"
 	rpm -qpl "$installers"/*.rpm | grep -x /usr/bin/pharmaspot2
-	export -f starts
-	xvfb-run --auto-servernum --server-args="-screen 0 1366x900x24" bash -euc 'starts pharmaspot2'
+	export DISPLAY=:99
+	Xvfb :99 -screen 0 1366x900x24 & sleep 2
+	starts pharmaspot2
 	;;
 esac
