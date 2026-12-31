@@ -65,7 +65,8 @@ test('the owner checks prices that staff typed', async ({ till, page }) => {
 		await page.getByLabel('Medicine name').fill(name);
 		await page.getByLabel('Price of one Tablet').fill(price);
 		await till.press('Save product');
-		await expect(page.getByRole('main')).toContainText('is saved');
+		// With the name: the message about the product before it still stands there.
+		await expect(page.getByRole('main')).toContainText(new RegExp(`${name}.* is saved`));
 	}
 	await till.click(page.getByRole('link', { name: 'Reports', exact: true }));
 	await till.pin();

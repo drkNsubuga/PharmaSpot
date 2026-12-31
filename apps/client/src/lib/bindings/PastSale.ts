@@ -7,7 +7,11 @@ export type PastSale = { sale_id: string, number: string, at: number, refund: bo
 /**
  * Below 0 for a refund.
  */
-amount: number, method: string, 
+amount: number, 
+/**
+ * One, or two when the money came or went back in two ways.
+ */
+methods: Array<string>, 
 /**
  * Of a sale: what went back until now.
  */
