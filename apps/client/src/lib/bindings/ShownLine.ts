@@ -10,4 +10,8 @@ last_cost: number, months_left: number | null,
 /**
  * Price of the counted pack now.
  */
-sells_for: number, };
+sells_for: number, 
+/**
+ * The VAT inside that price. It is not part of the margin.
+ */
+vat: number, };

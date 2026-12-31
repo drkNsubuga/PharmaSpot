@@ -19,6 +19,7 @@ There are no passwords for staff. Selling is open to everyone, and the owner's P
 | | Stop selling a product, or bring it back |
 | | Bring products in from a [spreadsheet](spreadsheets.md), or take data out |
 | | Reports, profit and settings |
+| | [VAT](vat.md): the rate, and which products have it |
 
 After you type the PIN, the owner's pages stay open for one minute without use. Going back to **Sell** locks them at once.
 
@@ -50,6 +51,7 @@ Open **More**, then **Settings**.
 - **The receipt** has [its own page](receipt.md).
 - **Discount allowed without the owner's PIN:** none, 5%, 10% or 15%.
 - **Cash kept in the drawer overnight:** the amount that [cash-up](cash-up.md) suggests.
+- **VAT:** off, or on with your rate. See [VAT](vat.md).
 - **New PIN:** change it when somebody may have seen it.
 
 ## Language, look and sounds

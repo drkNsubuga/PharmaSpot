@@ -279,9 +279,27 @@ fn a_real_file_from_excel() {
     assert_eq!((first[2]["name"].as_str(), first[2]["barcodes"][0].as_str()), (Some("=Vitamin C 100 mg"), Some("0012")));
 }
 
+fn vat_on(s: &mut Shop) {
+    s.owner();
+    let mut shop = s.ok("status", json!({}))["shop"].clone();
+    shop["vat_rate"] = json!(1650);
+    s.ok("save_shop", json!({"shop": shop}));
+}
+
+#[test]
+fn vat_is_marked_only_where_the_file_says_so() {
+    let mut s = Shop::new();
+    let file = "name,price,vat,form,batch,stock\nSoap,100,yes,,A,1\nSoap,,,,B,1\nSoda,100,With VAT,,,\nZinc,100,no,,,\nIron,100,,,,\nOdd,100,18%,,,\nTwo,100,yes,,A,1\nTwo,,no,,B,1\n";
+    let c = check(&mut s, file.as_bytes());
+    assert_eq!((numbers(&c), problems(&c)), ([4, 2, 0, 3], vec!["7 vat_unknown 18%".to_string(), "8 with_row 9".into(), "9 differs 8".into()]));
+    s.ok("sheet_import", json!({}));
+    let marked: Vec<Value> = all(&mut s).as_array().unwrap().iter().filter(|p| p["vat"] == true).map(|p| p["name"].clone()).collect();
+    assert_eq!(marked, ["Soap", "Soda"]);
+}
+
 fn export(s: &mut Shop, what: &str, period: (&str, &str, &str)) -> (Value, Vec<u8>) {
     s.owner();
-    let words = json!({"name": "Medicine name", "pack": "Unit", "price": "Prix d’une seule unité", "strip_size": "Units in a strip", "strip_price": "Price of a strip",
+    let words = json!({"name": "Medicine name", "pack": "Unit", "vat_yes": "Yes", "vat_no": "No", "price": "Prix d’une seule unité", "strip_size": "Units in a strip", "strip_price": "Price of a strip",
         "box_size": "Units in a box", "box_price": "Price of a box", "zero": "When the count says zero", "low": "Warn below (single units)",
         "block": "Block the sale", "stock_pack": "Counted in", "file_sales": "Sales / <all>"});
     let input = json!({"what": what, "period": period.0, "from": period.1, "to": period.2, "words": words, "mirrored": false});
@@ -300,8 +318,9 @@ fn columns(s: &mut Shop, file: &[u8]) -> Vec<(String, Vec<String>)> {
 #[test]
 fn products_go_out_and_into_another_shop_without_a_loss() {
     let mut s = Shop::new();
+    vat_on(&mut s);
     let strange = json!({"input": {"id": null, "name": "=cmd|' /C calc'!A0", "strength": "+1", "form": "other", "brand": "@SUM(1)", "shelf": "-A1", "low": 3,
-        "zero_rule": "block", "barcodes": ["0012", "A-7"], "units": [{"name": "Kit & <co>", "size": 1, "price": 5}, {"name": "Box", "size": 12, "price": 50}]}});
+        "zero_rule": "block", "vat": true, "barcodes": ["0012", "A-7"], "units": [{"name": "Kit & <co>", "size": 1, "price": 5}, {"name": "Box", "size": 12, "price": 50}]}});
     s.owner();
     s.ok("save_product", strange);
     s.product("Paracetamol", "500 mg");
@@ -346,8 +365,12 @@ fn stock_goes_out_by_batch() {
 #[test]
 fn sales_go_out_with_refunds_and_add_up() {
     let mut s = Shop::new();
+    vat_on(&mut s);
     let p = s.product("Paracetamol", "500 mg");
     s.receive(&p, "A", "05/2028", 2, 6500);
+    s.owner();
+    s.ok("products_vat", json!({"ids": [p], "vat": true}));
+    s.lock();
     let mut discount = cart(&[(&p, 1, 3), (&p, 0, 1)]);
     discount["percent"] = json!(10);
     let pay = json!({"method": "mobile", "given": 0, "reference": "=MP24817735"});
@@ -372,6 +395,11 @@ fn sales_go_out_with_refunds_and_add_up() {
     );
     let paid: i64 = of("paid").iter().map(|n| n.parse::<i64>().unwrap()).sum();
     assert_eq!(paid, sold["total"].as_i64().unwrap() - returned);
+    assert_eq!(of("vat_rate"), ["16.5%", "16.5%", "16.5%"]);
+    let vat: i64 = of("line_vat").iter().map(|n| n.parse::<i64>().unwrap()).sum();
+    s.owner();
+    let days = s.ok("receipts", json!({"query": ""}))[0].clone();
+    assert_eq!(vat, days["vat"].as_i64().unwrap() - days["refunded_vat"].as_i64().unwrap(), "the same VAT as on the receipt");
     assert_eq!(of("line_cost"), ["1950", "65", "-650"]);
 
     assert_eq!(export(&mut s, "sales", ("days", "2026-12-31", "2026-12-31")).0["rows"], 1, "only the refund");
@@ -385,6 +413,7 @@ fn sales_go_out_with_refunds_and_add_up() {
 #[test]
 fn the_empty_template_brings_nothing_in() {
     let mut s = Shop::new();
+    vat_on(&mut s);
     let (_, content) = export(&mut s, "template", ("month", "", ""));
     assert_eq!(s.err("sheet_read", json!({"file": BASE64_STANDARD.encode(content), "words": []})), "sheet_empty", "the examples are on another page");
 }

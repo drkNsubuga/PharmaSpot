@@ -17,4 +17,8 @@ zero_rule: string, units: Array<Unit>, barcodes: Array<string>,
 /**
  * A new picture in base64, "" to remove it, or None to keep what is there.
  */
-picture: string | null, };
+picture: string | null, 
+/**
+ * With VAT or exempt. None keeps what is there. A new product is exempt until the owner says otherwise.
+ */
+vat: boolean | null, };

@@ -5,6 +5,6 @@
  */
 export type SheetWord = { text: string, 
 /**
- * A column, a form such as "tablet", a pack such as "Tablet", or "warn" and "block".
+ * A column, a form such as "tablet", a pack such as "Tablet", or "warn", "block", "vat_yes" and "vat_no".
  */
 key: string, };

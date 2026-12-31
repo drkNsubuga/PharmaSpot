@@ -56,7 +56,7 @@
 			{#each check.first as p (p.row)}
 				<li class="flex flex-col gap-0.5 border-b border-line px-4 py-3 last:border-b-0">
 					<b class="break-words">{ltr(p.name)}</b>
-					<span class="flex flex-wrap gap-x-4">{#each p.units as u (u.size)}<span>{unitName(u.name)}{#if u.size > 1}&nbsp;({number(u.size)}){/if}: <b>{money(u.price)}</b></span>{/each}</span>
+					<span class="flex flex-wrap gap-x-4">{#each p.units as u (u.size)}<span>{unitName(u.name)}{#if u.size > 1}&nbsp;({number(u.size)}){/if}: <b>{money(u.price)}</b></span>{/each}{#if p.vat}<span>{t('vat_yes')}</span>{/if}</span>
 					{#each p.batches as b, i (i)}<span class="text-muted">{packs(p, b.qty)}{#if b.code}, {t('batch')} {ltr(b.code)}{/if}{#if b.expires}, {t('sheet_expires')} {month(b.expires)}{/if}{#if b.cost}, {t('sheet_f_cost')} {money(b.cost)} / {number(b.cost_size)} × {unitLow(p.units[0].name)}{/if}</span>{/each}
 					{#if p.barcodes.length}<span class="break-words text-muted">{t('show_barcode')}: {ltr(p.barcodes.join(', '))}</span>{/if}
 				</li>

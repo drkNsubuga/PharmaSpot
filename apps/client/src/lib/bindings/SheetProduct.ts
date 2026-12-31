@@ -5,4 +5,4 @@ import type { Unit } from "./Unit";
 /**
  * A product as it will come in.
  */
-export type SheetProduct = { row: number, name: string, units: Array<Unit>, barcodes: Array<string>, batches: Array<SheetBatch>, };
+export type SheetProduct = { row: number, name: string, units: Array<Unit>, barcodes: Array<string>, vat: boolean, batches: Array<SheetBatch>, };

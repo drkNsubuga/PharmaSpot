@@ -1,9 +1,9 @@
 //! Receiving: anyone counts, the owner approves, and nothing is in stock until then
 //! (WHO TRS 1025, Annex 7, clause 12.17).
 use crate::{
-    App, Error, Result, audit, catalog, new_id, recall,
+    App, Error, Result, audit, catalog, new_id, recall, settings,
     stock::{self, Move},
-    time,
+    time, vat,
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -47,6 +47,8 @@ pub struct ShownLine {
     pub months_left: Option<i32>,
     /// Price of the counted pack now.
     pub sells_for: i64,
+    /// The VAT inside that price. It is not part of the margin.
+    pub vat: i64,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -116,6 +118,7 @@ impl App {
     /// Deliveries that are not in stock yet. Costs are shown only while the owner is unlocked.
     pub fn deliveries(&self) -> Result<Vec<Delivery>> {
         let (today, owner) = (self.today()?, self.owner_unlocked());
+        let rate = settings::shop(&self.db)?.vat_rate;
         let rows: Vec<(String, String, String, String, i64, String)> = self
             .db
             .prepare_cached("SELECT id, supplier, invoice, status, counted_at, lines FROM delivery WHERE status <> 'approved' ORDER BY counted_at DESC")?
@@ -137,7 +140,8 @@ impl App {
                         let sells_for = now.map_or(product.units[0].price * line.size, |u| product.units[u].price);
                         line.unit = now.unwrap_or(0);
                         let last_cost = (cost * line.size + size / 2) / size;
-                        Ok(ShownLine { sells_for, months_left: time::months_left(&line.expires, today), last_cost, line, product })
+                        let vat = if product.vat { vat::inside(sells_for, rate) } else { 0 };
+                        Ok(ShownLine { sells_for, vat, months_left: time::months_left(&line.expires, today), last_cost, line, product })
                     })
                     .collect::<Result<_>>()?;
                 Ok(Delivery { id, supplier, invoice, status, counted_at, lines })

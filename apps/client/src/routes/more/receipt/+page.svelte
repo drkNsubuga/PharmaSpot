@@ -54,11 +54,14 @@
 	}
 	const unit = 10 ** (app.shop?.decimals ?? 0);
 	/** Invented, so nobody takes it for a real sale. */
+	const rate = app.shop?.vat_rate ?? 0;
+	const [soap, soapVat] = rate ? [500 * unit, Math.round((500 * unit * rate) / (10000 + rate))] : [0, 0];
 	const sample = $derived<Receipt>({
-		id: '', number: 'T1-000123', at: Date.now(), gross: 4000 * unit, discount: 0, total: 4000 * unit, method: 'cash', given: 5000 * unit, change: 1000 * unit, refunded: 0,
+		id: '', number: 'T1-000123', at: Date.now(), gross: 4000 * unit + soap, discount: 0, total: 4000 * unit + soap, method: 'cash', given: 5000 * unit, change: 1000 * unit - soap, refunded: 0, vat: soapVat, refunded_vat: 0,
 		lines: [
-			{ id: '1', name: 'Paracetamol 500 mg', unit: 'Strip', qty: 1, price: 1000 * unit, net: 0, returned: 0, batches: 'P63 05/2028' },
-			{ id: '2', name: 'Amoxicillin 500 mg', unit: 'Strip', qty: 1, price: 3000 * unit, net: 0, returned: 0, batches: 'A204 03/2028' }
+			{ id: '1', name: 'Paracetamol 500 mg', unit: 'Strip', qty: 1, price: 1000 * unit, net: 0, returned: 0, vat_rate: 0, vat: 0, batches: 'P63 05/2028' },
+			{ id: '2', name: 'Amoxicillin 500 mg', unit: 'Strip', qty: 1, price: 3000 * unit, net: 0, returned: 0, vat_rate: 0, vat: 0, batches: 'A204 03/2028' },
+			...(rate ? [{ id: '3', name: 'Hand soap 100 g', unit: 'Piece', qty: 1, price: soap, net: 0, returned: 0, vat_rate: rate, vat: soapVat, batches: '' }] : [])
 		]
 	});
 </script>

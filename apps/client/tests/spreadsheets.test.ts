@@ -92,6 +92,10 @@ test('the person says what an unknown column is', async ({ till, page }) => {
 });
 
 test('the data goes out, and products come back in every language', async ({ till, page }) => {
+	const [soap] = await till.core('search', { query: 'hydrocortisone', limit: 1 });
+	await till.core('owner_unlock', { pin: '2468' });
+	await till.core('products_vat', { ids: [soap.id], vat: true });
+	await till.core('owner_lock');
 	await till.open('/more/spreadsheets', 'fr');
 	const waiting = page.waitForEvent('download');
 	await till.press('Produits et prix');
@@ -108,6 +112,7 @@ test('the data goes out, and products come back in every language', async ({ til
 	await choose(page, { name: 'x.xlsx', mimeType: 'application/zip', buffer: content });
 	await pin(page);
 	await expect(page.getByRole('main')).toContainText('منتجات جديدة: 12');
+	await expect(page.getByRole('main'), 'one of them has VAT').toContainText('خاضع');
 	await till.press('أدخل المنتجات (12)');
 	await expect(till.cart()).toContainText('المنتجات الآن في صيدليتك');
 	const [metformin] = await till.core('search', { query: 'metformin', limit: 1 });

@@ -2,6 +2,7 @@
 use crate::{
     App, Error, Result, audit, catalog, new_id, settings,
     stock::{self, Move},
+    vat,
 };
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
@@ -74,6 +75,9 @@ pub struct ReceiptLine {
     pub price: i64,
     pub net: i64,
     pub returned: i64,
+    /// Hundredths of a percent at the time of the sale, and the VAT inside `net`. 0: without VAT.
+    pub vat_rate: i64,
+    pub vat: i64,
     /// "P63 05/2028", or several with commas. Empty when the batch is not known.
     pub batches: String,
 }
@@ -92,6 +96,9 @@ pub struct Receipt {
     pub given: i64,
     pub change: i64,
     pub refunded: i64,
+    /// The VAT inside `total`, and inside `refunded`.
+    pub vat: i64,
+    pub refunded_vat: i64,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -203,7 +210,9 @@ pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
     let mut r = db
         .query_row(
             "SELECT s.id, s.number, s.at, s.gross, s.discount, s.total, p.method, p.given, p.amount,
-                    (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id), s.old_number
+                    (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id), s.old_number,
+                    (SELECT coalesce(sum(vat), 0) FROM sale_line WHERE sale_id = s.id),
+                    (SELECT coalesce(sum(l.vat), 0) FROM refund r JOIN refund_line l ON l.refund_id = r.id WHERE r.sale_id = s.id)
              FROM sale s JOIN payment p ON p.sale_id = s.id WHERE s.id = ?1",
             [id],
             |r| {
@@ -222,6 +231,8 @@ pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
                     given: r.get(7)?,
                     change: r.get::<_, i64>(7)? - r.get::<_, i64>(8)?,
                     refunded: r.get(9)?,
+                    vat: r.get(11)?,
+                    refunded_vat: r.get(12)?,
                 })
             },
         )
@@ -232,11 +243,23 @@ pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
             "SELECT l.id, l.name, l.unit, l.qty, l.price, l.net,
                     (SELECT coalesce(sum(qty), 0) FROM refund_line WHERE sale_line_id = l.id),
                     (SELECT coalesce(group_concat(DISTINCT b.code || CASE WHEN b.expires = '' THEN '' ELSE ' ' || substr(b.expires, 6) || '/' || substr(b.expires, 1, 4) END), '')
-                     FROM stock_movement m JOIN batch b ON b.id = m.batch_id WHERE m.ref = l.id AND m.kind = 'sale' AND b.code <> '')
+                     FROM stock_movement m JOIN batch b ON b.id = m.batch_id WHERE m.ref = l.id AND m.kind = 'sale' AND b.code <> ''),
+                    l.vat_rate, l.vat
              FROM sale_line l WHERE sale_id = ?1 ORDER BY pos",
         )?
         .query_map([id], |r| {
-            Ok(ReceiptLine { id: r.get(0)?, name: r.get(1)?, unit: r.get(2)?, qty: r.get(3)?, price: r.get(4)?, net: r.get(5)?, returned: r.get(6)?, batches: r.get(7)? })
+            Ok(ReceiptLine {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                unit: r.get(2)?,
+                qty: r.get(3)?,
+                price: r.get(4)?,
+                net: r.get(5)?,
+                returned: r.get(6)?,
+                batches: r.get(7)?,
+                vat_rate: r.get(8)?,
+                vat: r.get(9)?,
+            })
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(r)
@@ -274,14 +297,31 @@ impl App {
             "INSERT INTO sale (id, number, at, gross, discount, total) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             (id, number, now, q.gross, q.discount, q.total),
         )?;
+        let shop_rate = settings::shop(&tx)?.vat_rate;
         let nets = share(&q.lines.iter().map(|l| l.sum).collect::<Vec<_>>(), q.total);
         for (pos, (line, net)) in q.lines.iter().zip(nets).enumerate() {
             let line_id = new_id();
             let cost = take_stock(&tx, line, &line_id, now, today)?;
             let (p, u) = (&line.product, &line.product.units[line.unit]);
+            let rate = if p.vat { shop_rate } else { 0 };
             tx.execute(
-                "INSERT INTO sale_line VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-                (&line_id, id, pos as i64, &p.id, format!("{} {}", p.name, p.strength).trim(), &u.name, u.size, line.qty, u.price, net, cost),
+                "INSERT INTO sale_line (id, sale_id, pos, product_id, name, unit, unit_size, qty, price, net, cost, vat_rate, vat)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                (
+                    &line_id,
+                    id,
+                    pos as i64,
+                    &p.id,
+                    format!("{} {}", p.name, p.strength).trim(),
+                    &u.name,
+                    u.size,
+                    line.qty,
+                    u.price,
+                    net,
+                    cost,
+                    rate,
+                    vat::inside(net, rate),
+                ),
             )?;
         }
         tx.execute("INSERT INTO payment VALUES (?1, ?2, ?3, ?4, ?5, ?6)", (new_id(), id, &pay.method, q.total, given, pay.reference.trim()))?;

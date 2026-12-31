@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use ts_rs::TS;
 
 /// What a column can hold. The screen has a text for each.
-const FIELDS: [&str; 19] = [
+const FIELDS: [&str; 20] = [
     "name",
     "strength",
     "form",
@@ -26,6 +26,7 @@ const FIELDS: [&str; 19] = [
     "low",
     "barcode",
     "zero",
+    "vat",
     "pack",
     "price",
     "strip_size",
@@ -39,7 +40,7 @@ const FIELDS: [&str; 19] = [
     "cost",
 ];
 /// Common names of columns, without spaces and signs. The headings of our own template come from the screen, in every language.
-const HEADINGS: [(&str, &str); 14] = [
+const HEADINGS: [(&str, &str); 15] = [
     ("name", "name product productname medicine drug drugname item itemname description genericname"),
     ("strength", "strength dose dosage"),
     ("form", "form dosageform"),
@@ -54,6 +55,7 @@ const HEADINGS: [(&str, &str); 14] = [
     ("expires", "expiry expirydate expirationdate expires exp expdate"),
     ("cost", "cost costprice unitcost buyingprice purchaseprice"),
     ("strip_price", "stripprice"),
+    ("vat", "vat vatable taxable"),
 ];
 /// Each form with the pack people count it in.
 const FORMS: [(&str, &str, &str); 8] = [
@@ -79,6 +81,10 @@ const PACKS: [(&str, &str); 10] = [
     ("Box", "boxes"),
 ];
 
+/// What can stand in a column. The screen adds the words of every language.
+const RULES: [(&str, &str); 2] = [("warn", ""), ("block", "")];
+const VAT: [(&str, &str); 2] = [("vat_yes", "yes y true 1 withvat vatable taxable"), ("vat_no", "no n false 0 exempt")];
+
 /// So large that nothing real is refused, and so small that no sum gets too large.
 const MOST_MONEY: i64 = 100_000_000_000;
 const MOST_UNITS: i64 = 9_999_999;
@@ -92,7 +98,7 @@ const PROBLEMS_SHOWN: usize = 500;
 #[ts(export)]
 pub struct SheetWord {
     pub text: String,
-    /// A column, a form such as "tablet", a pack such as "Tablet", or "warn" and "block".
+    /// A column, a form such as "tablet", a pack such as "Tablet", or "warn", "block", "vat_yes" and "vat_no".
     pub key: String,
 }
 
@@ -147,6 +153,7 @@ pub struct SheetProduct {
     pub name: String,
     pub units: Vec<Unit>,
     pub barcodes: Vec<String>,
+    pub vat: bool,
     pub batches: Vec<SheetBatch>,
 }
 
@@ -458,6 +465,14 @@ impl Taker<'_> {
         known.or_else(|| PACKS.iter().find(|p| is_named(&text, p.0, p.1)).map(|p| p.0.into())).unwrap_or(text)
     }
 
+    /// One of a few words. None when the cell is empty.
+    fn choice(&mut self, field: &str, words: &[(&str, &str)], wrong: &'static str) -> Option<String> {
+        let typed = self.text(field, 60);
+        let known = self.sheet.means(&typed, |k| words.iter().any(|w| w.0 == k));
+        let known = known.or_else(|| words.iter().find(|w| is_named(&typed, w.0, w.1)).map(|w| w.0.to_string()));
+        if known.is_none() && !typed.is_empty() { self.wrong(wrong, typed) } else { known }
+    }
+
     fn line(mut self) -> Line {
         let name = self.text("name", 200);
         if name.is_empty() && self.problems.is_empty() {
@@ -470,16 +485,9 @@ impl Taker<'_> {
         let form = known.clone().unwrap_or_else(|| "other".into());
         let odd_form = if known.is_none() { typed } else { String::new() };
 
-        let typed = self.text("zero", 60);
-        let rules = ["warn", "block"];
-        let zero = self
-            .sheet
-            .means(&typed, |k| rules.contains(&k))
-            .or_else(|| rules.iter().find(|r| is_named(&typed, r, "")).map(|r| r.to_string()))
-            .unwrap_or_default();
-        if zero.is_empty() && !typed.is_empty() {
-            self.wrong::<()>("zero_unknown", typed);
-        }
+        let zero = self.choice("zero", &RULES, "zero_unknown").unwrap_or_default();
+        // Without an answer, a new product is exempt.
+        let vat = self.choice("vat", &VAT, "vat_unknown").map(|v| v == "vat_yes");
 
         let mut base = self.pack("pack");
         if base.is_empty() {
@@ -537,6 +545,7 @@ impl Taker<'_> {
                 zero_rule: if zero.is_empty() { "warn".into() } else { zero.clone() },
                 units,
                 barcodes,
+                vat,
                 ..ProductInput::default()
             },
             zero,
@@ -664,7 +673,14 @@ impl Sheet {
             (check.products, check.batches) = (check.products + 1, check.batches + batches.len());
             let Line { row, input, .. } = group.swap_remove(0);
             if check.first.len() < SHOWN {
-                check.first.push(SheetProduct { row, name, units: input.units.clone(), barcodes: input.barcodes.clone(), batches: batches.clone() });
+                check.first.push(SheetProduct {
+                    row,
+                    name,
+                    units: input.units.clone(),
+                    barcodes: input.barcodes.clone(),
+                    vat: input.vat == Some(true),
+                    batches: batches.clone(),
+                });
             }
             new.push(New { input, batches });
         }
@@ -695,6 +711,7 @@ fn merge(group: &mut [Line], codes: &mut HashMap<String, String>) -> Vec<SheetBa
         let same = (b.shelf.is_empty() || b.shelf == a.shelf)
             && l.low.is_none_or(|low| Some(low) == first.low)
             && (l.zero.is_empty() || l.zero == first.zero)
+            && (b.vat.is_none() || b.vat == a.vat)
             && (b.barcodes.is_empty() || b.barcodes == a.barcodes)
             && (b.units.is_empty() || b.units.iter().map(|u| (u.size, u.price)).eq(a.units.iter().map(|u| (u.size, u.price))));
         if !same {

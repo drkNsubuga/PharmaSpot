@@ -1,5 +1,5 @@
 //! Products: saving, scanning and searching.
-use crate::{App, Error, Result, audit, new_id, picture, settings, stock, time};
+use crate::{App, Error, Result, audit, new_id, picture, settings, stock, time, vat};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,9 @@ pub struct ProductInput {
     /// A new picture in base64, "" to remove it, or None to keep what is there.
     #[serde(default)]
     pub picture: Option<String>,
+    /// With VAT or exempt. None keeps what is there. A new product is exempt until the owner says otherwise.
+    #[serde(default)]
+    pub vat: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -66,6 +69,8 @@ pub struct Product {
     pub picture: i64,
     /// Staff added it, and the owner has not looked at the price yet.
     pub unchecked: bool,
+    /// False: exempt. It counts only while the shop has a VAT rate.
+    pub vat: bool,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -100,7 +105,7 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
     let mut p = db
         .query_row(
             "SELECT id, name, strength, form, brand, shelf, low, zero_rule, recount,
-                    coalesce((SELECT at FROM product_picture WHERE product_id = product.id), 0), unchecked
+                    coalesce((SELECT at FROM product_picture WHERE product_id = product.id), 0), unchecked, vat
              FROM product WHERE id = ?1",
             [id],
             |r| {
@@ -126,6 +131,7 @@ pub fn find(db: &Connection, id: &str, today: Date) -> Result<Product> {
                     months_left: None,
                     picture: r.get(9)?,
                     unchecked: r.get(10)?,
+                    vat: r.get(11)?,
                 })
             },
         )
@@ -377,9 +383,9 @@ impl App {
         Ok(if found.len() == 1 { found.into_iter().next() } else { None })
     }
 
-    /// Anyone may add a product. Changing one, and so its prices, needs the owner.
+    /// Anyone may add a product. Changing one, and so its prices, needs the owner. So does VAT.
     pub fn save_product(&mut self, p: ProductInput) -> Result<Product> {
-        if p.id.is_some() {
+        if p.id.is_some() || p.vat == Some(true) {
             self.require_owner()?;
         }
         let by_staff = p.id.is_none() && !self.owner_unlocked();
@@ -436,6 +442,9 @@ impl App {
         }
         if let Some(new) = &p.picture {
             picture::save(tx, &id, new, now)?;
+        }
+        if let Some(with) = p.vat {
+            vat::mark(tx, now, &id, with)?;
         }
         Ok(id)
     }

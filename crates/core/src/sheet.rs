@@ -242,6 +242,7 @@ pub enum Kind {
     Count = 4,
     Month = 5,
     Day = 6,
+    Percent = 7,
 }
 
 /// Something to write. A text never becomes a number, a date or a formula.
@@ -254,6 +255,8 @@ pub enum Out {
     /// The month of this day, as a date that can be sorted.
     Month(Date),
     Day(Date),
+    /// Hundredths of a percent: 1650 is 16.5%.
+    Percent(i64),
 }
 
 impl From<String> for Out {
@@ -341,14 +344,15 @@ impl Book {
         book.file(
             "xl/styles.xml",
             &format!(
-                r##"<styleSheet xmlns="{MAIN}"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0{cents}"/><numFmt numFmtId="165" formatCode="mm/yyyy"/><numFmt numFmtId="166" formatCode="yyyy\-mm\-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7">{}{}{}{}{}{}{}</cellXfs></styleSheet>"##,
+                r##"<styleSheet xmlns="{MAIN}"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0{cents}"/><numFmt numFmtId="165" formatCode="mm/yyyy"/><numFmt numFmtId="166" formatCode="yyyy\-mm\-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">{}{}{}{}{}{}{}{}</cellXfs></styleSheet>"##,
                 style(0, 0),
                 style(49, 1),
                 style(49, 0),
                 style(164, 0),
                 style(3, 0),
                 style(165, 0),
-                style(166, 0)
+                style(166, 0),
+                style(10, 0)
             ),
         )?;
         Ok(book)
@@ -406,6 +410,7 @@ impl Book {
                 Out::Count(n) => (Kind::Count, n.to_string()),
                 Out::Month(d) => (Kind::Month, days(d).to_string()),
                 Out::Day(d) => (Kind::Day, days(d).to_string()),
+                Out::Percent(p) => (Kind::Percent, format!("{}.{:04}", p / 10_000, p % 10_000)),
             };
             text.push_str(&format!(r#"<c r="{}{row}" s="{}"><v>{value}</v></c>"#, letters(i), kind as u8));
         }

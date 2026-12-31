@@ -7,7 +7,7 @@ const en = read('en');
 const FORM = /_(zero|one|two|few|many|other)$/;
 const gaps = (s: string) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
 /** Names and codes that are the same everywhere. */
-const SAME = ['tax_number_hint', 'logo', 'mobile_money', 'total', 'nav_stock', 'exact', 'unit_tube', 'unit_sachet', 'form_injection', 'form_sachet', 'form'];
+const SAME = ['tax_number_hint', 'logo', 'mobile_money', 'total', 'nav_stock', 'exact', 'unit_tube', 'unit_sachet', 'form_injection', 'form_sachet', 'form', 'vat'];
 
 for (const l of ['sw', 'fr', 'ar'])
 	test(`${l} is complete`, () => {

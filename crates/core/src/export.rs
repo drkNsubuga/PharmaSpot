@@ -86,7 +86,7 @@ fn month_end(expires: &str) -> Out {
 }
 
 /// The columns of a product. The import recognises every one of them.
-const PRODUCT: [(&str, Kind); 14] = [
+const PRODUCT: [(&str, Kind); 15] = [
     ("name", Kind::Text),
     ("strength", Kind::Text),
     ("form", Kind::Text),
@@ -101,12 +101,15 @@ const PRODUCT: [(&str, Kind); 14] = [
     ("box_size", Kind::Count),
     ("box_price", Kind::Money),
     ("zero", Kind::Text),
+    ("vat", Kind::Text),
 ];
 
-fn template(e: &ExportInput, decimals: u8) -> Result<(Book, usize)> {
+fn template(e: &ExportInput, decimals: u8, with_vat: bool) -> Result<(Book, usize)> {
     // A date as text, because Excel makes 28 May of this year out of 05/28.
     let stock = [("stock", Kind::Count), ("stock_pack", Kind::Text), ("batch", Kind::Text), ("expires", Kind::Text), ("cost", Kind::Money)];
-    let columns: Vec<(&str, Kind)> = PRODUCT[..13].iter().copied().chain(stock).collect();
+    // Most shops are not registered for VAT, so only the others see that column.
+    let vat = with_vat.then_some(("vat", Kind::Text));
+    let columns: Vec<(&str, Kind)> = PRODUCT[..13].iter().copied().chain(stock).chain(vat).collect();
     // On a page of its own, so nobody brings the examples into the shop.
     let pages = [e.page("file_products", &columns), e.page("example", &columns)];
     let mut book = Book::new(&pages, decimals)?;
@@ -161,6 +164,7 @@ fn products(e: &ExportInput, db: &Connection, decimals: u8, today: Date) -> Resu
             size(pack("Box")),
             price(pack("Box")),
             e.word(&p.zero_rule).into(),
+            e.word(if p.vat { "vat_yes" } else { "vat_no" }).into(),
         ])?;
     }
     book.end_page()?;
@@ -256,6 +260,8 @@ fn sales(e: &ExportInput, db: &Connection, shop: &settings::Shop, (from, to): (D
             ("qty", Kind::Count),
             ("pack_price", Kind::Money),
             ("paid", Kind::Money),
+            ("vat_rate", Kind::Percent),
+            ("line_vat", Kind::Money),
             ("line_cost", Kind::Money),
             ("method", Kind::Text),
             ("reference", Kind::Text),
@@ -265,17 +271,17 @@ fn sales(e: &ExportInput, db: &Connection, shop: &settings::Shop, (from, to): (D
     let mut book = Book::new(&page, shop.decimals)?;
     book.page(1, &page[0], e.mirrored)?;
     let mut found = db.prepare(
-        "SELECT s.at AS at, s.number AS number, s.old_number, 0 AS back, l.pos AS pos, l.name, l.unit, l.unit_size, l.qty, l.price, l.net, l.cost, p.method, p.reference, ''
+        "SELECT s.at AS at, s.number AS number, s.old_number, 0 AS back, l.pos AS pos, l.name, l.unit, l.unit_size, l.qty, l.price, l.net, l.cost, p.method, p.reference, '', l.vat_rate, l.vat
          FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id JOIN payment p ON p.sale_id = s.id WHERE s.at >= ?1 AND s.at < ?2
          UNION ALL
-         SELECT r.at, s.number, s.old_number, 1, l.pos, l.name, l.unit, l.unit_size, -b.qty, l.price, -b.amount, -b.cost, r.method, '', r.reason
+         SELECT r.at, s.number, s.old_number, 1, l.pos, l.name, l.unit, l.unit_size, -b.qty, l.price, -b.amount, -b.cost, r.method, '', r.reason, l.vat_rate, -b.vat
          FROM refund r CROSS JOIN refund_line b ON b.refund_id = r.id JOIN sale_line l ON l.id = b.sale_line_id JOIN sale s ON s.id = l.sale_id WHERE r.at >= ?1 AND r.at < ?2
          ORDER BY at, number, back, pos",
     )?;
     let mut rows = found.query(span)?;
     while let Some(r) = rows.next()? {
         let (at, number, old, back): (i64, i64, String, bool) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
-        let (cost, reason): (i64, String) = (r.get(11)?, r.get(14)?);
+        let (cost, reason, rate): (i64, String, i64) = (r.get(11)?, r.get(14)?, r.get(15)?);
         let clock = time::stamp(at, &shop.time_zone)?; // "2026-12-30 0905 07"
         book.row(&[
             Out::Day(time::day_of(at, &shop.time_zone)?),
@@ -288,6 +294,8 @@ fn sales(e: &ExportInput, db: &Connection, shop: &settings::Shop, (from, to): (D
             Out::Count(r.get(8)?),
             Out::Money(r.get(9)?),
             Out::Money(r.get(10)?),
+            if rate == 0 { Out::Empty } else { Out::Percent(rate) },
+            Out::Money(r.get(16)?),
             if cost == 0 && !back { Out::Empty } else { Out::Money(cost) },
             e.word(&r.get::<_, String>(12)?).into(),
             r.get::<_, String>(13)?.into(),
@@ -307,7 +315,7 @@ impl App {
         let ((book, rows), title) = match e.what.as_str() {
             "template" => {
                 when = String::new();
-                (template(&e, shop.decimals)?, "file_template")
+                (template(&e, shop.decimals, shop.vat_rate > 0)?, "file_template")
             }
             "products" => (products(&e, &self.db, shop.decimals, today)?, "file_products"),
             "stock" => (stock_now(&e, &self.db, shop.decimals, today)?, "file_stock"),

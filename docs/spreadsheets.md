@@ -42,6 +42,7 @@ Only the name and the price of a single unit are needed.
 | **Counted in** | Tablet, Strip or Box. Empty: single units. |
 | **Batch**, **Expiry date** | From the box. Type the date like 05/2028. When there is a day, it comes before the month: 31/05/2028. |
 | **Cost of one** | What you paid for one of what you counted: one strip, when you counted strips. |
+| **VAT** | Only for shops that are registered for [VAT](vat.md): **With VAT** or **Exempt**, or yes and no. Empty: exempt. |
 
 Do you have two batches of one medicine? Use two rows with the same name, strength, form and brand. In the second row, only the batch columns are needed.
 
@@ -56,7 +57,7 @@ Each button makes an Excel file. Choose where to save it.
 
 - **Products and prices.** This file can also be brought into another shop.
 - **Stock by batch.** Every batch with its expiry date, how much is left, what it cost, and whether it is good, expired or recalled.
-- **Sales and refunds.** Choose **This month**, **Last month** or **Choose days**. There is one row for each medicine on a receipt. What came back is a row of its own with an amount below zero, so the sums are right.
+- **Sales and refunds.** Choose **This month**, **Last month** or **Choose days**. There is one row for each medicine on a receipt. What came back is a row of its own with an amount below zero, so the sums are right. For shops with [VAT](vat.md), each row has its rate, and the VAT that is inside what was paid.
 
 Barcodes and batch numbers stay as they are, with their zeros.
 
