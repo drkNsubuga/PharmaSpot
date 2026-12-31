@@ -7,8 +7,8 @@
 	import { ltr, t } from '../../text.svelte.ts';
 	import Button from '../../ui/Button.svelte';
 	import Chips from '../../ui/Chips.svelte';
+	import { methodName } from '../../units.ts';
 	import { asked, leaveIfRefused, Pages } from './pages.svelte.ts';
-	import { method } from './words.ts';
 	import PastList from './PastList.svelte';
 	let { open, chosen }: { open: (sale: string) => void; chosen?: string } = $props();
 
@@ -55,7 +55,7 @@
 			</dl>
 			{#if sums.paid.length}
 				<div class="min-w-0 grow basis-56"><h3 class="mb-1.5 font-bold">{t('how_paid_report')}</h3>
-					<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 [&_dd]:text-end [&_dd]:font-bold [&_dt]:text-muted">{#each sums.paid as p (p.method)}<dt>{method(p.method)}</dt><dd>{money(p.amount)}</dd>{/each}</dl>
+					<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 [&_dd]:text-end [&_dd]:font-bold [&_dt]:text-muted">{#each sums.paid as p (p.method)}<dt>{methodName(p.method)}</dt><dd>{money(p.amount)}</dd>{/each}</dl>
 				</div>
 			{/if}
 		</div>
@@ -66,7 +66,7 @@
 			<button type="button" onclick={() => open(s.sale_id)} aria-pressed={s.sale_id === chosen} class="flex min-h-14 w-full flex-wrap items-center gap-x-4 px-4 py-2 text-start hover:bg-soft {s.sale_id === chosen ? 'bg-soft' : ''}">
 				<span class="w-20 text-muted">{clockTime(s.at)}</span>
 				<span class="min-w-0 flex-1 basis-40"><b>{ltr(s.number)}</b>{#if s.refund}<b class="ms-2 text-warn">{t('refund')}</b>{/if}<br /><span class="text-sm text-muted">{ltr(s.first)}{#if s.lines > 1}{' '}{t('held_more', { count: s.lines - 1 })}{/if}</span></span>
-				<span class="text-end"><b class="tabular-nums">{money(s.amount)}</b><br /><span class="text-sm text-muted">{s.refunded ? t('refunded', { money: money(s.refunded) }) : method(s.method)}</span></span>
+				<span class="text-end"><b class="tabular-nums">{money(s.amount)}</b><br /><span class="text-sm text-muted">{s.refunded ? t('refunded', { money: money(s.refunded) }) : s.methods.map(methodName).join(' + ')}</span></span>
 			</button>
 		{/snippet}
 	</PastList>

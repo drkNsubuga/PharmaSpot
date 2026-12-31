@@ -14,7 +14,7 @@ At the top you see how the sales add up: the amount **before discounts**, minus 
 
 A refund counts on the day the money went back. So a day can have a refund for a sale of last week, and the figures of last week stay as they were.
 
-Below is every sale and every refund, the newest first. Choose one to see its medicines with their batches, the payment with its transaction ID, and what came back. **Print a copy** prints the receipt again. **COPY** stands on it, so nobody takes it for the first one.
+Below is every sale and every refund, the newest first. Choose one to see its medicines with their batches, how it was paid with the transaction ID, and what came back. A sale that was paid in two ways is one line, and shows both. **Print a copy** prints the receipt again. **COPY** stands on it, so nobody takes it for the first one.
 
 > [!NOTE]
 > Staff find one receipt without the PIN: on **Sell**, choose **Receipts**. See [Refunds](refunds.md).

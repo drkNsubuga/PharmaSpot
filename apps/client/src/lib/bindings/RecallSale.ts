@@ -4,7 +4,7 @@ export type RecallSale = { number: string, at: number,
 /**
  * Base units of this batch, without what came back.
  */
-qty: number, method: string, 
+qty: number, 
 /**
  * The transaction ID of mobile money. Often the only way to reach the customer.
  */

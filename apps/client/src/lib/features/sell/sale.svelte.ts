@@ -5,6 +5,7 @@ import { call, isCoreError } from '../../core.ts';
 import type { Held } from '../../bindings/Held.ts';
 import type { Cart } from '../../bindings/Cart.ts';
 import type { CartLine } from '../../bindings/CartLine.ts';
+import type { Pay } from '../../bindings/Pay.ts';
 import type { Product } from '../../bindings/Product.ts';
 import type { Quote } from '../../bindings/Quote.ts';
 import type { Receipt } from '../../bindings/Receipt.ts';
@@ -257,9 +258,9 @@ class CurrentSale {
 		this.mode = 'pay';
 	}
 
-	async finish(method: string, given: number, reference: string) {
-		const pay = () => call('sale_complete', { id: this.#id, cart: this.cart, pay: { method, given, reference } });
-		const receipt = await attempt(() => asOwner(t('why_discount', { limit: app.shop?.discount_limit ?? 0 }), pay));
+	async finish(pay: Pay) {
+		const complete = () => call('sale_complete', { id: this.#id, cart: this.cart, pay });
+		const receipt = await attempt(() => asOwner(t('why_discount', { limit: app.shop?.discount_limit ?? 0 }), complete));
 		if (!receipt) return;
 		this.clear();
 		this.receipt = receipt;

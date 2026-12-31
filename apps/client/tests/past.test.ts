@@ -53,11 +53,18 @@ test('the owner looks back at sales, opens one, and prints a copy', async ({ til
 	await expect(page.locator('.paper')).toContainText('COPY');
 	await expect(page.locator('.paper')).toContainText('T1-000001');
 
-	// The receipt of a new sale is not a copy.
+	// Staff print an old receipt too, and that is a copy as well. The receipt of a new sale is not.
 	await till.open('/refund');
 	await till.click(main.getByRole('button', { name: /T1-000001/ }));
 	await till.press('Print receipt');
-	await expect(page.locator('.paper')).toContainText('T1-000001');
+	await expect(page.locator('.paper')).toContainText('COPY');
+	await till.open();
+	await till.press(/Paracetamol/);
+	await till.press('Take payment');
+	await till.press('Exact');
+	await till.press('Complete sale');
+	await till.press('Print receipt');
+	await expect(page.locator('.paper')).toContainText('T1-000002');
 	await expect(page.locator('.paper')).not.toContainText('COPY');
 });
 

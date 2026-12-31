@@ -63,6 +63,21 @@ pub struct Pay {
     pub given: i64,
     /// Transaction ID, needed for mobile money.
     pub reference: String,
+    /// When the customer pays in two ways: what `method` does not pay.
+    #[serde(default)]
+    #[ts(optional)]
+    pub part: Option<PayPart>,
+}
+
+/// The second way of paying. Never cash: cash is always `method`, because only cash can have change.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[ts(export)]
+pub struct PayPart {
+    /// "mobile" or "card".
+    pub method: String,
+    /// Above 0 and below the total. `method` pays the rest.
+    pub amount: i64,
+    pub reference: String,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -82,6 +97,21 @@ pub struct ReceiptLine {
     pub batches: String,
 }
 
+/// One way in which a sale was paid.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub struct ReceiptPart {
+    pub method: String,
+    /// All parts together are the total.
+    pub amount: i64,
+    /// More than `amount` only when there was change.
+    pub given: i64,
+    /// The transaction ID of mobile money.
+    pub reference: String,
+    /// What went back this way until now.
+    pub returned: i64,
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct Receipt {
@@ -92,8 +122,8 @@ pub struct Receipt {
     pub gross: i64,
     pub discount: i64,
     pub total: i64,
-    pub method: String,
-    pub given: i64,
+    /// One, or two with different methods. Cash comes first.
+    pub paid: Vec<ReceiptPart>,
     pub change: i64,
     pub refunded: i64,
     /// The VAT inside `total`, and inside `refunded`.
@@ -209,16 +239,16 @@ fn take_stock(db: &Connection, line: &QuoteLine, line_id: &str, at: i64, today: 
 pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
     let mut r = db
         .query_row(
-            "SELECT s.id, s.number, s.at, s.gross, s.discount, s.total, p.method, p.given, p.amount,
+            "SELECT s.id, s.number, s.at, s.gross, s.discount, s.total,
                     (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id), s.old_number,
                     (SELECT coalesce(sum(vat), 0) FROM sale_line WHERE sale_id = s.id),
                     (SELECT coalesce(sum(l.vat), 0) FROM refund r JOIN refund_line l ON l.refund_id = r.id WHERE r.sale_id = s.id)
-             FROM sale s JOIN payment p ON p.sale_id = s.id WHERE s.id = ?1",
+             FROM sale s WHERE s.id = ?1",
             [id],
             |r| {
                 Ok(Receipt {
                     id: r.get(0)?,
-                    number: match r.get::<_, String>(10)? {
+                    number: match r.get::<_, String>(7)? {
                         old if old.is_empty() => number_text(r.get(1)?),
                         old => old, // as printed on the receipt from 1.x
                     },
@@ -227,17 +257,24 @@ pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
                     gross: r.get(3)?,
                     discount: r.get(4)?,
                     total: r.get(5)?,
-                    method: r.get(6)?,
-                    given: r.get(7)?,
-                    change: r.get::<_, i64>(7)? - r.get::<_, i64>(8)?,
-                    refunded: r.get(9)?,
-                    vat: r.get(11)?,
-                    refunded_vat: r.get(12)?,
+                    paid: vec![],
+                    change: 0,
+                    refunded: r.get(6)?,
+                    vat: r.get(8)?,
+                    refunded_vat: r.get(9)?,
                 })
             },
         )
         .optional()?
         .ok_or_else(|| Error::new("no_receipt"))?;
+    r.paid = db
+        .prepare_cached(
+            "SELECT method, amount, given, reference, (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = p.sale_id AND method = p.method)
+             FROM payment p WHERE sale_id = ?1 ORDER BY rowid",
+        )?
+        .query_map([id], |r| Ok(ReceiptPart { method: r.get(0)?, amount: r.get(1)?, given: r.get(2)?, reference: r.get(3)?, returned: r.get(4)? }))?
+        .collect::<rusqlite::Result<_>>()?;
+    r.change = r.paid.iter().map(|p| p.given - p.amount).sum();
     r.lines = db
         .prepare_cached(
             "SELECT l.id, l.name, l.unit, l.qty, l.price, l.net,
@@ -265,6 +302,31 @@ pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
     Ok(r)
 }
 
+/// What one method pays, and what was handed over for it.
+fn handed(method: &str, amount: i64, given: i64, reference: &str) -> Result<i64> {
+    match method {
+        "cash" if given < amount => Err(Error::about("not_enough", amount - given)),
+        "cash" => Ok(given),
+        "mobile" if reference.trim().len() < 6 => Err(Error::new("reference_needed")),
+        "mobile" | "card" => Ok(amount),
+        _ => Err(Error::new("bad_request")),
+    }
+}
+
+/// The rows for `payment`: method, amount, given and reference. Together they are exactly the total.
+fn payments(pay: &Pay, total: i64) -> Result<Vec<(&str, i64, i64, &str)>> {
+    let part = pay.part.as_ref();
+    if part.is_some_and(|p| p.method == "cash" || p.method == pay.method || !(1..total).contains(&p.amount)) {
+        return Err(Error::new("bad_request"));
+    }
+    let first = total - part.map_or(0, |p| p.amount);
+    let mut rows = vec![(pay.method.as_str(), first, handed(&pay.method, first, pay.given, &pay.reference)?, pay.reference.trim())];
+    if let Some(p) = part {
+        rows.push((&p.method, p.amount, handed(&p.method, p.amount, 0, &p.reference)?, p.reference.trim()));
+    }
+    Ok(rows)
+}
+
 impl App {
     pub fn sale_quote(&self, cart: Cart) -> Result<Quote> {
         quote(&self.db, &cart, self.today()?)
@@ -284,13 +346,7 @@ impl App {
         if q.owner_needed {
             self.require_owner()?;
         }
-        let given = match pay.method.as_str() {
-            "cash" if pay.given < q.total => return Err(Error::about("not_enough", q.total - pay.given)),
-            "cash" => pay.given,
-            "mobile" if pay.reference.trim().len() < 6 => return Err(Error::new("reference_needed")),
-            "mobile" | "card" => q.total,
-            _ => return Err(Error::new("bad_request")),
-        };
+        let paid = payments(&pay, q.total)?;
         let tx = self.db.transaction()?;
         let number: i64 = tx.query_row("SELECT max(coalesce(max(number), 0), 0) + 1 FROM sale", [], |r| r.get(0))?;
         tx.execute(
@@ -324,7 +380,9 @@ impl App {
                 ),
             )?;
         }
-        tx.execute("INSERT INTO payment VALUES (?1, ?2, ?3, ?4, ?5, ?6)", (new_id(), id, &pay.method, q.total, given, pay.reference.trim()))?;
+        for (method, amount, given, reference) in paid {
+            tx.execute("INSERT INTO payment VALUES (?1, ?2, ?3, ?4, ?5, ?6)", (new_id(), id, method, amount, given, reference))?;
+        }
         if q.owner_needed {
             audit(&tx, now, "large_discount", &format!("{} {}", number_text(number), q.discount))?;
         }
