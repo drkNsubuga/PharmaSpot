@@ -21,6 +21,7 @@ import type { Shop } from './bindings/Shop.ts';
 import type { Status } from './bindings/Status.ts';
 import type { StockDetail } from './bindings/StockDetail.ts';
 import type { Today } from './bindings/Today.ts';
+import type { V1Picture } from './bindings/V1Picture.ts';
 import type { V1Summary } from './bindings/V1Summary.ts';
 
 /** Every command of the core: [arguments, answer]. Keep in step with crates/core/src/api.rs. */
@@ -39,6 +40,8 @@ interface Api {
 	popular: [object, Product[]];
 	scan: [{ code: string }, Scanned];
 	product: [{ id: string }, Product];
+	/** Data addresses for <img>, by product. */
+	pictures: [{ ids: string[] }, Record<string, string>];
 	save_product: [{ input: ProductInput }, Product];
 	sale_quote: [{ cart: Cart }, Quote];
 	sale_complete: [{ id: string; cart: Cart; pay: Pay }, Receipt];
@@ -64,6 +67,8 @@ interface Api {
 	/** PharmaSpot 1.x: a backup in base64, or null to look for it on this computer. */
 	v1_read: [{ file: string | null }, V1Summary | null];
 	v1_import: [object, V1Summary];
+	v1_next_picture: [object, V1Picture | null];
+	v1_save_picture: [{ content: string }, null];
 }
 
 export type { CoreError };

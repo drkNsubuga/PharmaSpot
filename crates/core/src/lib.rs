@@ -6,6 +6,7 @@ mod catalog;
 mod delivery;
 mod error;
 mod owner;
+mod picture;
 mod refund;
 mod report;
 mod sale;
@@ -21,7 +22,7 @@ use std::path::{Path, PathBuf};
 /// Of the database tables. Raise it together with a migration.
 const VERSION: i64 = MIGRATIONS.len() as i64;
 /// Each brings the database from the version before it to its own. Never change one that has been released: add another.
-const MIGRATIONS: [&str; 2] = [include_str!("schema.sql"), include_str!("migration-2.sql")];
+const MIGRATIONS: [&str; 3] = [include_str!("schema.sql"), include_str!("migration-2.sql"), include_str!("migration-3.sql")];
 
 type Clock = Box<dyn Fn() -> i64 + Send>;
 
@@ -33,6 +34,7 @@ pub struct App {
     backup_folder: Option<PathBuf>,
     v1_folder: Option<PathBuf>,
     v1: Option<v1::V1>,
+    v1_pictures: Option<v1::Waiting>,
     /// Filled by the first search, emptied when a product changes.
     search_index: std::cell::OnceCell<Vec<catalog::Entry>>,
 }
@@ -76,7 +78,7 @@ impl App {
         db.pragma_update(None, "synchronous", "FULL")?; // a power cut must not lose a finished sale
         db.pragma_update(None, "foreign_keys", true)?;
         migrate(&db)?;
-        Ok(Self { db, clock, owner_until: 0, backup_folder: None, v1_folder: None, v1: None, search_index: std::cell::OnceCell::new() })
+        Ok(Self { db, clock, owner_until: 0, backup_folder: None, v1_folder: None, v1: None, v1_pictures: None, search_index: std::cell::OnceCell::new() })
     }
 
     fn now(&self) -> i64 {

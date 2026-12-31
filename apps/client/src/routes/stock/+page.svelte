@@ -12,6 +12,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import Page from '#lib/ui/Page.svelte';
+	import Picture from '#lib/ui/Picture.svelte';
 	import SearchField from '#lib/ui/SearchField.svelte';
 	import Tag from '#lib/ui/Tag.svelte';
 
@@ -60,6 +61,7 @@
 		<div bind:this={panel} class="flex flex-1 flex-col gap-5 p-5 md:p-6">
 			{#if detail}
 				{const p = $derived(detail.product)}
+				<Picture product={p} name={t('picture_of', { name: fullName(p) })} class="h-40 w-full" />
 				<div><h2 class="text-[1.375rem]">{fullName(p)}</h2><span class="text-muted">{p.form}, {t('shelf')} {ltr(p.shelf || '–')}</span></div>
 				{#if p.alert}<div class="note {p.alert === 'expired' ? 'bg-bad-bg text-bad' : 'bg-warn-bg text-warn'}">{t(`advice_${p.alert}` as Key)}</div>{/if}
 				<section class="flex flex-col gap-1"><h3 class="font-bold">{t('batches')}</h3>

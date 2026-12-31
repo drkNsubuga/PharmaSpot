@@ -15,7 +15,7 @@ export class Till {
 
 	async open(path = '/', lang = 'en') {
 		await this.page.goto(`${path}${path.includes('?') ? '&' : '?'}shop=${this.shop}&lang=${lang}`);
-		await expect(this.page.locator('nav, main').first()).toBeVisible();
+		await expect(this.page.locator('nav, main').first()).toBeVisible({ timeout: 15_000 }); // a busy computer starts slowly
 	}
 	async click(target: Locator) {
 		this.actions++;

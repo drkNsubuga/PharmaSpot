@@ -19,6 +19,10 @@ Your data is saved after every step. Restarting PharmaSpot never loses a complet
 | **This is not a complete PharmaSpot 1.x backup** | Make a new backup in 1.x with **File**, then **Backup**. Do not unzip it. |
 | **This shop already has products or sales** | [Moving from 1.x](from-version-1.md) works only into a new, empty shop. |
 
+## A picture cannot be opened
+
+PharmaSpot opens JPEG, PNG and WebP pictures. Photos from some iPhones are HEIC: send them to the computer as JPEG.
+
 ## The scanner does nothing
 
 1. Test it in another program, such as Notepad. A number should appear.

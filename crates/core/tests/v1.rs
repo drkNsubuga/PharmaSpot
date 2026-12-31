@@ -96,6 +96,47 @@ fn old_and_new_sales_live_together() {
 }
 
 #[test]
+fn old_pictures_come_one_by_one() {
+    let mut shop = Shop::new();
+    assert_eq!(read(&mut shop, REAL)["pictures"], 2);
+    shop.owner();
+    shop.ok("v1_import", json!({}));
+    let mut seen = 0;
+    // The screen makes each one small. What is not a picture is sent back empty.
+    while let Some(content) = shop.ok("v1_next_picture", json!({}))["content"].as_str().map(String::from) {
+        seen += 1;
+        let real = BASE64_STANDARD.decode(&content).unwrap().starts_with(b"\x89PNG");
+        shop.ok("v1_save_picture", json!({"content": if real { content.as_str() } else { "" }}));
+    }
+    assert_eq!(seen, 2);
+    assert_ne!(named(&mut shop, "paracetamol")["picture"], 0);
+    assert_eq!(named(&mut shop, "vitamin")["picture"], 0);
+    assert_eq!(shop.ok("v1_next_picture", json!({})), Value::Null);
+}
+
+#[test]
+fn a_picture_name_cannot_leave_the_folder() {
+    let folder = std::env::temp_dir().join(format!("pharmaspot-v1-pictures-{}", std::process::id()));
+    let (tables, uploads) = (folder.join("server/databases"), folder.join("uploads"));
+    std::fs::create_dir_all(&tables).unwrap();
+    std::fs::create_dir_all(&uploads).unwrap();
+    std::fs::write(folder.join("secret.png"), "secret").unwrap();
+    std::fs::write(uploads.join("ok.png"), "fine").unwrap();
+    let row = |id: i64, img: &str| json!({"_id": id, "name": format!("P{id}"), "price": "5", "img": img}).to_string();
+    let rows = [row(1, "../secret.png"), row(2, "..\\secret.png"), row(3, "C:secret.png"), row(4, "gone.png"), row(5, "ok.png"), row(6, "")];
+    std::fs::write(tables.join("inventory.db"), rows.join("\n")).unwrap();
+    let mut shop = Shop::new();
+    shop.app.look_for_v1_in(tables);
+    assert_eq!(shop.ok("v1_read", json!({"file": null}))["pictures"], 2);
+    shop.owner();
+    shop.ok("v1_import", json!({}));
+    assert_eq!(shop.ok("v1_next_picture", json!({}))["content"], BASE64_STANDARD.encode("fine"));
+    shop.ok("v1_save_picture", json!({"content": ""}));
+    assert_eq!(shop.ok("v1_next_picture", json!({})), Value::Null, "the missing file is skipped");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
 fn awkward_data_from_older_versions() {
     let inventory = [
         json!({"_id": 1, "name": "Zinc", "barcode": 12345678905_i64, "price": "500", "quantity": "10", "stock": 1, "minStock": "3", "expirationDate": "31-May-2028"}),
@@ -183,7 +224,7 @@ fn a_shop_from_before_the_update_keeps_working() {
     old.execute_batch("PRAGMA user_version = 1; INSERT INTO sale VALUES ('00000000-0000-4000-8000-000000000001', 1, 5, 100, 0, 100);").unwrap();
     drop(old);
     let app = pharmaspot_core::App::open(&path).unwrap();
-    assert_eq!(app.count("PRAGMA user_version").unwrap(), 2);
+    assert_eq!(app.count("PRAGMA user_version").unwrap(), 3);
     assert_eq!(app.count("SELECT count(*) FROM sale WHERE old_number = ''").unwrap(), 1);
     assert!(folder.join("shop.before-update.db").exists(), "the shop as it was is kept");
     drop(app);

@@ -13,4 +13,8 @@ batch: string, expires: string,
 /**
  * "", "soon", "low", "zero", "recount" or "expired".
  */
-alert: string, months_left: number | null, };
+alert: string, months_left: number | null, 
+/**
+ * Changes when the picture changes. 0: no picture.
+ */
+picture: number, };

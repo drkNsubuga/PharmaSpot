@@ -6,6 +6,7 @@
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { app, fullDate, money } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
+	import { small } from '#lib/picture.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Done from '#lib/ui/Done.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -39,7 +40,19 @@
 		busy = true;
 		done = !!(await attempt(() => asOwner(t('why_move'), () => call('v1_import', {}))));
 		busy = false;
-		if (done) await app.refresh();
+		if (!done) return;
+		await app.refresh();
+		await pictures();
+	}
+	/** Old pictures can be large. They are made small one by one, while people already work. */
+	let pictureNow = $state('');
+	async function pictures() {
+		for (let next; (next = await call('v1_next_picture', {}).catch(() => null)); ) {
+			pictureNow = t('move_pictures', { done: next.all - next.left + 1, all: next.all });
+			const bytes = Uint8Array.from(atob(next.content), (c) => c.charCodeAt(0));
+			await call('v1_save_picture', { content: (await small(new Blob([bytes]))) ?? '' });
+		}
+		pictureNow = '';
 	}
 	/** Things to do something about come before things that are only good to know. */
 	const URGENT = ['unfinished', 'damaged', 'unreadable_sale', 'no_price', 'below_zero', 'expired'];
@@ -61,8 +74,9 @@
 		<dl class="card grid max-w-3xl grid-cols-2 gap-x-6 gap-y-4 p-5 tabular-nums md:grid-cols-4 [&_dd]:text-xl [&_dd]:font-bold [&_dt]:text-muted">
 			<div class="col-span-full"><dt>{t('move_shop')}</dt><dd>{found.shop || '–'}</dd></div>
 			<div><dt>{t('products')}</dt><dd>{ltr(found.products.toLocaleString('en-US'))}</dd></div>
+			{#if found.pictures}<div><dt>{t('pictures')}</dt><dd>{ltr(found.pictures.toLocaleString('en-US'))}</dd></div>{/if}
 			<div><dt>{t('move_sales')}</dt><dd>{ltr(found.sales.toLocaleString('en-US'))}</dd></div>
-			<div class="md:col-span-2"><dt>{t('move_total')}</dt><dd>{money(found.sales_total)}</dd></div>
+			<div class={found.pictures ? '' : 'md:col-span-2'}><dt>{t('move_total')}</dt><dd>{money(found.sales_total)}</dd></div>
 			{#if found.first_at && found.last_at}<div class="col-span-full"><dt>{t('move_period')}</dt><dd class="text-base!">{fullDate(found.first_at)} – {fullDate(found.last_at)}</dd></div>{/if}
 		</dl>
 		{#if notes.length}
@@ -80,6 +94,7 @@
 	{#snippet side()}
 		{#if done && found}
 			<Done tag={t('move_done')} label={t('products')} big={ltr(found.products.toLocaleString('en-US'))}>
+				{#if pictureNow}<p role="status" class="note bg-soft">{pictureNow}</p>{/if}
 				<p><b>{t('move_count_now')}</b> {t('move_count_why')}</p>
 				{#snippet actions()}<Button href="/">{t('go_to_sell')}</Button><Button kind="main" href="/stock/count">{t('count_stock')}</Button>{/snippet}
 			</Done>

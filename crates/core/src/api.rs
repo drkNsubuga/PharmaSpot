@@ -31,6 +31,7 @@ impl App {
             "popular" => out(self.popular()?),
             "scan" => out(self.scan(&text("code")?)?),
             "product" => out(self.product(&text("id")?)?),
+            "pictures" => out(self.pictures(arg(a, "ids")?)?),
             "save_product" => out(self.save_product(arg(a, "input")?)?),
             "sale_quote" => out(self.sale_quote(arg(a, "cart")?)?),
             "sale_complete" => out(self.sale_complete(&text("id")?, arg(a, "cart")?, arg(a, "pay")?)?),
@@ -54,6 +55,8 @@ impl App {
             "backup_now" => out(self.backup_now()?),
             "restore" => out(self.restore(&text("name")?)?),
             "v1_read" => out(self.v1_read(arg(a, "file")?)?),
+            "v1_next_picture" => out(self.v1_next_picture()?),
+            "v1_save_picture" => out(self.v1_save_picture(&text("content")?)?),
             "v1_import" => out(self.v1_import()?),
             _ => Err(Error::about("bad_request", name)),
         }

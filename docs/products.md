@@ -20,6 +20,15 @@ Type a price for every pack you sell. A strip may cost less than ten single tabl
 
 Leave the strip or box price empty if you do not sell it that way.
 
+## Pictures
+
+A picture is optional. It helps with creams, syrups and cosmetics, and helps new staff to find the right box. You see it on the **Sold most here** tiles and in the details under **Stock**.
+
+Choose a file, drop it on the box, or paste it. PharmaSpot makes it small by itself, and every backup includes it.
+
+> [!WARNING]
+> **Always read the name and the strength.** Many boxes look alike, and makers change them. Use a photo of your own box, and replace it when the box changes. Do not use a picture from the internet: it may show another strength.
+
 ## When the count says zero
 
 - **Warn, then sell.** Best for most products. If it is on the shelf, you can sell it, and it is marked for a recount.

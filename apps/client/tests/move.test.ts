@@ -32,6 +32,7 @@ test('a shop moves over from 1.x and sells at once', async ({ till, page }) => {
 	await expect(till.cart()).toContainText('Everything is here');
 	await till.click(till.cart().getByRole('link', { name: 'Go to Sell' }));
 	await expect(page.getByRole('list', { name: 'Sold most here' }).getByRole('button').first()).toContainText('Paracetamol 500mg');
+	await expect(page.getByRole('list', { name: 'Sold most here' }).getByRole('button').first().locator('img'), 'with its old picture').toBeVisible();
 	await till.scan('12345678905'); // without the zeros the box has
 	await expect(till.total()).toContainText('1,000');
 	await till.press('Take payment');
