@@ -1,8 +1,31 @@
-use crate::{App, Error, Result, audit, owner, time};
+use crate::{App, Error, Result, audit, owner, picture, time};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+/// How the receipt looks. Shops from before this existed get the defaults.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(default)]
+#[ts(export)]
+pub struct ReceiptStyle {
+    /// "58", "80" or "a4": the width of the paper in millimetres.
+    pub paper: String,
+    pub large_text: bool,
+    /// Print by itself after every sale.
+    pub automatic: bool,
+    pub copies: u8,
+    /// Batch and expiry date under each medicine. They help in a recall.
+    pub batches: bool,
+    /// A barcode that finds the sale again.
+    pub barcode: bool,
+}
+
+impl Default for ReceiptStyle {
+    fn default() -> Self {
+        Self { paper: "80".into(), large_text: false, automatic: false, copies: 1, batches: false, barcode: true }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -21,6 +44,14 @@ pub struct Shop {
     pub discount_limit: u8,
     /// Cash left in the drawer overnight.
     pub float_amount: i64,
+    /// Up to a few lines, as printed.
+    #[serde(default)]
+    pub address: String,
+    /// VAT or TIN, with its own name in front, such as "TIN 1000123456".
+    #[serde(default)]
+    pub tax_number: String,
+    #[serde(default)]
+    pub receipt: ReceiptStyle,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -63,6 +94,11 @@ fn check(shop: &Shop) -> Result<()> {
     if shop.name.trim().is_empty() {
         return Err(Error::new("name_needed"));
     }
+    let paper_ok = ["58", "80", "a4"].contains(&shop.receipt.paper.as_str()) && (1..=3).contains(&shop.receipt.copies);
+    let texts = [&shop.address, &shop.footer, &shop.phone, &shop.tax_number];
+    if !paper_ok || texts.iter().any(|t| t.chars().count() > 300) {
+        return Err(Error::new("bad_request"));
+    }
     if shop.decimals > 3 || shop.discount_limit > 100 || shop.float_amount < 0 {
         return Err(Error::new("bad_request"));
     }
@@ -100,6 +136,9 @@ impl App {
             footer: String::new(),
             discount_limit: 10,
             float_amount: 0,
+            address: String::new(),
+            tax_number: String::new(),
+            receipt: ReceiptStyle::default(),
         };
         check(&shop)?;
         let now = self.now();
@@ -112,12 +151,42 @@ impl App {
         Ok(code)
     }
 
-    pub fn save_shop(&mut self, new: Shop) -> Result<Shop> {
+    /// Amounts are stored in the smallest coin, so 1,000 shillings would become 10.00 in a currency with cents.
+    /// Prices are converted. Once there are sales or stock, the number of decimals stays.
+    pub fn save_shop(&mut self, mut new: Shop) -> Result<Shop> {
         self.require_owner()?;
         check(&new)?;
-        put(&self.db, "shop", &serde_json::to_string(&new)?)?;
-        audit(&self.db, self.now(), "settings", "")?;
+        let now = self.now();
+        let tx = self.db.transaction()?;
+        let old = shop(&tx)?.decimals;
+        if new.decimals != old {
+            let used: i64 = tx.query_row("SELECT (SELECT count(*) FROM sale) + (SELECT count(*) FROM stock_movement)", [], |r| r.get(0))?;
+            let step = 10_i64.pow(u32::from(new.decimals.abs_diff(old)));
+            let (up, down) = if new.decimals > old { (step, 1) } else { (1, step) };
+            let uneven: i64 = tx.query_row("SELECT count(*) FROM product_unit WHERE price % ?1 <> 0", [down], |r| r.get(0))?;
+            if used + uneven > 0 {
+                return Err(Error::new("decimals_fixed"));
+            }
+            tx.execute("UPDATE product_unit SET price = price * ?1 / ?2", [up, down])?;
+            new.float_amount = new.float_amount * up / down;
+        }
+        put(&tx, "shop", &serde_json::to_string(&new)?)?;
+        audit(&tx, now, "settings", &new.currency)?;
+        tx.commit()?;
         Ok(new)
+    }
+
+    /// The logo on the receipt, ready for an `<img>`. Empty when there is none.
+    pub fn logo(&self) -> Result<String> {
+        Ok(get(&self.db, "logo")?.unwrap_or_default())
+    }
+
+    /// `content` is a small picture in base64. Empty removes the logo.
+    pub fn save_logo(&mut self, content: &str) -> Result<String> {
+        self.require_owner()?;
+        let logo = if content.is_empty() { String::new() } else { picture::data_address(content)? };
+        put(&self.db, "logo", &logo)?;
+        Ok(logo)
     }
 
     pub(crate) fn today(&self) -> Result<Date> {

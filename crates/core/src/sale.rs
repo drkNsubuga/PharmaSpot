@@ -71,6 +71,8 @@ pub struct ReceiptLine {
     pub price: i64,
     pub net: i64,
     pub returned: i64,
+    /// "P63 05/2028", or several with commas. Empty when the batch is not known.
+    pub batches: String,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -206,11 +208,13 @@ pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
     r.lines = db
         .prepare_cached(
             "SELECT l.id, l.name, l.unit, l.qty, l.price, l.net,
-                    (SELECT coalesce(sum(qty), 0) FROM refund_line WHERE sale_line_id = l.id)
+                    (SELECT coalesce(sum(qty), 0) FROM refund_line WHERE sale_line_id = l.id),
+                    (SELECT coalesce(group_concat(DISTINCT b.code || CASE WHEN b.expires = '' THEN '' ELSE ' ' || substr(b.expires, 6) || '/' || substr(b.expires, 1, 4) END), '')
+                     FROM stock_movement m JOIN batch b ON b.id = m.batch_id WHERE m.ref = l.id AND m.kind = 'sale' AND b.code <> '')
              FROM sale_line l WHERE sale_id = ?1 ORDER BY pos",
         )?
         .query_map([id], |r| {
-            Ok(ReceiptLine { id: r.get(0)?, name: r.get(1)?, unit: r.get(2)?, qty: r.get(3)?, price: r.get(4)?, net: r.get(5)?, returned: r.get(6)? })
+            Ok(ReceiptLine { id: r.get(0)?, name: r.get(1)?, unit: r.get(2)?, qty: r.get(3)?, price: r.get(4)?, net: r.get(5)?, returned: r.get(6)?, batches: r.get(7)? })
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(r)

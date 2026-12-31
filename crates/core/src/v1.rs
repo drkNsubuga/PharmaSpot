@@ -491,8 +491,9 @@ impl App {
     }
 
     /// The next old picture as it was, for the screen to make small. None when there are no more.
+    /// The owner agreed to the whole move, and only products from that move get one. So this goes on after the owner
+    /// went back to selling, which locks the owner's pages.
     pub fn v1_next_picture(&mut self) -> Result<Option<V1Picture>> {
-        self.require_owner()?;
         let Some(waiting) = &mut self.v1_pictures else { return Ok(None) };
         while let Some((_, name)) = waiting.list.last() {
             if let Some(content) = waiting.from.read(name) {
@@ -507,7 +508,6 @@ impl App {
 
     /// Saves the small version of the picture that `v1_next_picture` gave. Empty: it was not a picture, skip it.
     pub fn v1_save_picture(&mut self, content: &str) -> Result<()> {
-        self.require_owner()?;
         let next = self.v1_pictures.as_mut().and_then(|w| w.list.pop());
         match next {
             Some((product, _)) if !content.is_empty() => picture::save(&self.db, &product, content, self.now()),

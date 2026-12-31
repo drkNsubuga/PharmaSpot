@@ -2,23 +2,23 @@
 	import { goto } from '$app/navigation';
 	import { call } from '#lib/core.ts';
 	import { attempt, problem } from '#lib/problem.svelte.ts';
-	import { app } from '#lib/shop.svelte.ts';
+	import { app, COUNTRIES, countries } from '#lib/shop.svelte.ts';
 	import { theme } from '#lib/theme.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
 	import BackupList from '#lib/features/backup/BackupList.svelte';
+	import Currency from '#lib/features/shop/Currency.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import Note from '#lib/ui/Note.svelte';
 
-	/** Country code, name, currency and its decimal places. */
-	const COUNTRIES = { UG: ['Uganda', 'USh', 0], KE: ['Kenya', 'KSh', 2], TZ: ['Tanzania', 'TSh', 0], RW: ['Rwanda', 'FRw', 0], other: [t('another_country'), '$', 2] } as const;
-	type Country = keyof typeof COUNTRIES;
-	const options = Object.entries(COUNTRIES).map(([k, v]) => [k, v[0]] as [Country, string]);
+	/** The four most likely countries are one tap. The rest are in a list. */
+	const options: [string, string][] = [...countries().slice(0, 4), ['other', t('another_country')]];
 
 	let restoring = $state(false);
 	let step = $state(1);
 	let name = $state('');
-	let country = $state<Country>('UG');
+	let country = $state('UG');
+	let other = $state(false);
 	let currency = $state('USh');
 	let decimals = $state(0);
 	let pin = $state('');
@@ -61,13 +61,8 @@
 			<form class="contents" onsubmit={(e) => { e.preventDefault(); if (name.trim()) step = 2; }}>
 				<h1 class="text-[2rem] leading-tight">{t('setup_shop')}</h1>
 				<label class="flex max-w-md flex-col gap-1.5"><b>{t('shop_name')}</b><input class="field h-13 text-lg" bind:value={name} autocomplete="organization" /></label>
-				<div class="flex flex-col gap-2"><b>{t('country')}</b><Chips label={t('country')} {options} bind:value={country} pick={(c) => ([, currency, decimals] = COUNTRIES[c])} /></div>
-				{#if country === 'other'}
-					<div class="flex flex-wrap gap-3">
-						<label class="flex flex-col gap-1.5"><b>{t('currency_sign')}</b><input class="field w-32" maxlength="5" bind:value={currency} /></label>
-						<div class="flex flex-col gap-1.5"><b>{t('smallest_amount')}</b><Chips label={t('smallest_amount')} options={[[0, ltr('1')], [2, ltr('0.01')], [3, ltr('0.001')]]} bind:value={decimals} /></div>
-					</div>
-				{/if}
+				<div class="flex flex-col gap-2"><b>{t('country')}</b><Chips label={t('country')} {options} value={other ? 'other' : country} pick={(c) => { other = c === 'other'; country = other ? 'GH' : c; [currency, decimals] = COUNTRIES[country]; }} /></div>
+				{#if other}<div class="max-w-2xl"><Currency bind:country bind:currency bind:decimals /></div>{/if}
 				<Button kind="main" type="submit" disabled={!name.trim()} class="mt-auto max-w-md">{t('continue')}</Button>
 				<Button kind="quiet" class="self-start" onclick={() => (restoring = true)}>{t('have_backup')}</Button>
 			</form>

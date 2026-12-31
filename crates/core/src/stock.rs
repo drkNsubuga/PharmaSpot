@@ -172,6 +172,26 @@ impl App {
         Ok(StockDetail { product: catalog::find(&self.db, id, today)?, batches: batches(&self.db, id, today)?, movements })
     }
 
+    /// Medicine that leaves the shop unsold. The record stays, so the loss can be seen.
+    pub fn dispose(&mut self, batch: &str, qty: i64, reason: &str) -> Result<()> {
+        self.require_owner()?;
+        if !["expired", "damaged", "recalled"].contains(&reason) {
+            return Err(Error::new("reason_needed"));
+        }
+        let now = self.now();
+        let tx = self.db.transaction()?;
+        let found: Option<(String, i64)> =
+            tx.query_row("SELECT product_id, qty FROM batch WHERE id = ?1", [batch], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        let (product, have) = found.ok_or_else(|| Error::new("bad_request"))?;
+        if !(1..=have).contains(&qty) {
+            return Err(Error::new("bad_quantity"));
+        }
+        record(&tx, now, Move { product: &product, batch, qty: -qty, kind: "disposal", reference: "", note: reason })?;
+        audit(&tx, now, "disposal", &format!("{qty} {reason}"))?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Shows what a count would change. Changes nothing.
     pub fn count_compare(&self, lines: Vec<Counted>) -> Result<Vec<Difference>> {
         let today = self.today()?;
@@ -207,7 +227,7 @@ impl App {
                 let unknown = batch_id(&tx, &c.product_id, "", "", last_cost(&tx, &c.product_id)?)?;
                 step(&unknown, change)?;
             }
-            tx.execute("UPDATE product SET recount = 0 WHERE id = ?1", [&c.product_id])?;
+            tx.execute("UPDATE product SET recount = 0, counted_at = ?2 WHERE id = ?1", (&c.product_id, now))?;
             out.push(d);
         }
         audit(&tx, now, "count", &format!("{} products, {}", lines.len(), reason.trim()))?;

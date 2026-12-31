@@ -1,5 +1,6 @@
 use crate::{App, Result, catalog::Product, settings, time};
 use jiff::ToSpan;
+use rusqlite::OptionalExtension;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -20,10 +21,39 @@ pub struct Paid {
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
+pub struct Best {
+    pub product_id: String,
+    pub name: String,
+    /// In how many sales.
+    pub sales: i64,
+    pub total: i64,
+}
+
+/// Out of date and still on the shelf, also when a newer batch is there.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Expired {
+    pub product_id: String,
+    pub name: String,
+    pub shelf: String,
+}
+
+/// The shelf that nobody has counted for the longest time.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Shelf {
+    pub shelf: String,
+    pub days: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
 pub struct Today {
     pub at: i64,
     /// After refunds.
     pub sales: i64,
+    /// The same weekday last week, up to the same time of day. None when nothing was sold on that day.
+    pub last_week: Option<i64>,
     pub profit: i64,
     /// Lines sold today whose cost is not known, so profit looks too high.
     pub unknown_cost: i64,
@@ -32,7 +62,18 @@ pub struct Today {
     /// Oldest first, today last.
     pub week: Vec<Day>,
     pub deliveries_waiting: i64,
+    /// Everything with an alert, except expired products: those are in `expired`.
     pub attention: Vec<Product>,
+    pub best: Vec<Best>,
+    pub expired: Vec<Expired>,
+    pub shelf: Option<Shelf>,
+    /// This month: what was sold in the last two months before it expired.
+    pub in_time: i64,
+    /// This month: what was thrown away, at cost, or at its price when the cost is not known.
+    pub lost: i64,
+    /// '2026-12-30 1905', or empty.
+    pub backup: String,
+    pub backup_today: bool,
 }
 
 impl App {
@@ -66,16 +107,70 @@ impl App {
             .query_map(span, |r| Ok(Paid { method: r.get(0)?, amount: r.get(1)? }))?
             .collect::<rusqlite::Result<_>>()?;
         let sales = net(span)?;
+        let before = time::day_bounds(today - 7.days(), &zone)?;
+        let that_day = one("SELECT count(*) FROM sale WHERE at >= ?1 AND at < ?2", before)?;
+        let last_week = if that_day > 0 { Some(net((before.0, before.0 + self.now() - span.0))?) } else { None };
+        let best = self
+            .db
+            .prepare(
+                "SELECT l.product_id, max(l.name), count(DISTINCT s.id), sum(l.net) FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id
+                 WHERE s.at >= ?1 AND s.at < ?2 GROUP BY l.product_id ORDER BY 4 DESC LIMIT 5",
+            )?
+            .query_map(span, |r| Ok(Best { product_id: r.get(0)?, name: r.get(1)?, sales: r.get(2)?, total: r.get(3)? }))?
+            .collect::<rusqlite::Result<_>>()?;
+        let expired = self
+            .db
+            .prepare(
+                "SELECT DISTINCT p.id, trim(p.name || ' ' || p.strength), p.shelf FROM batch b JOIN product p ON p.id = b.product_id
+                 WHERE b.qty > 0 AND b.expires <> '' AND b.expires < ?1 ORDER BY p.name",
+            )?
+            .query_map([today.strftime("%Y-%m").to_string()], |r| Ok(Expired { product_id: r.get(0)?, name: r.get(1)?, shelf: r.get(2)? }))?
+            .collect::<rusqlite::Result<_>>()?;
+        let shelf = self
+            .db
+            .query_row(
+                "SELECT shelf, (?1 - min(max(counted_at, created_at))) / 86400000 FROM product WHERE archived = 0 AND shelf <> ''
+                 GROUP BY shelf ORDER BY 2 DESC, shelf LIMIT 1",
+                [self.now()],
+                |r| Ok(Shelf { shelf: r.get(0)?, days: r.get(1)? }),
+            )
+            .optional()?
+            .filter(|s| s.days >= 14);
+        let month = (time::day_bounds(today.first_of_month(), &zone)?.0, span.1);
+        let in_time = one(
+            "SELECT coalesce(sum(l.net * -m.qty / (l.qty * l.unit_size)), 0)
+             FROM sale s CROSS JOIN sale_line l ON l.sale_id = s.id
+             JOIN stock_movement m ON m.ref = l.id AND m.kind = 'sale' JOIN batch b ON b.id = m.batch_id
+             WHERE s.at >= ?1 AND s.at < ?2 AND b.expires <> ''
+             AND b.expires <= strftime('%Y-%m', s.at / 1000, 'unixepoch', 'start of month', '+2 months')",
+            month,
+        )?;
+        let lost = one(
+            "SELECT coalesce(sum(-m.qty * CASE WHEN b.cost > 0 THEN b.cost ELSE u.price END / CASE WHEN b.cost > 0 THEN b.cost_size ELSE 1 END), 0)
+             FROM stock_movement m JOIN batch b ON b.id = m.batch_id JOIN product_unit u ON u.product_id = m.product_id AND u.pos = 0
+             WHERE m.kind = 'disposal' AND m.at >= ?1 AND m.at < ?2",
+            month,
+        )?;
+        let newest = self.backups().ok().and_then(|b| b.list.into_iter().find(|b| b.name.starts_with("PharmaSpot ")));
+        let backup: String = newest.map(|b| b.name.trim_start_matches("PharmaSpot ").chars().take(15).collect()).unwrap_or_default();
         Ok(Today {
             at: span.0,
             sales,
+            last_week,
             profit: sales - cost,
             unknown_cost: one("SELECT count(*) FROM sale_line l JOIN sale s ON s.id = l.sale_id WHERE l.cost = 0 AND s.at >= ?1 AND s.at < ?2", span)?,
             customers: one("SELECT count(*) FROM sale WHERE at >= ?1 AND at < ?2", span)?,
             paid,
             week,
             deliveries_waiting: self.count("SELECT count(*) FROM delivery WHERE status = 'waiting'")?,
-            attention: self.stock_list("")?.into_iter().filter(|p| !["", "low"].contains(&p.alert.as_str())).collect(),
+            attention: self.stock_list("")?.into_iter().filter(|p| !["", "expired"].contains(&p.alert.as_str())).collect(),
+            best,
+            expired,
+            shelf,
+            in_time,
+            lost,
+            backup_today: backup.starts_with(&today.to_string()),
+            backup,
         })
     }
 }

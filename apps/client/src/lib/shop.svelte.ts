@@ -2,6 +2,24 @@ import { call } from './core.ts';
 import type { Shop } from './bindings/Shop.ts';
 import { ltr, setLanguage } from './text.svelte.ts';
 
+/**
+ * Country → sign and decimals in daily use. Where the smallest coin is gone in practice, there are no decimals.
+ * The first four are the most likely; the names come from the computer, in the chosen language.
+ */
+export const COUNTRIES: Record<string, [string, number]> = {
+	UG: ['USh', 0], KE: ['KSh', 2], TZ: ['TSh', 0], RW: ['FRw', 0],
+	AE: ['AED', 2], BD: ['৳', 2], BI: ['FBu', 0], BW: ['P', 2], CD: ['FC', 0], CI: ['CFA', 0], CM: ['FCFA', 0], DZ: ['DA', 2], EG: ['E£', 2], ET: ['Br', 2], GB: ['£', 2], GH: ['GH₵', 2],
+	ID: ['Rp', 0], IN: ['₹', 2], IQ: ['IQD', 0], JO: ['JD', 3], KW: ['KD', 3], LK: ['Rs', 2], LR: ['L$', 2], LY: ['LD', 3], MA: ['DH', 2], MG: ['Ar', 0], MW: ['MK', 2], MY: ['RM', 2], MZ: ['MT', 2],
+	NA: ['N$', 2], NG: ['₦', 2], NP: ['Rs', 2], PH: ['₱', 2], PK: ['Rs', 2], SA: ['SAR', 2], SD: ['SDG', 2], SL: ['Le', 2], SN: ['CFA', 0], SO: ['Sh.So.', 0], SS: ['SSP', 0], TN: ['DT', 3], US: ['$', 2],
+	YE: ['YER', 0], ZA: ['R', 2], ZM: ['K', 2], ZW: ['$', 2]
+};
+export function countries(): [string, string][] {
+	const language = document.documentElement.lang;
+	const name = new Intl.DisplayNames([!language || language.startsWith('x-') ? 'en' : language], { type: 'region' });
+	const all = Object.keys(COUNTRIES).map((c) => [c, name.of(c) ?? c] as [string, string]);
+	return [...all.slice(0, 4), ...all.slice(4).sort((a, b) => a[1].localeCompare(b[1]))];
+}
+
 class State {
 	shop = $state<Shop | null>(null);
 	waiting = $state(0);

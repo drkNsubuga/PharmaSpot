@@ -55,7 +55,7 @@ Choose **Discount**, then a percentage or an amount. Small discounts are free to
 
 ## Receipt
 
-After the sale, choose **Print receipt**. To print an older one, open **Receipts** beside the search box, and choose the sale.
+After the sale, choose **Print receipt**. To print an older one, open **Receipts** beside the search box, and choose the sale. The owner decides [what is on it](receipt.md).
 
 ## Put a sale on hold
 

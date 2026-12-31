@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { call } from '#lib/core.ts';
 	import type { Receipt } from '#lib/bindings/Receipt.ts';
 	import type { RefundDone } from '#lib/bindings/RefundDone.ts';
@@ -25,13 +26,14 @@
 	let done = $state<RefundDone | null>(null);
 
 	const load = async () => (list = (await attempt(() => call('receipts', { query }))) ?? []);
+	async function find(code: string) {
+		query = code;
+		await load();
+		if (list.length === 1) pick(list[0]);
+	}
 	onMount(() => {
-		load();
-		return onScan(async (code) => {
-			query = code;
-			await load();
-			if (list.length === 1) pick(list[0]);
-		});
+		find(page.url.searchParams.get('find') ?? '');
+		return onScan(find);
 	});
 	function pick(r: Receipt) {
 		receipt = r;

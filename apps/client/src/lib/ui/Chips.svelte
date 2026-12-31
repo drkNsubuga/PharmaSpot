@@ -14,7 +14,7 @@
 				value = v;
 				pick?.(v);
 			}}
-			class="min-h-10 rounded-[0.5625rem] disabled:opacity-50 {fill ? 'min-w-0 flex-1 px-1.5 text-[0.9375rem]' : 'px-3.5'} {v === value ? 'bg-raised font-bold text-brand shadow-sm dark:text-ink' : 'font-semibold text-muted'}">{text}</button
+			class="min-h-10 rounded-[0.5625rem] disabled:opacity-50 {fill ? 'min-w-0 flex-1 px-1.5 text-[0.9375rem]' : 'min-w-11 px-3.5'} {v === value ? 'bg-raised font-bold text-brand shadow-sm dark:text-ink' : 'font-semibold text-muted'}">{text}</button
 		>
 	{/each}
 </div>

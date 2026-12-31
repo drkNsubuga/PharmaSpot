@@ -7,6 +7,7 @@
 	import { app, fullDate, money } from '#lib/shop.svelte.ts';
 	import { ltr, t, type Key } from '#lib/text.svelte.ts';
 	import { small } from '#lib/picture.svelte.ts';
+	import { sale } from '#lib/features/sell/sale.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Done from '#lib/ui/Done.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -53,6 +54,7 @@
 			await call('v1_save_picture', { content: (await small(new Blob([bytes]))) ?? '' });
 		}
 		pictureNow = '';
+		sale.loadPopular(); // somebody may already be selling, and should see them
 	}
 	/** Things to do something about come before things that are only good to know. */
 	const URGENT = ['unfinished', 'damaged', 'unreadable_sale', 'no_price', 'below_zero', 'expired'];

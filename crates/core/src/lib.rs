@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 /// Of the database tables. Raise it together with a migration.
 const VERSION: i64 = MIGRATIONS.len() as i64;
 /// Each brings the database from the version before it to its own. Never change one that has been released: add another.
-const MIGRATIONS: [&str; 3] = [include_str!("schema.sql"), include_str!("migration-2.sql"), include_str!("migration-3.sql")];
+const MIGRATIONS: [&str; 4] = [include_str!("schema.sql"), include_str!("migration-2.sql"), include_str!("migration-3.sql"), include_str!("migration-4.sql")];
 
 type Clock = Box<dyn Fn() -> i64 + Send>;
 

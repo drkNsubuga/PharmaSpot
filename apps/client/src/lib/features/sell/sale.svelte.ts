@@ -1,4 +1,5 @@
 import { goto } from '$app/navigation';
+import { printReceipt } from './print.svelte.ts';
 import { sound } from '../../sound.ts';
 import { call, isCoreError } from '../../core.ts';
 import type { Cart } from '../../bindings/Cart.ts';
@@ -58,7 +59,7 @@ class CurrentSale {
 	async open() {
 		this.search();
 		this.focus();
-		call('popular', {}).then((list) => (this.popular = list));
+		this.loadPopular();
 		if (this.#opened) return this.price();
 		this.#opened = true;
 		const saved = JSON.parse(localStorage.getItem(DRAFT) ?? 'null') as { id: string; cart: Cart } | null;
@@ -72,6 +73,10 @@ class CurrentSale {
 
 	#save() {
 		localStorage.setItem(DRAFT, JSON.stringify({ id: this.#id, cart: this.cart }));
+	}
+
+	async loadPopular() {
+		this.popular = await call('popular', {});
 	}
 
 	/** False when a newer search has replaced this one. */
@@ -108,6 +113,8 @@ class CurrentSale {
 
 	async #scan(code: string) {
 		this.query = '';
+		// The barcode on a receipt: the customer brings something back.
+		if (/^T\d+-\d{6,}$/i.test(code)) return goto(`/refund?find=${encodeURIComponent(code)}`);
 		try {
 			const hit = await call('scan', { code });
 			await this.#add(hit.product, hit.unit);
@@ -238,6 +245,7 @@ class CurrentSale {
 		this.clear();
 		this.receipt = receipt;
 		this.mode = 'done';
+		if (app.shop?.receipt.automatic) printReceipt(receipt);
 		call('owner_lock', {});
 		this.search();
 		this.focus();

@@ -105,7 +105,7 @@ fn a_copy_from_an_older_version_is_brought_up_to_date() {
     let copy = shop.ok("backup_now", json!({}));
     let old = rusqlite::Connection::open(at.join(copy.as_str().unwrap())).unwrap();
     old.execute_batch(
-        "DROP TABLE product_picture; DROP INDEX sale_old_number; ALTER TABLE sale DROP COLUMN old_number; ALTER TABLE product DROP COLUMN archived; PRAGMA user_version = 1;",
+        "DROP TABLE product_picture; DROP INDEX movement_disposal; ALTER TABLE product DROP COLUMN counted_at; DROP INDEX sale_old_number; ALTER TABLE sale DROP COLUMN old_number; ALTER TABLE product DROP COLUMN archived; PRAGMA user_version = 1;",
     )
     .unwrap();
     drop(old);

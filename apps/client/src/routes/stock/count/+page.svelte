@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { call } from '#lib/core.ts';
 	import type { Difference } from '#lib/bindings/Difference.ts';
 	import type { Product } from '#lib/bindings/Product.ts';
@@ -25,7 +26,8 @@
 
 	onMount(async () => {
 		all = (await attempt(() => call('stock_list', { query: '' }))) ?? [];
-		shelf = shelves[0]?.[0] ?? '';
+		const wanted = page.url.searchParams.get('shelf');
+		shelf = wanted !== null && shelves.some(([s]) => s === wanted) ? wanted : (shelves[0]?.[0] ?? '');
 		got = Object.fromEntries(all.map((p) => [p.id, { packs: '', loose: '' }]));
 	});
 	const shelves = $derived([...new Set(all.map((p) => p.shelf))].sort().map((s) => [s, s ? ltr(s) : t('no_shelf')] as [string, string]));

@@ -1,0 +1,37 @@
+<script lang="ts">
+	import type { Receipt } from '../../bindings/Receipt.ts';
+	import type { Shop } from '../../bindings/Shop.ts';
+	import { clockTime, fullDate, money } from '../../shop.svelte.ts';
+	import { ltr, t } from '../../text.svelte.ts';
+	import { code39 } from './barcode.ts';
+
+	type Props = { r: Receipt; shop: Shop; logo: string };
+	/** Used on paper and in the preview, so they cannot differ. */
+	let { r, shop, logo }: Props = $props();
+	const style = $derived(shop.receipt);
+	/** What fits between the edges of the roll, in millimetres, and a text size that suits it. */
+	const [width, points] = $derived({ '58': [48, 8.5], '80': [72, 10], a4: [110, 11] }[style.paper] ?? [72, 10]);
+	const size = $derived(points * (style.large_text ? 1.2 : 1));
+	const bars = $derived(style.barcode ? code39(r.number) : null);
+</script>
+
+<div class="bg-white leading-snug text-black tabular-nums [overflow-wrap:anywhere]" style:width="{width}mm" style:max-width="100%" style:font-size="{size}pt">
+	{#if logo}<img src={logo} alt="" class="mx-auto mb-2 max-h-[22mm] max-w-[70%] object-contain" />{/if}
+	<p class="text-center text-[1.3em] leading-tight font-bold">{shop.name}</p>
+	{#if shop.address}<p class="text-center whitespace-pre-line">{shop.address}</p>{/if}
+	{#if shop.phone}<p class="text-center">{ltr(shop.phone)}</p>{/if}
+	{#if shop.tax_number}<p class="text-center">{ltr(shop.tax_number)}</p>{/if}
+	<p class="mt-2 text-center">{ltr(r.number)}<br />{fullDate(r.at)}, {clockTime(r.at)}</p>
+	<ul class="my-2 border-y border-dashed border-black py-1">
+		{#each r.lines as l (l.id)}
+			<li class="flex justify-between gap-2 py-0.5"><span>{ltr(l.name)}<br />{ltr(`${l.qty} × ${l.unit}`)}{#if style.batches && l.batches}<br />{t('batch')} {ltr(l.batches)}{/if}</span><span class="shrink-0">{money(l.qty * l.price)}</span></li>
+		{/each}
+	</ul>
+	{#if r.discount}<p class="flex justify-between"><span>{t('discount')}</span><span>{money(-r.discount)}</span></p>{/if}
+	<p class="flex justify-between text-[1.3em] font-bold"><span>{t('total')}</span><span>{money(r.total)}</span></p>
+	<p class="flex justify-between"><span>{t(r.method === 'cash' ? 'cash' : r.method === 'mobile' ? 'mobile_money' : 'card')}</span><span>{money(r.given)}</span></p>
+	{#if r.change}<p class="flex justify-between"><span>{t('change')}</span><span>{money(r.change)}</span></p>{/if}
+	{#if r.refunded}<p class="font-bold">{t('refunded', { money: money(r.refunded) })}</p>{/if}
+	{#if shop.footer}<p class="mt-2 text-center whitespace-pre-line">{shop.footer}</p>{/if}
+	{#if bars}<svg viewBox="0 0 {bars.width} 1" preserveAspectRatio="none" role="img" aria-label={t('barcode_of', { number: r.number })} class="mx-auto mt-3 block h-[9mm] w-[92%]"><path d={bars.path} /></svg>{/if}
+</div>

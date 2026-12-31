@@ -29,6 +29,9 @@ interface Api {
 	status: [object, Status];
 	setup: [{ input: Setup }, string];
 	save_shop: [{ shop: Shop }, Shop];
+	/** The logo for an <img>, or "". */
+	logo: [object, string];
+	save_logo: [{ content: string }, string];
 	owner_unlock: [{ pin: string }, null];
 	owner_lock: [object, null];
 	/** Does nothing except ask for the PIN when it is needed. */
@@ -52,6 +55,8 @@ interface Api {
 	refund: [{ input: RefundInput }, RefundDone];
 	stock_list: [{ query: string }, Product[]];
 	stock_detail: [{ id: string }, StockDetail];
+	/** Throws stock of one batch away: "expired", "damaged" or "recalled". */
+	dispose: [{ batch: string; qty: number; reason: string }, null];
 	count_compare: [{ lines: Counted[] }, Difference[]];
 	count_apply: [{ lines: Counted[]; reason: string }, Difference[]];
 	delivery_count: [{ input: DeliveryInput }, string];
