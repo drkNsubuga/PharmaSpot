@@ -1,5 +1,7 @@
 {
 	"extends": "$app/tsconfig",
+	// TypeScript 7 reads .svelte files through this.
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
 	"compilerOptions": {
 		"strict": true
 	},
