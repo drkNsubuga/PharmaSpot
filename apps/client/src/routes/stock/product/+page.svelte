@@ -12,7 +12,8 @@
 	import type { Product } from '#lib/bindings/Product.ts';
 	import { picture, small, wantPicture } from '#lib/picture.svelte.ts';
 	import { sale } from '#lib/features/sell/sale.svelte.ts';
-	import { unitLow, unitName } from '#lib/units.ts';
+	import { fullName } from '#lib/features/sell/sale.svelte.ts';
+	import { scanUnit, unitLow, unitName } from '#lib/units.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import FieldError from '#lib/ui/FieldError.svelte';
@@ -23,10 +24,11 @@
 	const id = page.url.searchParams.get('id');
 	/** Form → [base unit, does it come in strips?] */
 	const FORMS: Record<string, [string, boolean]> = { tablet: ['Tablet', true], capsule: ['Capsule', true], syrup: ['Bottle', false], cream: ['Tube', false], injection: ['Vial', false], inhaler: ['Inhaler', false], sachet: ['Sachet', false], other: ['Piece', false] };
-	const blank = () => ({ name: '', strength: '', brand: '', form: 'tablet', shelf: '', low: '', zero: 'warn', code: page.url.searchParams.get('code') ?? '', price: '', strip: '10', stripPrice: '', box: '', boxPrice: '', vat: false });
+	const blank = () => ({ name: '', strength: '', brand: '', form: 'tablet', shelf: '', low: '', zero: 'warn', codes: [{ code: page.url.searchParams.get('code') ?? '', pack: '' }], price: '', strip: '10', stripPrice: '', box: '', boxPrice: '', vat: false });
 	/** A new product somebody was typing. A scanned barcode that is not the same one starts a new form. */
 	const kept = id ? null : unfinished<{ f: ReturnType<typeof blank>; fresh: string | null }>('product');
-	const back = kept && (!blank().code || blank().code === kept.f.code) ? kept : null;
+	const asked = blank().codes[0].code;
+	const back = kept && (!asked || kept.f.codes?.some((c) => c.code === asked)) ? kept : null;
 	let f = $state({ ...blank(), ...back?.f });
 	let again = $state(!!back);
 	let saved = $state('');
@@ -36,7 +38,7 @@
 	$effect(() => {
 		if (id) return;
 		const now = { f: $state.snapshot(f), fresh };
-		const typed = f.name || f.price || f.stripPrice || f.boxPrice || f.strength || f.brand || fresh;
+		const typed = f.name || f.price || f.stripPrice || f.boxPrice || f.strength || f.brand || f.codes.length > 1 || fresh;
 		keepUnfinished('product', typed ? now : null);
 	});
 	let pictureWrong = $state('');
@@ -59,9 +61,9 @@
 				if (!p) return;
 				old = p;
 				const [strip, box] = ['Strip', 'Box'].map((n) => p.units.find((u, i) => i > 0 && u.name === n));
-				f = { name: p.name, strength: p.strength, brand: p.brand, form: p.form, shelf: p.shelf, low: String(p.low / (p.units[1]?.name === 'Strip' ? p.units[1].size : 1)), zero: p.zero_rule, code: p.barcodes[0] ?? '', price: amount(p.units[0].price), strip: String(strip?.size ?? ''), stripPrice: strip ? amount(strip.price) : '', box: String(box?.size ?? ''), boxPrice: box ? amount(box.price) : '', vat: p.vat };
+				f = { name: p.name, strength: p.strength, brand: p.brand, form: p.form, shelf: p.shelf, low: String(p.low / (p.units[1]?.name === 'Strip' ? p.units[1].size : 1)), zero: p.zero_rule, codes: p.barcodes.length ? p.barcodes.map((code) => ({ code, pack: p.units.find((u) => u.size === p.scans[code])?.name ?? '' })) : blank().codes, price: amount(p.units[0].price), strip: String(strip?.size ?? ''), stripPrice: strip ? amount(strip.price) : '', box: String(box?.size ?? ''), boxPrice: box ? amount(box.price) : '', vat: p.vat };
 			});
-		return onScan((code) => (f.code = code));
+		return onScan(scanned);
 	});
 
 	const [usualBase, strips] = $derived(FORMS[f.form] ?? FORMS.other);
@@ -80,9 +82,45 @@
 		return p && Number(size) ? t('price_each', { price: money(Math.round(p / Number(size))), unit: unitLow(base) }) : '';
 	};
 
+	/** Most products have one barcode, so there is one box. The list opens when there is more to say. */
+	let several = $state(false);
+	const codeList = $derived(several || f.codes.length > 1 || f.codes.some((c) => c.pack));
+	let codeWrong = $state('');
+	const scanPack = $derived(units[scanUnit(units)].name);
+	/** `pack` is empty for the usual one, so it follows when strips are added later. */
+	const packOf = (c: { pack: string }) => (units.some((u) => u.name === c.pack) ? c.pack : scanPack);
+	/** The name of another product that has this barcode. The core refuses it too, but only when saving. */
+	async function takenBy(code: string) {
+		const hit = await call('scan', { code }).catch(() => null);
+		return hit && hit.product.id !== id ? fullName(hit.product) : '';
+	}
+	async function check(code: string) {
+		const other = code.trim() && (await takenBy(code));
+		codeWrong = other ? t('error_barcode_used', { about: other }) : '';
+	}
+	async function scanned(code: string) {
+		await check(code);
+		if (codeWrong) return;
+		if (f.codes.some((c) => c.code.trim() === code)) return void (codeWrong = t('barcode_twice'));
+		const empty = f.codes.find((c) => !c.code.trim());
+		if (empty) empty.code = code;
+		else f.codes.push({ code, pack: '' });
+	}
+	function anotherCode() {
+		several = true;
+		if (f.codes.at(-1)?.code.trim()) f.codes.push({ code: '', pack: '' });
+		requestAnimationFrame(() => [...document.querySelectorAll<HTMLInputElement>('[data-codes] input')].at(-1)?.focus());
+	}
+	function dropCode(i: number) {
+		f.codes.splice(i, 1);
+		if (!f.codes.length) f.codes.push({ code: '', pack: '' });
+		codeWrong = '';
+	}
+
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		const input = { id, name: f.name, strength: f.strength, form: f.form, brand: f.brand, shelf: f.shelf, low: Math.round(Number(f.low || 0) * (usual.name === 'Strip' ? usual.size : 1)), zero_rule: f.zero, units, barcodes: [f.code, ...(old?.barcodes.slice(1) ?? [])].filter(Boolean), picture: fresh, vat: app.shop?.vat_rate ? !!f.vat : null };
+		const codes = f.codes.map((c) => ({ code: c.code.trim(), size: units.find((u) => u.name === c.pack)?.size })).filter((c) => c.code);
+		const input = { id, name: f.name, strength: f.strength, form: f.form, brand: f.brand, shelf: f.shelf, low: Math.round(Number(f.low || 0) * (usual.name === 'Strip' ? usual.size : 1)), zero_rule: f.zero, units, barcodes: codes.map((c) => c.code), scans: Object.fromEntries(codes.flatMap((c) => (c.size ? [[c.code, c.size]] : []))), picture: fresh, vat: app.shop?.vat_rate ? !!f.vat : null };
 		const p = await attempt(() => asOwner(t(id ? 'why_product' : 'why_vat'), () => call('save_product', { input })));
 		if (!p) return;
 		if (id) return goto(`/stock?id=${id}`);
@@ -92,12 +130,13 @@
 			return goto('/');
 		}
 		saved = `${p.name} ${p.strength}`;
-		f = { ...blank(), form: f.form, strip: f.strip, code: '' };
+		f = { ...blank(), form: f.form, strip: f.strip, codes: [{ code: '', pack: '' }] };
+		several = false;
 		fresh = null;
 	}
 </script>
 
-{#snippet text(label: string, key: 'name' | 'strength' | 'brand' | 'shelf' | 'code' | 'low', size: string, mode?: 'numeric')}
+{#snippet text(label: string, key: 'name' | 'strength' | 'brand' | 'shelf' | 'low', size: string, mode?: 'numeric')}
 	<label class="flex min-w-0 flex-col gap-1 {size}"><span class="text-sm font-semibold">{label}</span><input class="field" bind:value={f[key]} inputmode={mode} autocomplete="off" /></label>
 {/snippet}
 
@@ -109,7 +148,21 @@
 	<form id="product" onsubmit={save} class="flex flex-col gap-4.5">
 		<div class="flex flex-wrap gap-3">{@render text(t('medicine_name'), 'name', 'grow-3 basis-56')}{@render text(t('strength'), 'strength', 'grow basis-28')}{@render text(t('brand_optional'), 'brand', 'grow-2 basis-40')}</div>
 		<div class="flex flex-col gap-1.5"><span class="text-sm font-semibold">{t('form')}</span><Chips label={t('form')} options={Object.keys(FORMS).map((k) => [k, t(`form_${k as 'tablet'}`)])} bind:value={f.form} /></div>
-		<div class="flex flex-wrap gap-3">{@render text(t('barcode_optional'), 'code', 'grow-2 basis-48')}{@render text(t('shelf'), 'shelf', 'grow basis-24')}{@render text(t('warn_below', { unit: unitLow(usual.name) }), 'low', 'grow basis-40', 'numeric')}</div>
+		<div class="flex flex-wrap gap-3">{#if !codeList}<div class="flex min-w-0 grow-2 basis-48 flex-col"><label class="flex flex-col gap-1"><span class="text-sm font-semibold">{t('barcode_optional')}</span><input class="field" bind:value={f.codes[0].code} onchange={() => check(f.codes[0].code)} aria-describedby="code-wrong" autocomplete="off" /></label><FieldError id="code-wrong" text={codeWrong} />{#if f.codes[0].code.trim()}<Button kind="quiet" class="-ms-3 self-start" onclick={anotherCode}>{t('barcode_more')}</Button>{/if}</div>{/if}{@render text(t('shelf'), 'shelf', 'grow basis-24')}{@render text(t('warn_below', { unit: unitLow(usual.name) }), 'low', 'grow basis-40', 'numeric')}</div>
+		{#if codeList}
+			<section data-codes class="card flex flex-col gap-3 p-4" aria-labelledby="barcodes">
+				<div><h2 id="barcodes">{t('barcodes')}</h2><p class="text-muted">{t('barcodes_help')}{units.length > 1 ? ` ${t('barcode_pack_help')}` : ''}</p></div>
+				{#each f.codes as c, i (c)}
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+						<input class="field w-auto! grow basis-40" aria-label={t('barcode_row', { number: i + 1 })} bind:value={c.code} onchange={() => check(c.code)} aria-describedby="code-wrong" autocomplete="off" />
+						{#if units.length > 1}<Chips label={t('barcode_sells', { number: i + 1 })} options={units.map((u) => [u.name, unitName(u.name)])} value={packOf(c)} pick={(name) => (c.pack = name === scanPack ? '' : name)} />{/if}
+						<Button kind="quiet" aria-label={t('barcode_remove', { number: i + 1 })} onclick={() => dropCode(i)}>{t('remove')}</Button>
+					</div>
+				{/each}
+				<FieldError id="code-wrong" text={codeWrong} />
+				<Button class="self-start" onclick={anotherCode}>{t('barcode_add')}</Button>
+			</section>
+		{/if}
 		<div class="card overflow-x-auto">
 			<table class="rows">
 				<thead><tr><th scope="col">{t('sell_by')}</th><th scope="col">{t('contains')}</th><th scope="col">{t('price')}</th></tr></thead>
@@ -126,7 +179,7 @@
 	{#snippet side()}
 		<div class="flex flex-1 flex-col gap-4 p-5 md:p-6">
 			<h2>{t('shelf_label')}</h2>
-			<div class="flex flex-col items-center gap-2 rounded-md border border-edge bg-white px-4 py-5 text-center text-[#14202e]"><b>{f.name ? ltr(`${f.name} ${f.strength}`) : t('medicine_name')}</b><span class="tracking-widest text-[#4b5a6d]">{ltr(f.code || '–')}</span><strong class="text-2xl">{money(usual.price)}</strong><span class="text-[#4b5a6d]">{t('per', { unit: unitLow(usual.name) })}</span></div>
+			<div class="flex flex-col items-center gap-2 rounded-md border border-edge bg-white px-4 py-5 text-center text-[#14202e]"><b>{f.name ? ltr(`${f.name} ${f.strength}`) : t('medicine_name')}</b><span class="tracking-widest text-[#4b5a6d]">{ltr(f.codes[0].code || '–')}</span><strong class="text-2xl">{money(usual.price)}</strong><span class="text-[#4b5a6d]">{t('per', { unit: unitLow(usual.name) })}</span></div>
 			<div class="flex flex-col gap-2">
 				<h2>{t('picture_optional')}</h2>
 				<input bind:this={file} type="file" accept="image/*" class="sr-only" tabindex="-1" aria-label={t('picture_choose')} onchange={(e) => { take(e.currentTarget.files); e.currentTarget.value = ''; }} />

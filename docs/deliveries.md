@@ -11,7 +11,7 @@ Open **Deliveries**. You do not need a PIN.
 1. Type the **supplier** and the **invoice number**.
 2. Scan the first box, or type the name.
 3. Type the **batch** and the **expiry date** from the box. For June 2028 you can type 0628.
-4. Type **how many**, and choose tablet, strip or box.
+4. Type **how many**, and choose tablet, strip or box. If your strips and boxes have [their own barcodes](products.md#several-barcodes), the right pack is already chosen.
 5. Repeat for every product. Two different batches of one product are two lines.
 6. Choose **Send for approval**.
 

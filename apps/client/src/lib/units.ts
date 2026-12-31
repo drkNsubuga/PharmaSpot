@@ -8,6 +8,8 @@ const FORMS = ['tablet', 'capsule', 'syrup', 'cream', 'injection', 'inhaler', 's
 export const unitName = (stored: string) => (KNOWN.includes(stored.toLowerCase()) ? t(`unit_${stored.toLowerCase()}` as Key) : ltr(stored));
 /** "strip", inside a sentence. */
 export const unitLow = (stored: string) => unitName(stored).toLocaleLowerCase();
+/** What a scan sells when nobody chose a pack. The same rule as `usual` in catalog.rs. */
+export const scanUnit = (units: { name: string }[]) => Number(!!units[1] && units[1].name !== 'Box');
 /** "tablet", beside the name of a medicine. */
 export const formName = (form: string) => (FORMS.includes(form) ? (form === 'other' ? '' : t(`form_${form}` as Key).toLocaleLowerCase()) : form);
 

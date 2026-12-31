@@ -10,7 +10,7 @@ Open **Stock**, then **Add a product**. Anyone may add a product. **Changing** o
 | **Strength** | As on the box: 500 mg, 1%, 125 mg/5 ml. |
 | **Brand** | Optional, such as Ciproxin. Staff can search for it too. |
 | **Form** | Tablets and capsules can be sold in strips. |
-| **Barcode** | Scan the box. Leave it empty if there is none. |
+| **Barcode** | Scan the box. Leave it empty if there is none. See [Several barcodes](#several-barcodes). |
 | **Shelf** | Where it stands, such as B3. PharmaSpot shows it with every sale. |
 | **Warn me below** | You get a warning when less than this is left. |
 
@@ -23,6 +23,50 @@ Type a price for every pack you sell. A strip may cost less than ten single tabl
 Leave the strip or box price empty if you do not sell it that way.
 
 In a shop with [VAT](vat.md), the owner also chooses **With VAT** or **Exempt** here. The price is always what the customer pays.
+
+## Several barcodes
+
+A box and a strip often have different barcodes. Or two makers put different ones on the same medicine.
+
+1. Open **Stock**, choose the product, then **Edit**.
+2. Scan the next barcode. It goes to the list, wherever the cursor is. Without a scanner, choose **More barcodes, or another pack** and type it.
+3. Beside each barcode, choose what a scan sells: a tablet, a strip or a box. If you choose nothing, it is one strip, or one piece when there are no strips.
+4. Choose **Save product**, and type the owner's PIN.
+
+![Two barcodes: one sells a strip, the other a box](images/barcodes.png)
+
+**Remove** takes a barcode away. A barcode can belong to only one product. If another product has it, PharmaSpot says which one.
+
+Zeros in front are kept. It does not matter whether your scanner sends them.
+
+## Many products at once
+
+Open **More**, then **Shelves and strengths**, and type the owner's PIN. This helps most after [moving from 1.x](from-version-1.md).
+
+### Shelf
+
+1. Choose **Shelf**. **No shelf** shows only the products that still need one.
+2. Tick the products that stand together. Your ticks stay while you search for the next ones.
+3. Type their shelf, and choose **Save**.
+
+### Strength
+
+PharmaSpot looks for products whose strength still stands in the name, such as “Paracetamol 500mg”.
+
+![The old name beside the new name and strength](images/strengths.png)
+
+1. Choose **Strength**. On the left is the name as it is now. Beside it are the new name and the strength that PharmaSpot found.
+2. Compare the line **with the box**. If it is right, tick it. If not, correct it first. Leave out what you do not know.
+3. Choose **Save**. The next lines move up.
+
+> [!WARNING]
+> **A wrong strength can harm a patient.** PharmaSpot reads only the name, and does not know the medicine. Tick only what you compared with the box.
+
+Under **Not sure** are the names where PharmaSpot does not guess, such as “Vitamin C 1000”. Type the strength from the box. Things such as soap need none: leave them.
+
+Would two products become the same? Then PharmaSpot warns you and does not save. Add the brand to one of the names, or [stop selling](#stop-selling-a-product) one of them.
+
+Everything you ticked is saved, or nothing is. Old receipts keep the old name. You find each change under [History](history.md#changes).
 
 ## Pictures
 

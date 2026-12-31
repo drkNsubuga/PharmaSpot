@@ -23,7 +23,7 @@ interface Message {
 
 export const fullName = (p: Product) => ltr(`${p.name} ${p.strength}`.trim());
 const DRAFT = 'sale';
-const LOOKS_LIKE_BARCODE = /^\d{6,}$/;
+export const LOOKS_LIKE_BARCODE = /^\d{6,}$/;
 
 /** The sale on the screen. The core works out every price and rule. */
 class CurrentSale {
