@@ -88,6 +88,9 @@
     "nodemon": "^3.0.1"
   },
   "overrides": {
+    "@electron/asar@^4.0.0": {
+      "glob": "^15.0.20"
+    },
     "readdir-glob": {
       "minimatch": "^11.0.31"
     },
