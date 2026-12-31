@@ -19,11 +19,13 @@
 	type Props = { again: Delivery | null; sent: (id: string) => void };
 	let { again, sent }: Props = $props();
 
-	interface Row { product: Product; unit: number; batch: string; expires: string; qty: string; wrong?: boolean }
+	/** `key` never changes, so a new line does not rebuild the box somebody is typing in. */
+	interface Row { key: number; product: Product; unit: number; batch: string; expires: string; qty: string; wrong?: boolean }
 	const start = untrack(() => again);
+	let keys = 0;
 	let supplier = $state(start?.supplier ?? '');
 	let invoice = $state(start?.invoice ?? '');
-	let rows = $state<Row[]>(start?.lines.map((l) => ({ product: l.product, unit: l.line.unit, batch: l.line.batch, expires: l.line.expires.split('-').reverse().join('/'), qty: '' })) ?? []);
+	let rows = $state<Row[]>(start?.lines.map((l) => ({ key: ++keys, product: l.product, unit: l.line.unit, batch: l.line.batch, expires: l.line.expires.split('-').reverse().join('/'), qty: '' })) ?? []);
 	let query = $state('');
 	let matches = $state<Product[]>([]);
 	let search = $state<HTMLInputElement>();
@@ -43,7 +45,7 @@
 				const product = found[i];
 				if (!product) return [];
 				const unit = product.units.findIndex((u) => u.size === r.size);
-				return [{ product, unit: Math.max(0, unit), batch: r.batch, expires: r.expires, qty: unit < 0 ? '' : r.qty }];
+				return [{ key: ++keys, product, unit: Math.max(0, unit), batch: r.batch, expires: r.expires, qty: unit < 0 ? '' : r.qty }];
 			});
 			back = true;
 		}
@@ -65,7 +67,7 @@
 
 	/** The biggest pack comes first: that is how goods arrive. */
 	function add(p: Product) {
-		rows.unshift({ product: p, unit: p.units.length - 1, batch: '', expires: '', qty: '' });
+		rows.unshift({ key: ++keys, product: p, unit: p.units.length - 1, batch: '', expires: '', qty: '' });
 		query = '';
 		matches = [];
 		requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-first] input')?.focus());
@@ -107,7 +109,7 @@
 		<table class="rows">
 			<thead><tr><th scope="col" class="w-[34%]">{t('product')}</th><th scope="col">{t('batch')}</th><th scope="col">{t('expires')}</th><th scope="col">{t('how_many')}</th></tr></thead>
 			<tbody>
-				{#each rows as r, i (r.product.id + r.unit + i)}
+				{#each rows as r, i (r.key)}
 					{const name = $derived(fullName(r.product))}
 					<tr data-first={i === 0 ? '' : undefined}>
 						<th scope="row"><b>{name}</b><br /><Button kind="quiet" class="-ms-3" aria-label={t('remove_name', { name })} onclick={() => rows.splice(i, 1)}>{t('remove')}</Button></th>
