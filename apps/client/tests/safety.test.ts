@@ -345,6 +345,7 @@ test('an impossible month is explained at the box', async ({ till, page }) => {
 	await till.open('/receive');
 	await page.getByLabel('Supplier').fill('Medical Stores');
 	await till.scan('8901007');
+	await expect(page.getByLabel(/Batch of/), 'the cursor is there first').toBeFocused();
 	await page.getByLabel(/Batch of/).fill('M1');
 	await page.getByLabel(/Quantity of/).fill('5');
 	const expiry = page.getByLabel(/Expiry of/);

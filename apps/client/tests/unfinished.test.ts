@@ -5,6 +5,7 @@ test('a half-counted delivery waits while a customer is served', async ({ till, 
 	await till.open('/receive');
 	await page.getByLabel('Supplier').fill('Medical Stores');
 	await till.scan('8901007');
+	await expect(page.getByLabel(/Batch of/), 'the cursor is there first').toBeFocused();
 	await page.getByLabel(/Batch of/).fill('M91');
 	await page.getByLabel(/Expiry of/).fill('0427');
 	// A new line leaves the boxes of the other lines alone.

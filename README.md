@@ -56,7 +56,9 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 
 ## Try it
 
-There is no 2.0 download yet. To run it with sample products, you need [Node.js 24](https://nodejs.org) and [Rust](https://rustup.rs):
+Test versions of 2.0 for Windows, macOS and Linux are on the [releases page](https://github.com/drkNsubuga/PharmaSpot/releases), marked **Pre-release**. Try them with sample products, but do not run a shop on them yet. 1.x stays beside it, unchanged.
+
+To run it from the code with sample products, you need [Node.js 24](https://nodejs.org) and [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/drkNsubuga/PharmaSpot.git
