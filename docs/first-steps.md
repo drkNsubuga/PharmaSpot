@@ -31,7 +31,7 @@ Choose **Add your first product**. You need a name and a price. Everything else 
 
 ## 5. Put it in stock
 
-A new product starts with a stock of 0. Add what you have as a delivery: open **Purchases**, count the boxes, and let the owner approve them. See [Deliveries](deliveries.md).
+A new product starts with a stock of 0. Add what you have as a delivery: open **Deliveries**, count the boxes, and let the owner approve them. See [Deliveries](deliveries.md).
 
 You can sell before that. PharmaSpot warns you that it counts 0, and marks the product for a recount.
 

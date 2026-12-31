@@ -21,7 +21,7 @@ test('a half-counted delivery waits while a customer is served', async ({ till, 
 	await expect(till.cart()).toContainText('Sale complete');
 
 	await page.reload(); // even when the power goes off
-	await till.click(page.getByRole('link', { name: 'Purchases', exact: true }));
+	await till.click(page.getByRole('link', { name: 'Deliveries', exact: true }));
 	await expect(page.getByRole('main')).toContainText('You can go on where you stopped');
 	await expect(page.getByLabel('Supplier')).toHaveValue('Medical Stores');
 	await expect(page.getByLabel(/Quantity of .*Metformin/)).toHaveValue('10');
@@ -160,4 +160,23 @@ test('editing keeps a box without a strip, and the name of the pack', async ({ t
 	expect(after.units).toEqual(units);
 	expect(after.barcodes.toSorted()).toEqual(['777000111', '777000222']);
 	expect([after.shelf, after.low]).toEqual(['D5', 5]);
+});
+
+test('expired packs on the shelf are said, and the history has months', async ({ till, page }) => {
+	await till.open('/stock');
+	const row = page.getByRole('row').filter({ hasText: 'Hydrocortisone' });
+	await expect(row).toContainText(/\b0 × .?tube 15 g.* to sell/);
+	await expect(row).toContainText(/11 × .?tube 15 g.* expired/);
+	await expect(page.getByRole('row').filter({ hasText: 'Metformin' })).not.toContainText('to sell');
+	await till.press(/Metformin/);
+	await expect(page.getByRole('complementary')).toContainText('20 Nov');
+});
+
+test('daily work stands before settings', async ({ till, page }) => {
+	await till.open('/more');
+	const links = (group: string) => page.getByRole('region', { name: group }).getByRole('link');
+	await expect(links('Every day')).toHaveCount(4);
+	await expect(links('Every day').nth(1)).toContainText('Cash-up');
+	await expect(links('Set up and help').first()).toContainText('Settings');
+	await expect(page.getByRole('navigation')).toContainText('Deliveries');
 });

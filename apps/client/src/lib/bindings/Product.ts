@@ -7,6 +7,10 @@ export type Product = { id: string, name: string, strength: string, form: string
  */
 stock: number, 
 /**
+ * Base units that are out of date and still on the shelf.
+ */
+expired_stock: number, 
+/**
  * The batch to take first, and when it expires.
  */
 batch: string, expires: string, 

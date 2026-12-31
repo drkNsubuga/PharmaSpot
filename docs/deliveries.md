@@ -4,7 +4,7 @@ Goods come in with two pairs of eyes: **staff count, the owner approves.** This 
 
 ## Staff: count the boxes
 
-Open **Purchases**. You do not need a PIN.
+Open **Deliveries**. You do not need a PIN.
 
 ![Counting a delivery](images/delivery.png)
 
@@ -24,7 +24,7 @@ Keep the boxes together and away from the shelves. They are not in stock yet.
 
 ## Owner: check and approve
 
-Open **Purchases**, choose the delivery under **Waiting for approval**, and type your PIN.
+Open **Deliveries**, choose the delivery under **Waiting for approval**, and type your PIN.
 
 ![Approving a delivery](images/delivery-approve.png)
 

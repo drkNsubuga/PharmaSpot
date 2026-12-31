@@ -6,7 +6,7 @@
 	import CountForm from '#lib/features/delivery/CountForm.svelte';
 	import { ownerDid } from '#lib/owner.svelte.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
-	import { app, clockTime, shortDay } from '#lib/shop.svelte.ts';
+	import { app, clockTime, dayMonth } from '#lib/shop.svelte.ts';
 	import { ltr, t } from '#lib/text.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Note from '#lib/ui/Note.svelte';
@@ -56,7 +56,7 @@
 			<h2>{t('waiting_deliveries')}</h2>
 			{#each list as d (d.id)}
 				<button type="button" onclick={() => open(d)} class="flex flex-col rounded-xl border-[1.5px] px-4 py-3 text-start {opened?.id === d.id ? 'border-brand bg-soft' : 'border-edge'}">
-					<b>{d.supplier}</b><span class="text-muted">{shortDay(d.counted_at)}, {clockTime(d.counted_at)} · {t('products_count', { count: ltr(d.lines.length) })}</span>
+					<b>{d.supplier}</b><span class="text-muted">{dayMonth(d.counted_at)}, {clockTime(d.counted_at)} · {t('products_count', { count: ltr(d.lines.length) })}</span>
 					<span class="font-semibold {d.status === 'recount' ? 'text-warn' : 'text-brand'}">{d.status === 'recount' ? t('count_again') : t('owner_check')}</span>
 				</button>
 			{:else}<p class="text-muted">{t('no_deliveries')}</p>{/each}

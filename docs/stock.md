@@ -6,6 +6,8 @@ Open **Stock** to see what you have, where it stands and what needs attention.
 
 Choose a product to see its batches and everything that changed its stock: deliveries, sales, returns and counts.
 
+**In stock** shows what you can sell. When expired packs are still on the shelf, they stand below it in red.
+
 ## What the labels mean
 
 | Label | Meaning | What to do |
