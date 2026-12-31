@@ -42,6 +42,8 @@ pub struct V1Summary {
     pub pictures: usize,
     pub first_at: Option<i64>,
     pub last_at: Option<i64>,
+    /// "18" when 1.x added 18% VAT on top of its prices, "" when it did not. Here, a price is all that the customer pays.
+    pub vat: String,
     pub notes: Vec<V1Note>,
 }
 
@@ -385,6 +387,8 @@ impl V1 {
         }
         let old = table("settings").0.pop().unwrap_or(Value::Null);
         let old = &old["settings"];
+        let charged = old["charge_tax"] == true || ["on", "true"].contains(&plain(&old["charge_tax"]).as_str());
+        let rate = Some(plain(&old["percentage"])).filter(|p| charged && p.parse::<f64>().is_ok_and(|p| p > 0.0));
         let summary = V1Summary {
             shop: plain(&old["store"]),
             products: products.iter().filter(|p| !p.archived).count(),
@@ -393,6 +397,7 @@ impl V1 {
             sales_total: sales.iter().map(|s| s.total).sum(),
             first_at: sales.first().map(|s| s.at),
             last_at: sales.last().map(|s| s.at),
+            vat: rate.unwrap_or_default(),
             notes: notes.0,
         };
         Ok(Self { from, summary, products, sales, phone: plain(&old["contact"]), footer: plain(&old["footer"]) })

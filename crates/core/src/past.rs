@@ -156,7 +156,7 @@ pub struct Change {
 }
 
 /// Every action that `audit` writes, and the filter it belongs to. A test looks for forgotten ones.
-pub const ACTIONS: [(&str, &str); 32] = [
+pub const ACTIONS: [(&str, &str); 34] = [
     ("refund", "money"),
     ("large_discount", "money"),
     ("cash_move", "money"),
@@ -174,6 +174,8 @@ pub const ACTIONS: [(&str, &str); 32] = [
     ("product_retired", "products"),
     ("product_back", "products"),
     ("products_checked", "products"),
+    ("products_shelf", "products"),
+    ("product_strength", "products"),
     ("product_vat", "products"),
     ("product_exempt", "products"),
     ("setup", "shop"),
@@ -447,6 +449,16 @@ impl App {
                     let (about, note) = found.unwrap_or_default();
                     Change { about, amount, reason: reason.into(), note, ..whole }
                 }
+                None => whole,
+            },
+            // "120 B3"
+            "products_shelf" => match detail.split_once(' ') {
+                Some((many, shelf)) => Change { about: shelf.into(), amount: number(many), ..whole },
+                None => whole,
+            },
+            // "Paracetamol 500mg → Paracetamol, 500mg"
+            "product_strength" => match detail.split_once(" → ") {
+                Some((old, new)) => Change { about: old.into(), note: new.into(), ..whole },
                 None => whole,
             },
             "batch_corrected" => match detail.split_once(" → ") {

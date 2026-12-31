@@ -43,6 +43,7 @@ fn a_real_backup_comes_over_completely() {
         (&seen["shop"], &seen["products"], &seen["sales"], &seen["sales_total"]),
         (&json!("Sunrise & Sons Pharmacy"), &json!(4), &json!(62), &json!(191_950))
     );
+    assert_eq!(seen["vat"], "");
     assert_eq!(note(&seen, "unfinished")["count"], 1);
     assert_eq!(note(&seen, "deleted")["names"], json!(["Discontinued Balm"]));
     assert_eq!(note(&seen, "expired")["names"], json!(["Old Cough Syrup"]));
@@ -230,6 +231,36 @@ fn a_shop_from_before_the_update_keeps_working() {
     assert!(folder.join("shop.before-update.db").exists(), "the shop as it was is kept");
     drop(app);
     assert_eq!(pharmaspot_core::App::open(&path).unwrap().count("SELECT total FROM sale").unwrap(), 100);
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// 1.x added VAT to its prices at the till. Here the price is what the customer pays, so the shop would earn less.
+#[test]
+fn a_shop_that_charged_vat_hears_about_it() {
+    let folder = std::env::temp_dir().join(format!("pharmaspot-v1-vat-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("inventory.db"), json!({"_id": 1, "name": "Soap", "price": "1000", "quantity": "1", "stock": 1}).to_string()).unwrap();
+    let mut shop = Shop::new();
+    shop.app.look_for_v1_in(folder.clone());
+    assert_eq!(shop.ok("v1_read", json!({"file": null}))["vat"], "", "no settings");
+    for (charge, percent, want) in [
+        (json!(true), json!("18"), "18"),
+        (json!("on"), json!(16.5), "16.5"),
+        (json!(false), json!("18"), ""),
+        (Value::Null, json!("18"), ""),
+        (json!(true), json!("0"), ""),
+        (json!(true), json!(""), ""),
+    ] {
+        let settings = json!({"_id": 1, "settings": {"store": "S", "charge_tax": charge, "percentage": percent}}).to_string();
+        std::fs::write(folder.join("settings.db"), settings).unwrap();
+        assert_eq!(shop.ok("v1_read", json!({"file": null}))["vat"], want, "{charge} {percent}");
+    }
+    let settings = json!({"_id": 1, "settings": {"charge_tax": true, "percentage": "18"}}).to_string();
+    std::fs::write(folder.join("settings.db"), settings).unwrap();
+    shop.ok("v1_read", json!({"file": null}));
+    shop.owner();
+    assert_eq!(shop.ok("v1_import", json!({}))["vat"], "18");
+    assert_eq!(named(&mut shop, "soap")["units"][0]["price"], 1000, "a price never changes by itself");
     std::fs::remove_dir_all(folder).unwrap();
 }
 
