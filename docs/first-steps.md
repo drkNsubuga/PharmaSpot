@@ -21,6 +21,8 @@ The PIN has 4 digits. Anyone can sell without it. It protects profit, refunds, p
 > [!IMPORTANT]
 > The recovery code is shown **only once**. It is the only way back in if you forget the PIN. Write it on paper, and keep it away from the till.
 
+Choose **I wrote it down**, and type the last 4 characters from your paper. So you know that it is right.
+
 ## 4. Add your first product
 
 Did you use PharmaSpot 1.x? Choose **Move from PharmaSpot 1.x** instead. See [Move from version 1.x](from-version-1.md).

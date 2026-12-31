@@ -45,6 +45,10 @@ try {
 	await page.getByLabel('4 digits', { exact: true }).fill('2468');
 	await page.getByLabel('Once more').fill('2468');
 	await press('Continue');
+	const code = (await page.getByTestId('recovery').innerText()).replace(/[^A-Z0-9-]/g, '');
+	await press('I wrote it down');
+	await page.getByLabel('Type the last 4 characters').fill(code.slice(-4));
+	await press('Continue');
 	await press('Add your first product');
 	await page.getByLabel('Medicine name').fill('Paracetamol');
 	await page.getByLabel('Strength', { exact: true }).fill('500 mg');

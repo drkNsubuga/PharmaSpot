@@ -18,6 +18,18 @@ Choose a product to see its batches and everything that changed its stock: deliv
 
 The buttons above the list show only the products with one of these labels.
 
+## A wrong batch or expiry date
+
+Did somebody type a wrong number? Correct it at once: PharmaSpot blocks expired medicine by this date.
+
+1. Under **Stock**, choose the product.
+2. Beside the batch, choose **Correct**.
+3. Type the batch and the expiry date **from the box**, choose **Save**, and type the owner's PIN.
+
+![Correcting a batch](images/correct-batch.png)
+
+Receipts of this batch then show the right number too, so a recall finds the right customers. Stock without a batch gets one in the same way.
+
 ## Throw medicine away
 
 Expired, damaged or recalled medicine must leave your stock, and the loss should be on record.
@@ -55,4 +67,4 @@ Then it shows the differences:
 6. Choose **Correct the stock**. This needs the owner's PIN.
 
 > [!TIP]
-> Do not sell from a shelf while somebody counts it.
+> A customer comes in? Open **Sell** and serve them. What you counted is still there when you come back, and PharmaSpot takes off what was sold in the meantime. Do not sell from the shelf at the very moment somebody counts it.

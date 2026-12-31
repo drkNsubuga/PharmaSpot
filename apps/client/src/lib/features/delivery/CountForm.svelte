@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { call } from '../../core.ts';
 	import type { Delivery } from '../../bindings/Delivery.ts';
 	import type { Product } from '../../bindings/Product.ts';
+	import { keepUnfinished, unfinished } from '../../draft.ts';
+	import { tidyMonth } from './expiry.ts';
 	import { attempt } from '../../problem.svelte.ts';
 	import { onScan } from '../../scanner.ts';
 	import { ltr, t } from '../../text.svelte.ts';
@@ -11,6 +12,7 @@
 	import { formName, unitName } from '../../units.ts';
 	import FieldError from '../../ui/FieldError.svelte';
 	import Chips from '../../ui/Chips.svelte';
+	import Note from '../../ui/Note.svelte';
 	import SearchField from '../../ui/SearchField.svelte';
 	import { fullName } from '../sell/sale.svelte.ts';
 
@@ -26,6 +28,39 @@
 	let matches = $state<Product[]>([]);
 	let search = $state<HTMLInputElement>();
 
+	/** What somebody counted before going to another page. */
+	interface Kept { supplier: string; invoice: string; rows: { id: string; size: number; batch: string; expires: string; qty: string }[] }
+	const place = start ? `delivery ${start.id}` : 'delivery';
+	let ready = $state(false);
+	let back = $state(false);
+	onMount(async () => {
+		const kept = unfinished<Kept>(place);
+		if (kept) {
+			// Products may have changed since, so they are read again.
+			const found = await Promise.all(kept.rows.map((r) => call('product', { id: r.id }).catch(() => null)));
+			[supplier, invoice] = [kept.supplier, kept.invoice];
+			rows = kept.rows.flatMap((r, i) => {
+				const product = found[i];
+				if (!product) return [];
+				const unit = product.units.findIndex((u) => u.size === r.size);
+				return [{ product, unit: Math.max(0, unit), batch: r.batch, expires: r.expires, qty: unit < 0 ? '' : r.qty }];
+			});
+			back = true;
+		}
+		ready = true;
+	});
+	$effect(() => {
+		if (!ready) return;
+		const now: Kept = { supplier, invoice, rows: rows.map((r) => ({ id: r.product.id, size: r.product.units[r.unit].size, batch: r.batch, expires: r.expires, qty: r.qty })) };
+		const empty = start ? !now.rows.some((r) => r.qty) : !supplier && !invoice && !rows.length;
+		keepUnfinished(place, empty ? null : now);
+	});
+	function startAgain() {
+		back = false;
+		[supplier, invoice] = [start?.supplier ?? '', start?.invoice ?? ''];
+		rows = start ? rows.map((r) => ({ ...r, qty: '' })) : [];
+	}
+
 	onMount(() => onScan((code) => attempt(() => call('scan', { code })).then((hit) => hit && add(hit.product))));
 
 	/** The biggest pack comes first: that is how goods arrive. */
@@ -36,20 +71,24 @@
 		requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-first] input')?.focus());
 	}
 	const find = async () => (matches = query.trim() ? ((await attempt(() => call('search', { query, limit: 6 }))) ?? []) : []);
-	/** "0628" and "06/28" become "06/2028". */
 	function tidy(r: Row) {
-		const m = /^(\d{1,2})\s*[/.-]?\s*(\d{2}|\d{4})$/.exec(r.expires.trim());
-		r.wrong = !!r.expires.trim() && !(m && Number(m[1]) >= 1 && Number(m[1]) <= 12);
-		if (m) r.expires = `${m[1].padStart(2, '0')}/${m[2].length === 2 ? '20' : ''}${m[2]}`;
+		const month = tidyMonth(r.expires);
+		r.wrong = !!r.expires.trim() && !month;
+		r.expires = month ?? r.expires;
 	}
 	const missing = $derived(rows.filter((r) => !r.batch.trim() || !r.expires.trim() || !Number(r.qty)).length);
 
 	async function send() {
-		const lines = rows.map((r) => ({ product_id: r.product.id, unit: r.unit, batch: r.batch, expires: r.expires, qty: Number(r.qty), cost: 0 }));
+		const lines = rows.map((r) => ({ product_id: r.product.id, unit: r.unit, batch: r.batch, expires: r.expires, qty: Number(r.qty), cost: 0, size: 0, pack: '' }));
 		const id = await attempt(() => call('delivery_count', { input: { id: again?.id ?? null, supplier, invoice, lines } }));
-		if (id) sent(id);
+		if (!id) return;
+		ready = false;
+		keepUnfinished(place, null);
+		sent(id);
 	}
 </script>
+
+{#if back}<Note action={t('draft_new')} onaction={startAgain}>{t('draft_back')}</Note>{/if}
 
 <div class="flex flex-wrap gap-3">
 	<label class="flex grow-2 basis-48 flex-col gap-1"><span class="text-sm font-semibold">{t('supplier')}</span><input class="field" bind:value={supplier} /></label>

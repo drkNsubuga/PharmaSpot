@@ -14,6 +14,6 @@ export const formName = (form: string) => (FORMS.includes(form) ? (form === 'oth
 /** Reasons are stored in English too. */
 const REASONS: Record<string, Key> = {
 	'Older counting mistakes': 'reason_older', Damaged: 'reason_damaged', Missing: 'reason_missing', 'Not sure': 'reason_unsure',
-	expired: 'alert_expired', damaged: 'reason_damaged', recalled: 'recalled', 'Opening stock': 'opening_stock'
+	expired: 'alert_expired', damaged: 'reason_damaged', recalled: 'recalled', 'Opening stock': 'opening_stock', 'Corrected batch': 'reason_batch'
 };
 export const reasonName = (stored: string) => (REASONS[stored] ? t(REASONS[stored]) : stored);

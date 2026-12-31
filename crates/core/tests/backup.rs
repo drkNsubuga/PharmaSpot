@@ -78,7 +78,7 @@ fn damaged_and_foreign_files_change_nothing() {
 }
 
 #[test]
-fn one_copy_a_day_and_the_last_thirty_are_kept() {
+fn copies_of_thirty_days_and_of_every_month_are_kept() {
     let at = folder("daily");
     let mut shop = Shop::new();
     shop.app.keep_backups_in(at.clone());
@@ -90,7 +90,18 @@ fn one_copy_a_day_and_the_last_thirty_are_kept() {
         shop.wait(DAY);
     }
     let all = names(&mut shop);
-    assert_eq!(all.len(), 31, "30 copies and a file that is not ours");
+    assert_eq!(all.len(), 32, "30 days, the last one of December, and a file that is not ours: {all:?}");
+    assert!(all.contains(&"PharmaSpot 2026-12-31 0900 00.db".to_string()), "{all:?}");
+
+    // Somebody presses the button again and again: no older day may disappear.
+    for _ in 0..40 {
+        shop.wait(1000);
+        shop.ok("backup_now", json!({}));
+    }
+    let after = names(&mut shop);
+    let days = |all: &[String]| all.iter().filter_map(|n| n.get(..21).map(str::to_string)).collect::<std::collections::BTreeSet<_>>();
+    assert!(days(&all).iter().filter(|d| !d.contains("2027-01-04")).all(|d| days(&after).contains(d)), "{after:?}");
+    assert!(after.len() < 45, "and the disk does not fill up: {}", after.len());
     assert!(all.contains(&"PharmaSpot 2027-02-02 0900 00.db".to_string()), "{all:?}");
     assert!(!fs::read_dir(&at).unwrap().any(|f| f.unwrap().file_name().to_string_lossy().ends_with(".part")));
     fs::remove_dir_all(at).unwrap();

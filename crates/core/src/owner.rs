@@ -7,6 +7,10 @@ use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use rusqlite::Connection;
 
 const TRIES: i64 = 5;
+/// Minutes to wait after the fifth wrong try, the sixth, and so on. It never locks for good: any cashier could
+/// then shut the owner out, and the paper with the recovery code can be lost.
+const WAITS: [i64; 4] = [1, 5, 15, 60];
+const MINUTE: i64 = 60_000;
 /// The owner's pages lock themselves after this long without use.
 const UNLOCKED_FOR_MS: i64 = 60_000;
 /// No 0, 1, I, L, O or U: they are easy to misread on paper.
@@ -51,6 +55,7 @@ pub fn set_first_pin(db: &Connection, pin: &str) -> Result<String> {
     check_pin(pin)?;
     put(db, "pin", &hash(pin)?)?;
     put(db, "pin_tries", "0")?;
+    put(db, "pin_wait_until", "0")?;
     new_recovery_code(db)
 }
 
@@ -73,23 +78,36 @@ impl App {
     }
 
     pub fn owner_unlock(&mut self, pin: &str) -> Result<()> {
-        let tries: i64 = get(&self.db, "pin_tries")?.and_then(|t| t.parse().ok()).unwrap_or(0);
-        if tries >= TRIES {
-            return Err(Error::new("pin_locked"));
+        let number = |key: &str| -> Result<i64> { Ok(get(&self.db, key)?.and_then(|t| t.parse().ok()).unwrap_or(0)) };
+        let (now, longest) = (self.now(), WAITS[WAITS.len() - 1] * MINUTE);
+        let mut left = number("pin_wait_until")? - now;
+        if left > longest {
+            // The clock was ahead when the wait began. Nobody waits longer than the longest wait.
+            left = longest;
+            put(&self.db, "pin_wait_until", &(now + left).to_string())?;
+        }
+        if left > 0 {
+            return Err(Error::about("pin_wait", (left + MINUTE - 1) / MINUTE));
         }
         // Counted before checking, so closing the app in between does not give a free try.
-        put(&self.db, "pin_tries", &(tries + 1).to_string())?;
+        let tries = number("pin_tries")? + 1;
+        let wait = (tries >= TRIES).then(|| WAITS[usize::try_from(tries - TRIES).unwrap_or(0).min(WAITS.len() - 1)]);
+        put(&self.db, "pin_tries", &tries.to_string())?;
+        put(&self.db, "pin_wait_until", &wait.map_or(0, |w| now + w * MINUTE).to_string())?;
         if !matches(pin, &get(&self.db, "pin")?.ok_or_else(|| Error::new("not_set_up"))?) {
-            let left = TRIES - tries - 1;
-            audit(&self.db, self.now(), "wrong_pin", &left.to_string())?;
-            return Err(if left == 0 { Error::new("pin_locked") } else { Error::about("pin_wrong", left) });
+            audit(&self.db, now, "wrong_pin", &tries.to_string())?;
+            return Err(match wait {
+                Some(minutes) => Error::about("pin_wait", minutes),
+                None => Error::about("pin_wrong", TRIES - tries),
+            });
         }
         put(&self.db, "pin_tries", "0")?;
+        put(&self.db, "pin_wait_until", "0")?;
         self.owner_until.set(self.now() + UNLOCKED_FOR_MS);
         Ok(())
     }
 
-    /// The only way back in when the PIN is forgotten or locked. Returns a new recovery code.
+    /// The only way back in when the PIN is forgotten. It also works while the PIN has to wait. Returns a new recovery code.
     pub fn owner_recover(&mut self, code: &str, new_pin: &str) -> Result<String> {
         check_pin(new_pin)?;
         let clean: String = code.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_uppercase()).collect();
@@ -103,6 +121,17 @@ impl App {
         audit(&tx, now, "pin_recovered", "")?;
         tx.commit()?;
         self.owner_until.set(now + UNLOCKED_FOR_MS);
+        Ok(code)
+    }
+
+    /// For an owner who lost the paper. The old code stops working.
+    pub fn owner_new_code(&mut self) -> Result<String> {
+        self.require_owner()?;
+        let now = self.now();
+        let tx = self.db.transaction()?;
+        let code = new_recovery_code(&tx)?;
+        audit(&tx, now, "recovery_changed", "")?;
+        tx.commit()?;
         Ok(code)
     }
 

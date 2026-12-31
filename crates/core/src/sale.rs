@@ -17,6 +17,9 @@ pub struct CartLine {
     pub product_id: String,
     pub unit: usize,
     pub qty: i64,
+    /// How many base units the chosen pack holds. It finds the pack again when somebody changed the product.
+    #[serde(default)]
+    pub size: i64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
@@ -103,15 +106,26 @@ fn quote(db: &Connection, cart: &Cart, today: Date) -> Result<Quote> {
     let mut lines = vec![];
     for l in &cart.lines {
         let product = catalog::find(db, &l.product_id, today)?;
-        let unit = product.units.get(l.unit).ok_or_else(|| Error::new("bad_request"))?;
-        if !(1..=99_999).contains(&l.qty) {
+        if db.query_row("SELECT archived FROM product WHERE id = ?1", [&l.product_id], |r| r.get(0))? {
+            return Err(Error::about("retired", format!("{} {}", product.name, product.strength).trim()));
+        }
+        if l.size == 0 && l.unit >= product.units.len() {
+            return Err(Error::new("bad_request"));
+        }
+        // A pack that is gone becomes the same number of single tablets.
+        let (at, qty) = match catalog::unit_now(&product.units, l.unit, l.size) {
+            Some(at) => (at, l.qty),
+            None => (0, l.qty.saturating_mul(l.size)),
+        };
+        let unit = &product.units[at];
+        if !(1..=99_999).contains(&qty) {
             return Err(Error::new("bad_quantity"));
         }
         if unit.price <= 0 {
             return Err(Error::about("no_price", &product.name));
         }
-        let sum = unit.price.checked_mul(l.qty).ok_or_else(|| Error::new("bad_quantity"))?;
-        lines.push(QuoteLine { key: l.key, unit: l.unit, qty: l.qty, sum, product });
+        let sum = unit.price.checked_mul(qty).ok_or_else(|| Error::new("bad_quantity"))?;
+        lines.push(QuoteLine { key: l.key, unit: at, qty, sum, product });
     }
     let gross: i64 = lines.iter().map(|l| l.sum).sum();
     if !(0..=100).contains(&cart.percent) || cart.amount < 0 {

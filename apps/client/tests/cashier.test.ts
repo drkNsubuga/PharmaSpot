@@ -117,6 +117,12 @@ test('a new shop is ready for its first sale', async ({ till, page }) => {
 	await page.getByLabel('Once more').fill(PIN);
 	await till.press('Continue');
 	await expect(page.getByTestId('recovery')).toHaveText(/\w{4}-\w{4}-\w{4}/);
+	await till.press('I wrote it down');
+	await page.getByLabel('Type the last 4 characters').fill('0000');
+	await expect(page.getByText('That is not the end of the code')).toBeVisible();
+	await expect(till.button('Continue')).toBeDisabled();
+	await till.press('Show the code again');
+	await till.codeOnPaper();
 	await till.press('Add your first product');
 	await page.getByLabel('Medicine name').fill('Zinc sulphate');
 	await page.getByLabel('Strength', { exact: true }).fill('20 mg');

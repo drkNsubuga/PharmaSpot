@@ -6,6 +6,10 @@ export type DeliveryLine = { product_id: string, unit: number, batch: string,
  */
 expires: string, qty: number, 
 /**
+ * The pack as it was when somebody counted. The core fills both in.
+ */
+size: number, pack: string, 
+/**
  * Cost of one of these units. Filled in by the owner.
  */
 cost: number, };

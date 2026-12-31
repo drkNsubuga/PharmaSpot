@@ -12,6 +12,7 @@
 	import MoneyField from '#lib/ui/MoneyField.svelte';
 	import Note from '#lib/ui/Note.svelte';
 	import Page from '#lib/ui/Page.svelte';
+	import RecoveryCode from '#lib/ui/RecoveryCode.svelte';
 
 	let open = $state(false);
 	let shop = $state({ ...app.shop! });
@@ -30,6 +31,11 @@
 			float = amount(app.shop!.float_amount);
 			saved = t('settings_saved');
 		}
+	}
+	let code = $state('');
+	async function newCode() {
+		saved = '';
+		code = (await attempt(() => asOwner(t('why_settings'), () => call('owner_new_code', {})))) ?? '';
 	}
 	async function changePin() {
 		if (await ownerDid(t('why_settings'), () => call('owner_change_pin', { pin }))) [pin, saved] = ['', t('pin_changed')];
@@ -53,5 +59,9 @@
 			<label class="flex flex-col gap-1"><span class="text-sm font-semibold">{t('pin_new')}</span><input class="field w-44 text-center text-xl tracking-[0.35em]" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" bind:value={pin} /></label>
 			<Button type="submit" disabled={pin.length < 4}>{t('pin_change')}</Button>
 		</form>
+		<section class="card flex max-w-3xl flex-col items-start gap-4 p-5" aria-labelledby="code">
+			<div><h2 id="code">{t('recovery_code')}</h2><p class="text-muted">{t('recovery_make_help')}</p></div>
+			{#if code}<RecoveryCode {code} done={() => { code = ''; saved = t('recovery_safe'); }} />{:else}<Button onclick={newCode}>{t('recovery_make')}</Button>{/if}
+		</section>
 	{/if}
 </Page>

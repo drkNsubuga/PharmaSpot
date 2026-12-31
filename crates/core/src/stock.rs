@@ -52,6 +52,9 @@ pub struct StockDetail {
 pub struct Counted {
     pub product_id: String,
     pub qty: i64,
+    /// `stock_mark` from when somebody counted. What was sold since then is not a mistake.
+    #[serde(default)]
+    pub after: Option<i64>,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -152,8 +155,15 @@ fn difference(db: &Connection, c: &Counted, today: Date) -> Result<(Difference, 
     let product = catalog::find(db, &c.product_id, today)?;
     let all = batches(db, &c.product_id, today)?;
     let expected = all.iter().map(|b| b.qty).sum();
-    let value = (c.qty - expected) * product.units[0].price;
-    Ok((Difference { product_id: c.product_id.clone(), expected, counted: c.qty, value }, all))
+    let since: i64 = match c.after {
+        Some(mark) => {
+            db.query_row("SELECT coalesce(sum(qty), 0) FROM stock_movement WHERE product_id = ?1 AND id > ?2", (&c.product_id, mark), |r| r.get(0))?
+        }
+        None => 0,
+    };
+    let counted = (c.qty + since).max(0);
+    let value = (counted - expected) * product.units[0].price;
+    Ok((Difference { product_id: c.product_id.clone(), expected, counted, value }, all))
 }
 
 impl App {
@@ -190,6 +200,51 @@ impl App {
         audit(&tx, now, "disposal", &format!("{qty} {reason}"))?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// Corrects a batch number or expiry date that was typed wrongly. The old receipts show the right one too.
+    pub fn batch_correct(&mut self, batch: &str, code: &str, expires: &str) -> Result<()> {
+        self.require_owner()?;
+        let (code, expires) = (code.trim().to_uppercase(), time::parse_month(expires)?);
+        let (now, today) = (self.now(), self.today()?);
+        let tx = self.db.transaction()?;
+        let (product, old_code, old_expires, qty, cost): (String, String, String, i64, (i64, i64)) = tx
+            .query_row("SELECT product_id, code, expires, qty, cost, cost_size FROM batch WHERE id = ?1", [batch], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, (r.get(4)?, r.get(5)?)))
+            })
+            .optional()?
+            .ok_or_else(|| Error::new("bad_request"))?;
+        if code.is_empty() {
+            return Err(Error::about("line_incomplete", catalog::find(&tx, &product, today)?.name));
+        }
+        if (&code, &expires) == (&old_code, &old_expires) {
+            return Ok(());
+        }
+        let same: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM batch WHERE product_id = ?1 AND code = ?2 AND expires = ?3 AND cost = ?4 AND cost_size = ?5)",
+            (&product, &code, &expires, cost.0, cost.1),
+            |r| r.get(0),
+        )?;
+        if same || old_code.is_empty() {
+            // The right batch is there already, or this was stock without a batch. Then only what is left moves over.
+            if qty <= 0 {
+                return Err(Error::new("bad_quantity"));
+            }
+            let right = batch_id(&tx, &product, &code, &expires, cost)?;
+            for (id, qty) in [(batch, -qty), (right.as_str(), qty)] {
+                record(&tx, now, Move { product: &product, batch: id, qty, kind: "count", reference: "", note: "Corrected batch" })?;
+            }
+        } else {
+            tx.execute("UPDATE batch SET code = ?2, expires = ?3 WHERE id = ?1", (batch, &code, &expires))?;
+        }
+        audit(&tx, now, "batch_corrected", &format!("{old_code} {old_expires} → {code} {expires}"))?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Send this back with a count: see `Counted`.
+    pub fn stock_mark(&self) -> Result<i64> {
+        self.count("SELECT coalesce(max(id), 0) FROM stock_movement")
     }
 
     /// Shows what a count would change. Changes nothing.

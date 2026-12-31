@@ -14,6 +14,8 @@ There are no passwords for staff. Selling is open to everyone, and the owner's P
 | Count the drawer | Compare with sales and close the day |
 | Make a backup | Restore a backup |
 | | Throw medicine away |
+| | Correct a batch or an expiry date |
+| | Stop selling a product, or bring it back |
 | | Reports, profit and settings |
 
 After you type the PIN, the owner's pages stay open for one minute without use. Going back to **Sell** locks them at once.
@@ -22,7 +24,15 @@ After you type the PIN, the owner's pages stay open for one minute without use. 
 
 Choose **Forgot the PIN?** and type your recovery code and a new PIN. You then get a **new** recovery code. Write it down; the old one no longer works.
 
-After five wrong PINs, only the recovery code helps.
+## Wrong PINs
+
+After five wrong PINs, everybody has to wait one minute. After that, each wrong PIN makes the next wait longer: 5, 15 and then 60 minutes. It never locks for good, and the right PIN starts the counting again. The recovery code works without waiting.
+
+## I lost the recovery code
+
+Do you still know the PIN? Open **More**, then **Settings**, and choose **Make a new code**. Write it down, and type its last 4 characters from your paper. The old code stops working.
+
+Do this too when somebody may have seen the paper.
 
 > [!WARNING]
 > Without the PIN and the recovery code, nobody can open the owner's pages, not even we.

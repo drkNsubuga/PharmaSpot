@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { call } from '../../core.ts';
 	import type { Backups } from '../../bindings/Backups.ts';
+	import { forgetUnfinished } from '../../draft.ts';
 	import { ownerDid } from '../../owner.svelte.ts';
 	import { attempt } from '../../problem.svelte.ts';
 	import { app } from '../../shop.svelte.ts';
@@ -24,6 +25,7 @@
 	}
 	async function restore() {
 		if (!(await ownerDid(t('why_restore'), () => call('restore', { name: chosen })))) return;
+		forgetUnfinished();
 		sale.clear(); // it may hold products that this copy does not know
 		await app.refresh();
 		goto('/');

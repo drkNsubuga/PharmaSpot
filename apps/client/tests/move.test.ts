@@ -13,6 +13,7 @@ test('a shop moves over from 1.x and sells at once', async ({ till, page }) => {
 	await page.getByLabel('4 digits', { exact: true }).fill(PIN);
 	await page.getByLabel('Once more').fill(PIN);
 	await till.press('Continue');
+	await till.codeOnPaper();
 	await till.press('Move from PharmaSpot 1.x');
 
 	const choose = page.getByLabel('Choose the backup file');

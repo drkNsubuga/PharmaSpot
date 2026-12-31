@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { call } from '#lib/core.ts';
+	import { keepUnfinished, unfinished } from '#lib/draft.ts';
 	import { asOwner } from '#lib/owner.svelte.ts';
 	import { attempt } from '#lib/problem.svelte.ts';
 	import { onScan } from '#lib/scanner.ts';
@@ -23,11 +24,21 @@
 	/** Form → [base unit, does it come in strips?] */
 	const FORMS: Record<string, [string, boolean]> = { tablet: ['Tablet', true], capsule: ['Capsule', true], syrup: ['Bottle', false], cream: ['Tube', false], injection: ['Vial', false], inhaler: ['Inhaler', false], sachet: ['Sachet', false], other: ['Piece', false] };
 	const blank = () => ({ name: '', strength: '', brand: '', form: 'tablet', shelf: '', low: '', zero: 'warn', code: page.url.searchParams.get('code') ?? '', price: '', strip: '10', stripPrice: '', box: '', boxPrice: '' });
-	let f = $state(blank());
+	/** A new product somebody was typing. A scanned barcode that is not the same one starts a new form. */
+	const kept = id ? null : unfinished<{ f: ReturnType<typeof blank>; fresh: string | null }>('product');
+	const back = kept && (!blank().code || blank().code === kept.f.code) ? kept : null;
+	let f = $state(back?.f ?? blank());
+	let again = $state(!!back);
 	let saved = $state('');
 	/** What is saved, and the new picture: base64, "" to remove, null to keep. */
 	let old = $state<Product | null>(null);
-	let fresh = $state<string | null>(null);
+	let fresh = $state<string | null>(back?.fresh ?? null);
+	$effect(() => {
+		if (id) return;
+		const now = { f: $state.snapshot(f), fresh };
+		const typed = f.name || f.price || f.stripPrice || f.boxPrice || f.strength || f.brand || fresh;
+		keepUnfinished('product', typed ? now : null);
+	});
 	let pictureWrong = $state('');
 	let file = $state<HTMLInputElement>();
 	let over = $state(false);
@@ -47,13 +58,15 @@
 			attempt(() => call('product', { id })).then((p) => {
 				if (!p) return;
 				old = p;
-				const [, strip, box] = p.units;
-				f = { name: p.name, strength: p.strength, brand: p.brand, form: p.form, shelf: p.shelf, low: String(p.low / (strip?.size ?? 1)), zero: p.zero_rule, code: p.barcodes[0] ?? '', price: amount(p.units[0].price), strip: String(strip?.size ?? ''), stripPrice: strip ? amount(strip.price) : '', box: String(box?.size ?? ''), boxPrice: box ? amount(box.price) : '' };
+				const [strip, box] = ['Strip', 'Box'].map((n) => p.units.find((u, i) => i > 0 && u.name === n));
+				f = { name: p.name, strength: p.strength, brand: p.brand, form: p.form, shelf: p.shelf, low: String(p.low / (p.units[1]?.name === 'Strip' ? p.units[1].size : 1)), zero: p.zero_rule, code: p.barcodes[0] ?? '', price: amount(p.units[0].price), strip: String(strip?.size ?? ''), stripPrice: strip ? amount(strip.price) : '', box: String(box?.size ?? ''), boxPrice: box ? amount(box.price) : '' };
 			});
 		return onScan((code) => (f.code = code));
 	});
 
-	const [base, strips] = $derived(FORMS[f.form] ?? FORMS.other);
+	const [usualBase, strips] = $derived(FORMS[f.form] ?? FORMS.other);
+	/** Somebody may have named the pack, such as "Tube 15 g". That name stays as long as the form does. */
+	const base = $derived(old && old.form === f.form ? old.units[0].name : usualBase);
 	const units = $derived([
 		{ name: base, size: 1, price: parseMoney(f.price) ?? 0 },
 		...(strips && f.stripPrice ? [{ name: 'Strip', size: Number(f.strip), price: parseMoney(f.stripPrice) ?? 0 }] : []),
@@ -69,10 +82,11 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		const input = { id, name: f.name, strength: f.strength, form: f.form, brand: f.brand, shelf: f.shelf, low: Math.round(Number(f.low || 0) * (usual.name === 'Strip' ? usual.size : 1)), zero_rule: f.zero, units, barcodes: f.code ? [f.code] : [], picture: fresh };
+		const input = { id, name: f.name, strength: f.strength, form: f.form, brand: f.brand, shelf: f.shelf, low: Math.round(Number(f.low || 0) * (usual.name === 'Strip' ? usual.size : 1)), zero_rule: f.zero, units, barcodes: [f.code, ...(old?.barcodes.slice(1) ?? [])].filter(Boolean), picture: fresh };
 		const p = await attempt(() => asOwner(t('why_product'), () => call('save_product', { input })));
 		if (!p) return;
 		if (id) return goto(`/stock?id=${id}`);
+		keepUnfinished('product', null);
 		if (page.url.searchParams.has('sale')) {
 			await sale.add(p); // the customer is still waiting
 			return goto('/');
@@ -90,6 +104,7 @@
 <svelte:window onpaste={(e) => take(e.clipboardData?.files)} />
 
 <Page title={id ? t('edit_product') : t('add_product')} sideLabel={t('preview')}>
+	{#if again && !saved}<Note action={t('draft_new')} onaction={() => { again = false; f = blank(); fresh = null; }}>{t('draft_back')}</Note>{/if}
 	{#if saved}<Note tone="good" title={t('product_saved', { name: ltr(saved) })} action={t('nav_receive')} onaction={() => goto('/receive')}>{t('product_saved_help')}</Note>{/if}
 	<form id="product" onsubmit={save} class="flex flex-col gap-4.5">
 		<div class="flex flex-wrap gap-3">{@render text(t('medicine_name'), 'name', 'grow-3 basis-56')}{@render text(t('strength'), 'strength', 'grow basis-28')}{@render text(t('brand_optional'), 'brand', 'grow-2 basis-40')}</div>

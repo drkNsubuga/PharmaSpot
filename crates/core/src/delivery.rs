@@ -17,6 +17,11 @@ pub struct DeliveryLine {
     /// "06/2028"
     pub expires: String,
     pub qty: i64,
+    /// The pack as it was when somebody counted. The core fills both in.
+    #[serde(default)]
+    pub size: i64,
+    #[serde(default)]
+    pub pack: String,
     /// Cost of one of these units. Filled in by the owner.
     #[serde(default)]
     pub cost: i64,
@@ -40,6 +45,8 @@ pub struct ShownLine {
     /// Cost of this unit last time, or 0. Only the owner sees it.
     pub last_cost: i64,
     pub months_left: Option<i32>,
+    /// Price of the counted pack now.
+    pub sells_for: i64,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -83,7 +90,14 @@ impl App {
             if time::expired(&expires, today) {
                 return Err(Error::about("arrived_expired", name));
             }
-            lines.push(DeliveryLine { batch: l.batch.trim().to_uppercase(), expires, cost: 0, ..l.clone() });
+            lines.push(DeliveryLine {
+                batch: l.batch.trim().to_uppercase(),
+                expires,
+                cost: 0,
+                size: p.units[l.unit].size,
+                pack: p.units[l.unit].name.clone(),
+                ..l.clone()
+            });
         }
         let id = d.id.unwrap_or_else(new_id);
         let changed = self.db.execute(
@@ -111,11 +125,18 @@ impl App {
                 let lines: Vec<DeliveryLine> = serde_json::from_str(&lines)?;
                 let lines = lines
                     .into_iter()
-                    .map(|line| {
+                    .map(|mut line| {
                         let product = catalog::find(&self.db, &line.product_id, today)?;
                         let (cost, size) = if owner { stock::last_cost(&self.db, &product.id)? } else { (0, 1) };
-                        let last_cost = (cost * product.units[line.unit].size + size / 2) / size;
-                        Ok(ShownLine { months_left: time::months_left(&line.expires, today), last_cost, line, product })
+                        let now = catalog::unit_now(&product.units, line.unit, line.size);
+                        if line.size == 0 {
+                            line.size = product.units[now.unwrap_or(0)].size;
+                            line.pack = product.units[now.unwrap_or(0)].name.clone();
+                        }
+                        let sells_for = now.map_or(product.units[0].price * line.size, |u| product.units[u].price);
+                        line.unit = now.unwrap_or(0);
+                        let last_cost = (cost * line.size + size / 2) / size;
+                        Ok(ShownLine { sells_for, months_left: time::months_left(&line.expires, today), last_cost, line, product })
                     })
                     .collect::<Result<_>>()?;
                 Ok(Delivery { id, supplier, invoice, status, counted_at, lines })
@@ -148,7 +169,11 @@ impl App {
                 return Err(Error::about("arrived_expired", format!("{} {}", p.name, p.strength)));
             }
             l.cost = *cost;
-            let size = p.units[l.unit].size;
+            // The pack that was counted, even when the product has other packs by now.
+            if l.size == 0 {
+                l.size = p.units.get(l.unit).ok_or_else(|| Error::new("bad_request"))?.size;
+            }
+            let size = l.size;
             let batch = stock::batch_id(&tx, &p.id, &l.batch, &l.expires, (*cost, size))?;
             stock::record(&tx, now, Move { product: &p.id, batch: &batch, qty: size * l.qty, kind: "delivery", reference: &a.id, note: supplier.trim() })?;
         }

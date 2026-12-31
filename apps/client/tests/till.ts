@@ -61,6 +61,14 @@ export class Till {
 		await expect(box).toBeVisible();
 		await box.pressSequentially(pin);
 	}
+	/** At the first start: writes the recovery code down and types its end. */
+	async codeOnPaper() {
+		const code = (await this.page.getByTestId('recovery').innerText()).replace(/[^A-Z0-9-]/g, '');
+		await this.press('I wrote it down');
+		await this.page.getByLabel('Type the last 4 characters').fill(code.slice(-4).toLowerCase());
+		await this.press('Continue');
+		return code;
+	}
 	message() {
 		return this.page.locator('main').getByRole('status').first();
 	}
