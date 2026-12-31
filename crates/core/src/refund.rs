@@ -57,7 +57,10 @@ impl App {
             ids("SELECT id FROM sale ORDER BY number DESC LIMIT 20", &[])?
         } else if let Ok(n) = q.replace(' ', "").parse::<i64>() {
             let total = n.saturating_mul(10_i64.pow(u32::from(settings::shop(&self.db)?.decimals)));
-            ids("SELECT id FROM sale WHERE number = ?1 OR total = ?2 ORDER BY number = ?1 DESC, number DESC LIMIT 20", &[&n, &total])?
+            ids(
+                "SELECT id FROM sale WHERE number = ?1 OR old_number = CAST(?1 AS TEXT) OR total = ?2 ORDER BY number = ?1 DESC, number DESC LIMIT 20",
+                &[&n, &total],
+            )?
         } else {
             let products = serde_json::to_string(&self.search_ids(q, usize::MAX)?)?;
             ids(
@@ -126,6 +129,11 @@ fn put_back(db: &rusqlite::Connection, product: &str, line: &str, mut qty: i64, 
         let back = qty.min(sold);
         stock::record(db, at, Move { product, batch: &batch, qty: back, kind: "refund", reference: line, note: "" })?;
         qty -= back;
+    }
+    if qty > 0 {
+        // Sold in 1.x, so nobody knows the batch.
+        let batch = stock::batch_id(db, product, "", "", stock::last_cost(db, product)?)?;
+        stock::record(db, at, Move { product, batch: &batch, qty, kind: "refund", reference: line, note: "" })?;
     }
     Ok(())
 }

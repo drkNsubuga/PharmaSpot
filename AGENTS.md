@@ -9,6 +9,7 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 - **Never copy code, markup, styles or images from PharmaSpot 1.x.** Its upstream has no licence.
 - All money, stock and permission rules live in `crates/core`. Screens only show what the core says.
 - Money is whole minor units, quantities are whole base units (one tablet). No floating point.
+- Never change a released step in `MIGRATIONS` (`crates/core/src/lib.rs`). Add a new one.
 - Stock changes only through `stock::record`. Completed sales are never edited; add a refund instead.
 - Protected commands start with `self.require_owner()?`. In a screen, wrap them in `asOwner` or `ownerDid`.
 - When a screen changes, change its page in `docs` too. Use the exact words of the buttons.
@@ -21,7 +22,7 @@ A pharmacy till that works without internet. Svelte 5 screens, a Rust core, SQLi
 
 | Path | What |
 |---|---|
-| `crates/core/src/*.rs` | One file per area: `sale`, `refund`, `delivery`, `stock`, `catalog`, `owner`, `cash`, `report`, `backup` |
+| `crates/core/src/*.rs` | One file per area: `sale`, `refund`, `delivery`, `stock`, `catalog`, `owner`, `cash`, `report`, `backup`. `v1` reads PharmaSpot 1.x |
 | `crates/core/src/api.rs` | The list of commands. Add a command here and in `src/lib/core.ts` |
 | `crates/core/tests` | `selling`, `shop`, `backup`: rules. `random_days`: money and stock add up whatever happens. `search`, `one_year`: speed and safety on a big shop |
 | `crates/devserver` | Serves the web build with the real core, for tests and demos. Never shipped |

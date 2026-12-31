@@ -138,6 +138,11 @@ class CurrentSale {
 			this.message = { tone: 'bad', title: t('cannot_sell', { name }), text: t('expired_help', { shelf: ltr(p.shelf || '–') }) };
 			return;
 		}
+		if (p.units[unit].price <= 0) {
+			sound('look');
+			this.message = { tone: 'bad', title: t('error_no_price', { about: name }), text: t('no_price_help'), action: t('edit'), run: () => goto(`/stock/product?id=${p.id}`) };
+			return;
+		}
 		if (this.mode === 'done') this.clear();
 		const before = $state.snapshot(this.lines);
 		const same = this.lines.find((l) => l.product_id === p.id && l.unit === unit);

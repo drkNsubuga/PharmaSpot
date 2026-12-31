@@ -16,7 +16,7 @@ fn a_year_of_sales_stays_fast() {
     let first = common::START - 365 * common::DAY;
     let numbers = format!("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {SALES})");
     for sql in [
-        format!("INSERT INTO sale {numbers} SELECT 'S' || i, i, {first} + i * {step}, 1000, 0, 1000 FROM n"),
+        format!("INSERT INTO sale (id, number, at, gross, discount, total) {numbers} SELECT 'S' || i, i, {first} + i * {step}, 1000, 0, 1000 FROM n"),
         format!("INSERT INTO sale_line {numbers} SELECT 'L' || i, 'S' || i, 0, '{product}', 'Paracetamol 500 mg', 'Strip', 10, 1, 1000, 1000, 500 FROM n"),
         format!("INSERT INTO payment {numbers} SELECT 'P' || i, 'S' || i, 'cash', 1000, 1000, '' FROM n"),
         format!(

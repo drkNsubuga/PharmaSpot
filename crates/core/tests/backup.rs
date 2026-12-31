@@ -95,3 +95,23 @@ fn one_copy_a_day_and_the_last_thirty_are_kept() {
     assert!(!fs::read_dir(&at).unwrap().any(|f| f.unwrap().file_name().to_string_lossy().ends_with(".part")));
     fs::remove_dir_all(at).unwrap();
 }
+
+#[test]
+fn a_copy_from_an_older_version_is_brought_up_to_date() {
+    let at = folder("older");
+    let mut shop = Shop::new();
+    shop.app.keep_backups_in(at.clone());
+    let p = shop.product("Paracetamol", "500 mg");
+    let copy = shop.ok("backup_now", json!({}));
+    let old = rusqlite::Connection::open(at.join(copy.as_str().unwrap())).unwrap();
+    old.execute_batch(
+        "DROP INDEX sale_old_number; ALTER TABLE sale DROP COLUMN old_number; ALTER TABLE product DROP COLUMN archived; PRAGMA user_version = 1;",
+    )
+    .unwrap();
+    drop(old);
+    shop.owner();
+    shop.ok("restore", json!({"name": copy}));
+    shop.sell(&p, 1, 1);
+    assert_eq!(shop.ok("receipts", json!({"query": ""}))[0]["number"], "T1-000001");
+    fs::remove_dir_all(at).unwrap();
+}

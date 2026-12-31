@@ -13,6 +13,7 @@
 	import Chips from '#lib/ui/Chips.svelte';
 	import Done from '#lib/ui/Done.svelte';
 	import Note from '#lib/ui/Note.svelte';
+	import SearchField from '#lib/ui/SearchField.svelte';
 	import Page from '#lib/ui/Page.svelte';
 
 	let all = $state<Product[]>([]);
@@ -29,8 +30,11 @@
 	});
 	const shelves = $derived([...new Set(all.map((p) => p.shelf))].sort().map((s) => [s, s ? ltr(s) : t('no_shelf')] as [string, string]));
 	const here = $derived(all.filter((p) => p.shelf === shelf));
+	let query = $state('');
+	const shown = $derived(here.filter((p) => query.toLowerCase().split(/\s+/).every((w) => `${p.name} ${p.strength} ${p.brand}`.toLowerCase().includes(w))));
 	const counted = $derived(here.filter((p) => got[p.id]?.packs !== '' || got[p.id]?.loose !== ''));
-	const lines = $derived(here.map((p) => ({ product_id: p.id, qty: Number(got[p.id]?.packs || 0) * (p.units[1]?.size ?? 1) + Number(got[p.id]?.loose || 0) })));
+	/** Only what was counted. The rest stays as it is, so a large shelf can be finished later. */
+	const lines = $derived(counted.map((p) => ({ product_id: p.id, qty: Number(got[p.id]?.packs || 0) * (p.units[1]?.size ?? 1) + Number(got[p.id]?.loose || 0) })));
 	const wrong = $derived(found?.filter((d) => d.counted !== d.expected) ?? []);
 	const find = (id: string) => here.find((p) => p.id === id)!;
 
@@ -45,12 +49,13 @@
 <Page title={t('count_stock')} sub={found ? undefined : t('count_sub')}>
 	{#if !found}
 		<Chips label={t('shelf')} options={shelves} bind:value={shelf} />
+		{#if here.length > 12}<div class="flex"><SearchField bind:value={query} label={t('stock_search')} /></div>{/if}
 		<Note>{t('count_help')}</Note>
 		<div class="card overflow-x-auto">
 			<table class="rows">
 				<thead><tr><th scope="col" class="w-[46%]">{t('on_shelf', { shelf: ltr(shelf || '–') })}</th><th scope="col">{t('full_packs')}</th><th scope="col">{t('loose')}</th></tr></thead>
 				<tbody>
-					{#each here as p (p.id)}
+					{#each shown as p (p.id)}
 						{const pack = $derived(p.units[1])}
 						<tr>
 							<th scope="row"><b>{fullName(p)}</b></th>
@@ -84,7 +89,8 @@
 				{#if !found}
 					<h2>{t('counted_of', { done: counted.length, all: here.length })}</h2>
 					<p class="text-muted">{t('count_hidden')}</p>
-					<Button kind="main" class="mt-auto" disabled={!here.length || counted.length < here.length} onclick={compare}>{t('finish_compare')}</Button>
+					{#if counted.length && counted.length < here.length}<p>{t('count_rest', { count: here.length - counted.length })}</p>{/if}
+					<Button kind="main" class="mt-auto" disabled={!counted.length} onclick={compare}>{t('finish_compare')}</Button>
 				{:else}
 					<h2>{t('count_found')}</h2>
 					<div class="flex justify-between"><span class="text-muted">{t('correct')}</span><b>{found.length - wrong.length}</b></div>

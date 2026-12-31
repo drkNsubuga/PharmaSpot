@@ -12,6 +12,7 @@ This manual is for everyone who works in the shop: cashiers, staff and the owner
 | I want to | Read |
 |---|---|
 | Set up a new shop | [First steps](first-steps.md) |
+| Bring my products over from 1.x | [Move from version 1.x](from-version-1.md) |
 | Serve customers | [Selling](selling.md) |
 | Take something back | [Refunds](refunds.md) |
 

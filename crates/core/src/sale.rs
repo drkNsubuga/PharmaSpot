@@ -105,6 +105,9 @@ fn quote(db: &Connection, cart: &Cart, today: Date) -> Result<Quote> {
         if !(1..=99_999).contains(&l.qty) {
             return Err(Error::new("bad_quantity"));
         }
+        if unit.price <= 0 {
+            return Err(Error::about("no_price", &product.name));
+        }
         let sum = unit.price.checked_mul(l.qty).ok_or_else(|| Error::new("bad_quantity"))?;
         lines.push(QuoteLine { key: l.key, unit: l.unit, qty: l.qty, sum, product });
     }
@@ -121,7 +124,7 @@ fn quote(db: &Connection, cart: &Cart, today: Date) -> Result<Quote> {
 }
 
 /// Shares the discount over the lines so that the parts add up to exactly the total.
-fn share(sums: &[i64], total: i64) -> Vec<i64> {
+pub fn share(sums: &[i64], total: i64) -> Vec<i64> {
     let gross: i64 = sums.iter().sum();
     let (mut seen, mut given) = (0_i128, 0_i64);
     sums.iter()
@@ -176,13 +179,16 @@ pub fn receipt(db: &Connection, id: &str) -> Result<Receipt> {
     let mut r = db
         .query_row(
             "SELECT s.id, s.number, s.at, s.gross, s.discount, s.total, p.method, p.given, p.amount,
-                    (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id)
+                    (SELECT coalesce(sum(total), 0) FROM refund WHERE sale_id = s.id), s.old_number
              FROM sale s JOIN payment p ON p.sale_id = s.id WHERE s.id = ?1",
             [id],
             |r| {
                 Ok(Receipt {
                     id: r.get(0)?,
-                    number: number_text(r.get(1)?),
+                    number: match r.get::<_, String>(10)? {
+                        old if old.is_empty() => number_text(r.get(1)?),
+                        old => old, // as printed on the receipt from 1.x
+                    },
                     at: r.get(2)?,
                     lines: vec![],
                     gross: r.get(3)?,
@@ -237,8 +243,11 @@ impl App {
             _ => return Err(Error::new("bad_request")),
         };
         let tx = self.db.transaction()?;
-        let number: i64 = tx.query_row("SELECT coalesce(max(number), 0) + 1 FROM sale", [], |r| r.get(0))?;
-        tx.execute("INSERT INTO sale VALUES (?1, ?2, ?3, ?4, ?5, ?6)", (id, number, now, q.gross, q.discount, q.total))?;
+        let number: i64 = tx.query_row("SELECT max(coalesce(max(number), 0), 0) + 1 FROM sale", [], |r| r.get(0))?;
+        tx.execute(
+            "INSERT INTO sale (id, number, at, gross, discount, total) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            (id, number, now, q.gross, q.discount, q.total),
+        )?;
         let nets = share(&q.lines.iter().map(|l| l.sum).collect::<Vec<_>>(), q.total);
         for (pos, (line, net)) in q.lines.iter().zip(nets).enumerate() {
             let line_id = new_id();

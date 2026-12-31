@@ -53,6 +53,8 @@ impl App {
             "backups" => out(self.backups()?),
             "backup_now" => out(self.backup_now()?),
             "restore" => out(self.restore(&text("name")?)?),
+            "v1_read" => out(self.v1_read(arg(a, "file")?)?),
+            "v1_import" => out(self.v1_import()?),
             _ => Err(Error::about("bad_request", name)),
         }
     }

@@ -10,6 +10,7 @@
 		['/more/cash', 'cash', 'cash_up', 'cash_up_help'],
 		['/stock/count', 'count', 'count_stock', 'count_sub'],
 		['/more/backup', 'backup', 'backups', 'backups_help'],
+		['/more/move', 'purchases', 'move_title', 'move_card_help'],
 		['/more/settings', 'settings', 'settings', 'settings_help']
 	];
 </script>

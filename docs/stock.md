@@ -23,7 +23,7 @@ The buttons above the list show only the products with one of these labels.
 Counting one shelf a day is easier than counting the whole shop once a year. You can start without a PIN.
 
 1. Choose **Count stock**, then a shelf.
-2. Type what you see: full packs, and loose tablets. Type **0** if the space is empty.
+2. Type what you see: full packs, and loose tablets. Type **0** if the space is empty. Leave a box empty to count that product another time.
 3. Choose **Finish and compare**.
 
 ![Counting a shelf](images/count.png)
