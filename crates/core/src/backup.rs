@@ -47,6 +47,70 @@ pub struct Backups {
     pub folder: String,
     /// Newest first.
     pub list: Vec<Backup>,
+    pub second: Option<Second>,
+}
+
+/// Another folder that gets every copy: a USB stick, or one that a cloud program sends away.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct Second {
+    pub folder: String,
+    /// False while the stick is not in the computer.
+    pub there: bool,
+    /// When a copy last went there.
+    pub at: i64,
+}
+
+/// A copy that should go to the second folder. It runs without the shop, so a slow stick never holds up the till.
+pub struct CopyOut {
+    from: PathBuf,
+    chosen: PathBuf,
+    shop: String,
+}
+
+impl CopyOut {
+    /// Returns the name to give to `copied_out`.
+    pub fn run(&self) -> Result<String> {
+        let wrong = |e: io::Error| Error::about("second_failed", e);
+        if !self.chosen.is_dir() {
+            return Err(Error::about("second_failed", self.chosen.display()));
+        }
+        // A folder for each shop, because an owner may use one stick for two shops.
+        let folder = self.chosen.join(&self.shop);
+        fs::create_dir_all(&folder).map_err(wrong)?;
+        let name = self.from.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let (part, whole) = (folder.join(format!("{name}.part")), folder.join(&name));
+        fs::copy(&self.from, &part).map_err(wrong)?;
+        fs::OpenOptions::new().write(true).open(&part).and_then(|f| f.sync_all()).map_err(wrong)?;
+        drop(check(&part)?);
+        fs::rename(&part, &whole).map_err(wrong)?;
+        clean(&folder)?;
+        Ok(name)
+    }
+}
+
+/// All copies in a folder, newest first.
+fn copies(folder: &Path) -> Result<Vec<Backup>> {
+    let mut list = vec![];
+    for file in fs::read_dir(folder).map_err(failed)? {
+        let file = file.map_err(failed)?;
+        let name = file.file_name().to_string_lossy().into_owned();
+        if name.ends_with(".db") {
+            list.push(Backup { name, size: file.metadata().map_err(failed)?.len() as i64 });
+        }
+    }
+    list.sort_by(|a, b| b.name.cmp(&a.name));
+    Ok(list)
+}
+
+/// Deletes our own copies that are not needed any more.
+fn clean(folder: &Path) -> Result<()> {
+    let all = copies(folder)?;
+    let ours: Vec<&str> = all.iter().map(|b| b.name.as_str()).filter(|n| n.starts_with("PharmaSpot ")).collect();
+    for old in too_old(&ours) {
+        fs::remove_file(folder.join(old)).map_err(failed)?;
+    }
+    Ok(())
 }
 
 fn failed(e: io::Error) -> Error {
@@ -80,16 +144,9 @@ impl App {
     pub fn backups(&self) -> Result<Backups> {
         let folder = self.backup_folder()?;
         fs::create_dir_all(folder).map_err(failed)?;
-        let mut list = vec![];
-        for file in fs::read_dir(folder).map_err(failed)? {
-            let file = file.map_err(failed)?;
-            let name = file.file_name().to_string_lossy().into_owned();
-            if name.ends_with(".db") {
-                list.push(Backup { name, size: file.metadata().map_err(failed)?.len() as i64 });
-            }
-        }
-        list.sort_by(|a, b| b.name.cmp(&a.name));
-        Ok(Backups { folder: folder.display().to_string(), list })
+        let second = settings::get(&self.db, "second_folder")?.map(|folder| Second { there: Path::new(&folder).is_dir(), at: 0, folder });
+        let second = second.map(|s| Ok::<_, Error>(Second { at: self.copy_outside_at()?.unwrap_or(0), ..s })).transpose()?;
+        Ok(Backups { folder: folder.display().to_string(), list: copies(folder)?, second })
     }
 
     pub fn backup_now(&self) -> Result<String> {
@@ -108,12 +165,56 @@ impl App {
         drop(check(&part)?);
         fs::OpenOptions::new().write(true).open(&part).and_then(|f| f.sync_all()).map_err(failed)?;
         fs::rename(&part, folder.join(&name)).map_err(failed)?;
-        let all = self.backups()?.list;
-        let ours: Vec<&str> = all.iter().map(|b| b.name.as_str()).filter(|n| n.starts_with("PharmaSpot ")).collect();
-        for old in too_old(&ours) {
-            fs::remove_file(folder.join(old)).map_err(failed)?;
-        }
+        clean(folder)?;
         Ok(name)
+    }
+
+    /// Every copy also goes to this folder. Empty: no longer. The first copy goes there at once, to see that it works.
+    pub fn backup_second(&mut self, folder: &str) -> Result<()> {
+        self.require_owner()?;
+        if folder.is_empty() {
+            self.db.execute("DELETE FROM setting WHERE key IN ('second_folder', 'second_at', 'second_name')", [])?;
+            return audit(&self.db, self.now(), "second_folder", "");
+        }
+        let (chosen, own) = (PathBuf::from(folder), self.backup_folder()?.to_path_buf());
+        fs::create_dir_all(&own).map_err(failed)?;
+        let real = |p: &Path| p.canonicalize().map_err(|e| Error::about("second_failed", e));
+        let (a, b) = (real(&chosen)?, real(&own)?);
+        if a.starts_with(&b) {
+            return Err(Error::new("second_same"));
+        }
+        let name = self.backup_now()?;
+        CopyOut { from: own.join(&name), chosen, shop: self.outside_name()? }.run()?;
+        settings::put(&self.db, "second_folder", folder)?;
+        self.copied_out(&name)?;
+        audit(&self.db, self.now(), "second_folder", folder)
+    }
+
+    /// "PharmaSpot, Sunrise Pharmacy", without signs that a file system refuses.
+    fn outside_name(&self) -> Result<String> {
+        let shop: String = settings::shop(&self.db)?.name.chars().filter(|c| c.is_alphanumeric() || " -".contains(*c)).take(60).collect();
+        Ok(format!("PharmaSpot, {}", shop.trim()).trim_end_matches([',', ' ']).to_string())
+    }
+
+    pub(crate) fn copy_outside_at(&self) -> Result<Option<i64>> {
+        Ok(settings::get(&self.db, "second_at")?.and_then(|t| t.parse().ok()))
+    }
+
+    /// The newest copy, when it is not in the second folder yet. Run it without holding the shop, then call `copied_out`.
+    pub fn copy_out_due(&self) -> Result<Option<CopyOut>> {
+        let Some(chosen) = settings::get(&self.db, "second_folder")? else { return Ok(None) };
+        let folder = self.backup_folder()?;
+        let newest = copies(folder)?.into_iter().map(|b| b.name).find(|n| n.starts_with("PharmaSpot "));
+        let there = settings::get(&self.db, "second_name")?;
+        Ok(match newest {
+            Some(name) if Some(&name) != there.as_ref() => Some(CopyOut { from: folder.join(name), chosen: chosen.into(), shop: self.outside_name()? }),
+            _ => None,
+        })
+    }
+
+    pub fn copied_out(&self, name: &str) -> Result<()> {
+        settings::put(&self.db, "second_name", name)?;
+        settings::put(&self.db, "second_at", &self.now().to_string())
     }
 
     /// The app calls this every few minutes. It makes the first copy of each day.

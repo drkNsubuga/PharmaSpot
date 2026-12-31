@@ -11,8 +11,8 @@ There are no passwords for staff. Selling is open to everyone, and the owner's P
 | Add a product | Change a product or its price |
 | Count a shelf | Correct the stock after a count |
 | Count a delivery | See costs and approve a delivery |
-| Count the drawer | Compare with sales and close the day |
-| Make a backup | Restore a backup |
+| Count the drawer, and send the count | Compare with sales and close the day |
+| Make a backup | Restore a backup, or choose a second place for copies |
 | | Throw medicine away |
 | | Correct a batch or an expiry date |
 | | Stop selling a product, or bring it back |
@@ -44,6 +44,7 @@ Open **More**, then **Settings**.
 ![Settings](images/settings.png)
 
 - **Country and currency.** Amounts are not converted. Once you have sales or stock, the smallest amount cannot change any more.
+- **Time zone.** It follows the country. The shop's day begins and ends by this clock.
 - **The receipt** has [its own page](receipt.md).
 - **Discount allowed without the owner's PIN:** none, 5%, 10% or 15%.
 - **Cash kept in the drawer overnight:** the amount that [cash-up](cash-up.md) suggests.

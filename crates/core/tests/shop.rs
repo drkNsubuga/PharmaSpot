@@ -376,3 +376,89 @@ fn a_sale_in_the_middle_of_a_count_is_not_a_mistake() {
     s.ok("count_apply", json!({"lines": [{"product_id": p, "qty": 98, "after": mark}], "reason": "Missing"}));
     assert_eq!(s.stock(&p), 88);
 }
+
+#[test]
+fn a_cashier_closes_the_day_without_the_owner() {
+    let mut s = Shop::new();
+    let p = s.product("Paracetamol", "500 mg");
+    s.receive(&p, "P1", "05/2028", 10, 6500);
+    s.sell(&p, 1, 3); // 3,000
+    let first = id();
+    let sent = json!({"id": first, "counted": 3000, "note": ""});
+    assert_eq!(s.ok("cash_send", sent.clone()), json!(null), "it never says whether the count is right");
+    s.ok("cash_send", sent); // pressed twice
+    assert_eq!(s.ok("status", json!({}))["cash_waiting"], 1);
+    assert_eq!(s.err("cash_waiting", json!({})), "owner_needed");
+
+    // The next day: a sale, an expense, and 500 are missing.
+    s.wait(DAY);
+    s.sell(&p, 1, 2); // 2,000
+    s.ok("cash_move", json!({"input": {"id": id(), "kind": "expense", "amount": 700, "note": "Soap"}}));
+    let second = id();
+    s.ok("cash_send", json!({"id": second, "counted": 3800, "note": "Wrong change"}));
+    let soap = s.ok("cash_moves", json!({}));
+    assert_eq!(soap, json!([]), "a counted line cannot be undone any more");
+    s.sell(&p, 1, 1); // 1,000 after the count
+
+    s.wait(DAY);
+    s.owner();
+    assert_eq!(s.err("cash_check", json!({})), "counts_waiting");
+    assert_eq!(s.err("day_close", json!({"counted": 0, "leave": 0, "note": ""})), "counts_waiting");
+    assert_eq!(s.ok("report_today", json!({}))["cash_waiting"], 2);
+    let all = s.ok("cash_waiting", json!({}));
+    let seen: Vec<_> = all.as_array().unwrap().iter().map(|c| (c["counted"].as_i64().unwrap(), c["check"]["expected"].as_i64().unwrap())).collect();
+    assert_eq!(seen, [(3000, 3000), (3800, 4300)], "each day by itself");
+    assert_eq!(all[1]["check"]["moves"][0]["note"], "Soap");
+    assert_eq!(s.err("cash_approve", json!({"id": second, "note": ""})), "already_done", "in order");
+    s.ok("cash_approve", json!({"id": first, "note": ""}));
+    assert_eq!(s.err("cash_approve", json!({"id": first, "note": ""})), "already_done");
+    s.ok("cash_approve", json!({"id": second, "note": ""}));
+
+    let now = s.ok("cash_check", json!({}));
+    assert_eq!((now["float_amount"].as_i64(), now["expected"].as_i64()), (Some(3800), Some(4800)), "the money stayed in the drawer");
+    s.ok("cash_send", json!({"id": id(), "counted": 100, "note": ""}));
+    s.owner();
+    let last = s.ok("cash_waiting", json!({}))[0]["id"].clone();
+    assert_eq!(s.err("cash_approve", json!({"id": last, "note": " "})), "reason_needed");
+    s.ok("cash_approve", json!({"id": last, "note": "Taken home"}));
+}
+
+#[test]
+fn the_owner_looks_at_prices_that_staff_typed() {
+    let mut s = Shop::new();
+    let cheap = s.product("Cheap", "1 mg");
+    let new = |s: &mut Shop| {
+        s.owner();
+        s.ok("report_today", json!({}))["new_products"].clone()
+    };
+    let list = new(&mut s);
+    assert_eq!((list[0]["name"].as_str(), list[0]["unit"].as_str(), list[0]["price"].as_i64()), (Some("Cheap 1 mg"), Some("Strip"), Some(1000)));
+    s.lock();
+    assert_eq!(s.err("products_checked", json!({"ids": []})), "owner_needed");
+    s.owner();
+    s.product("By the owner", "2 mg");
+    assert_eq!(new(&mut s).as_array().unwrap().len(), 1);
+    s.ok("products_checked", json!({"ids": [cheap]}));
+    assert_eq!(new(&mut s), json!([]));
+    s.lock();
+    s.product("One", "");
+    s.product("Two", "");
+    assert_eq!(new(&mut s).as_array().unwrap().len(), 2);
+    s.ok("products_checked", json!({"ids": []}));
+    assert_eq!(new(&mut s), json!([]));
+}
+
+#[test]
+fn every_sale_on_hold_can_be_found() {
+    let mut s = Shop::new();
+    let (a, b) = (s.product("Zinc", "20 mg"), s.product("Aspirin", "75 mg"));
+    s.ok("hold", json!({"cart": cart(&[(&a, 1, 2), (&b, 1, 1)])}));
+    s.wait(1000);
+    s.ok("hold", json!({"cart": cart(&[(&b, 2, 1)])}));
+    let held = s.ok("held", json!({}));
+    assert_eq!((held[0]["first"].as_str(), held[0]["lines"].as_i64(), held[0]["total"].as_i64()), (Some("Aspirin 75 mg"), Some(1), Some(9000)));
+    assert_eq!((held[1]["first"].as_str(), held[1]["lines"].as_i64(), held[1]["total"].as_i64()), (Some("Zinc 20 mg"), Some(2), Some(3000)));
+    s.ok("held_drop", json!({"id": held[0]["id"]}));
+    assert_eq!(s.ok("resume", json!({"id": held[1]["id"]}))["lines"].as_array().unwrap().len(), 2);
+    assert_eq!(s.ok("held", json!({})), json!([]));
+}

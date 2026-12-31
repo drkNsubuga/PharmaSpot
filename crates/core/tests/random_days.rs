@@ -4,6 +4,10 @@ use common::*;
 use proptest::prelude::*;
 use serde_json::json;
 
+/// What is really in the drawer, before anything went to the bank at a cash-up.
+const ALL_CASH: &str =
+    "SELECT (SELECT coalesce(sum(amount), 0) FROM payment) - (SELECT coalesce(sum(total), 0) FROM refund) + (SELECT coalesce(sum(amount), 0) FROM cash_move)";
+
 #[derive(Debug, Clone)]
 enum Act {
     /// Money into or out of the drawer, or taking the last one back.
@@ -12,6 +16,9 @@ enum Act {
         undo: bool,
     },
     Close,
+    /// The cashier counts, and the owner compares later.
+    Send,
+    Approve,
     Sell {
         product: usize,
         unit: usize,
@@ -48,6 +55,8 @@ fn act() -> impl Strategy<Value = Act> {
         1 => (0..3_usize, 0..400_i64).prop_map(|(product, qty)| Act::Count { product, qty }),
         2 => (-9000..9000_i64, any::<bool>()).prop_map(|(amount, undo)| Act::Cash { amount, undo }),
         1 => Just(Act::Close),
+        1 => Just(Act::Send),
+        1 => Just(Act::Approve),
         1 => (-60..80_i64).prop_map(|days| Act::Wait { days }),
     ]
 }
@@ -93,8 +102,24 @@ proptest! {
                     let last = s.ok("cash_moves", json!({}))[0].clone();
                     if undo && last["undone"] == false { s.ok("cash_undo", json!({"id": last["id"]})); }
                 }
+                Act::Send => {
+                    let cash = s.app.count(ALL_CASH).unwrap() - taken;
+                    if cash >= 0 { s.ok("cash_send", json!({"id": id(), "counted": cash, "note": ""})); }
+                }
+                Act::Approve => {
+                    s.owner();
+                    for c in s.ok("cash_waiting", json!({})).as_array().unwrap() {
+                        prop_assert_eq!(&c["counted"], &c["check"]["expected"], "every day is right by itself");
+                        s.owner();
+                        s.ok("cash_approve", json!({"id": c["id"], "note": ""}));
+                    }
+                }
                 Act::Close => {
                     s.owner();
+                    if s.ok("status", json!({}))["cash_waiting"] != 0 {
+                        prop_assert_eq!(s.err("cash_check", json!({})), "counts_waiting");
+                        continue;
+                    }
                     let there = s.ok("cash_check", json!({}))["expected"].as_i64().unwrap();
                     if there >= 0 { taken += s.ok("day_close", json!({"counted": there, "leave": there / 3, "note": ""})).as_i64().unwrap(); }
                 }
@@ -105,7 +130,12 @@ proptest! {
             }
         }
         s.owner();
-        let cash = s.app.count("SELECT (SELECT coalesce(sum(amount), 0) FROM payment) - (SELECT coalesce(sum(total), 0) FROM refund) + (SELECT coalesce(sum(amount), 0) FROM cash_move)").unwrap();
+        for c in s.ok("cash_waiting", json!({})).as_array().unwrap() {
+            s.owner();
+            s.ok("cash_approve", json!({"id": c["id"], "note": ""}));
+        }
+        let cash = s.app.count(ALL_CASH).unwrap();
+        s.owner();
         prop_assert_eq!(s.ok("cash_check", json!({}))["expected"].as_i64().unwrap(), cash - taken, "the drawer is right whatever the clock did");
         let zero = |sql: &str| s.app.count(sql).unwrap();
         prop_assert_eq!(zero("SELECT count(*) FROM batch b WHERE qty <> (SELECT coalesce(sum(qty), 0) FROM stock_movement WHERE batch_id = b.id)"), 0, "stock equals its movements");

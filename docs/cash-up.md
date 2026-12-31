@@ -12,6 +12,20 @@ Open **More**, then **Cash-up**.
 4. Type how much to **leave in the drawer** for tomorrow.
 5. Choose **Close the day**. PharmaSpot shows how much to take to the bank, and makes a backup.
 
+## The owner is not here
+
+The cashier can finish the day alone:
+
+1. Count the drawer as usual.
+2. Choose **The owner is not here**. If you like, write something for the owner.
+3. Choose **Send the count**, and **leave the money in the drawer**. PharmaSpot does not say whether the count is right.
+
+The next day goes on with the money that is there. When the owner is back, **Reports** and **Cash-up** show how many cash-ups wait. Choose **Compare** and type the PIN.
+
+![A count that waits, compared with its own day](images/cash-waiting.png)
+
+Each day is compared by itself, the oldest first. Choose **Close this day** for each one. Does the owner take money home afterwards? Write it down under **Money in and out**.
+
 ## Money in and out
 
 Money often leaves the drawer without a refund: for soap, transport or a supplier. **Write it down when it happens**, otherwise the drawer looks short in the evening. Anyone can do it, without the PIN.

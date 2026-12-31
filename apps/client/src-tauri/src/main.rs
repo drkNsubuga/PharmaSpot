@@ -3,17 +3,34 @@
 
 use pharmaspot_core::{App, Error};
 use serde_json::Value;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{
+    Mutex, PoisonError,
+    mpsc::{Sender, channel},
+};
 use tauri::{Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 /// The shop, or the reason it could not be opened. The screen shows that reason.
 struct Shop(Mutex<Result<App, Error>>);
 
+/// Wakes the thread that makes backups, so a day that was just closed is safe before somebody switches the computer off.
+struct Copies(Mutex<Sender<()>>);
+
 /// Every rule and permission is checked inside the core.
 #[tauri::command(async)]
-fn core(shop: State<Shop>, name: &str, args: Value) -> Result<Value, Error> {
-    let mut shop = shop.0.lock().unwrap_or_else(PoisonError::into_inner);
-    shop.as_mut().map_err(|e| e.clone())?.call(name, &args)
+fn core(shop: State<Shop>, copies: State<Copies>, name: &str, args: Value) -> Result<Value, Error> {
+    let answer = shop.0.lock().unwrap_or_else(PoisonError::into_inner).as_mut().map_err(|e| e.clone())?.call(name, &args);
+    if answer.is_ok() && ["day_close", "cash_send", "restore"].contains(&name) {
+        let _ = copies.0.lock().unwrap_or_else(PoisonError::into_inner).send(());
+    }
+    answer
+}
+
+/// Asks for a folder with the window of the system. None when the person goes back.
+#[tauri::command(async)]
+fn pick_folder(app: tauri::AppHandle) -> Option<String> {
+    let folder = app.dialog().file().blocking_pick_folder()?;
+    Some(folder.into_path().ok()?.display().to_string())
 }
 
 /// Pages about PharmaSpot that a person may open in the browser. Nothing else can be opened from the screens.
@@ -43,6 +60,7 @@ fn main() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // PHARMASPOT_FOLDER keeps everything in one place, for tests or a USB stick.
             let (folder, backups) = match std::env::var_os("PHARMASPOT_FOLDER").map(std::path::PathBuf::from) {
@@ -58,17 +76,29 @@ fn main() {
             }
             app.manage(Shop(Mutex::new(shop)));
             let handle = app.handle().clone();
+            let (wake, woken) = channel();
+            app.manage(Copies(Mutex::new(wake)));
             std::thread::spawn(move || {
+                let shop = handle.state::<Shop>();
+                let lock = || shop.0.lock().unwrap_or_else(PoisonError::into_inner);
                 loop {
-                    if let Ok(shop) = &*handle.state::<Shop>().0.lock().unwrap_or_else(PoisonError::into_inner) {
-                        let _ = shop.backup_if_due(); // the Backup page shows when the last one was made
+                    // The Backup page shows when the last copy was made, and when one last went to the second folder.
+                    let out = lock().as_ref().ok().and_then(|shop| {
+                        let _ = shop.backup_if_due();
+                        shop.copy_out_due().ok().flatten()
+                    });
+                    // Not while holding the shop: a slow stick must not stop a sale.
+                    if let Some(name) = out.and_then(|copy| copy.run().ok())
+                        && let Ok(shop) = &*lock()
+                    {
+                        let _ = shop.copied_out(&name);
                     }
-                    std::thread::sleep(std::time::Duration::from_secs(600));
+                    let _ = woken.recv_timeout(std::time::Duration::from_secs(600));
                 }
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![core, open_page])
+        .invoke_handler(tauri::generate_handler![core, open_page, pick_folder])
         .run(tauri::generate_context!())
         .expect("PharmaSpot could not start");
 }

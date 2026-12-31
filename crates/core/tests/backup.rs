@@ -116,7 +116,7 @@ fn a_copy_from_an_older_version_is_brought_up_to_date() {
     let copy = shop.ok("backup_now", json!({}));
     let old = rusqlite::Connection::open(at.join(copy.as_str().unwrap())).unwrap();
     old.execute_batch(
-        "DROP TABLE cash_move; ALTER TABLE day_close DROP COLUMN cash_to; DROP TRIGGER audit_seen; DROP TRIGGER movement_seen; ALTER TABLE day_close DROP COLUMN sale_to; ALTER TABLE day_close DROP COLUMN refund_to; DROP TABLE product_picture; DROP INDEX movement_disposal; ALTER TABLE product DROP COLUMN counted_at; DROP INDEX sale_old_number; ALTER TABLE sale DROP COLUMN old_number; ALTER TABLE product DROP COLUMN archived; UPDATE setting SET value = json_set(value, '$.country', 'KE', '$.currency', 'KSh') WHERE key = 'shop'; PRAGMA user_version = 1;",
+        "DROP TABLE cash_count; ALTER TABLE product DROP COLUMN unchecked; DROP TABLE cash_move; ALTER TABLE day_close DROP COLUMN cash_to; DROP TRIGGER audit_seen; DROP TRIGGER movement_seen; ALTER TABLE day_close DROP COLUMN sale_to; ALTER TABLE day_close DROP COLUMN refund_to; DROP TABLE product_picture; DROP INDEX movement_disposal; ALTER TABLE product DROP COLUMN counted_at; DROP INDEX sale_old_number; ALTER TABLE sale DROP COLUMN old_number; ALTER TABLE product DROP COLUMN archived; UPDATE setting SET value = json_set(value, '$.country', 'KE', '$.currency', 'KSh') WHERE key = 'shop'; PRAGMA user_version = 1;",
     )
     .unwrap();
     drop(old);
@@ -126,4 +126,62 @@ fn a_copy_from_an_older_version_is_brought_up_to_date() {
     assert_eq!(shop.ok("receipts", json!({"query": ""}))[0]["number"], "T1-000001");
     assert_eq!(shop.ok("status", json!({}))["shop"]["currency"], "KES", "the old sign becomes the official code");
     fs::remove_dir_all(at).unwrap();
+}
+
+#[test]
+fn every_copy_also_goes_to_a_second_folder() {
+    let (at, stick) = (folder("second-own"), folder("second-stick"));
+    let mut shop = Shop::new();
+    shop.app.keep_backups_in(at.clone());
+    let path = |p: &std::path::Path| p.display().to_string();
+    fs::create_dir_all(&stick).unwrap();
+    assert_eq!(shop.err("backup_second", json!({"folder": path(&stick)})), "owner_needed");
+    shop.owner();
+    assert_eq!(shop.err("backup_second", json!({"folder": path(&stick.join("nothing here"))})), "second_failed");
+    shop.owner();
+    shop.ok("backup_now", json!({}));
+    assert_eq!(shop.err("backup_second", json!({"folder": path(&at)})), "second_same", "the same folder is no second place");
+    assert_eq!(shop.ok("report_today", json!({}))["copy_outside_days"], json!(null));
+
+    shop.owner();
+    shop.ok("backup_second", json!({"folder": path(&stick)}));
+    let own = stick.join("PharmaSpot, Test Pharmacy");
+    let count = |p: &std::path::Path| fs::read_dir(p).map_or(0, |d| d.count());
+    assert_eq!(count(&own), 1, "the first copy goes there at once");
+    shop.wait(DAY);
+    let name = shop.ok("backup_now", json!({}));
+    assert!(own.join(name.as_str().unwrap()).exists());
+
+    // The stick is taken home. Copies go on, and it catches up when it is back.
+    let home = folder("second-home");
+    let _ = fs::remove_dir_all(&home);
+    fs::rename(&stick, &home).unwrap();
+    shop.wait(9 * DAY);
+    shop.app.backup_if_due().unwrap();
+    let out = shop.app.copy_out_due().unwrap().unwrap();
+    assert_eq!(out.run().unwrap_err().code, "second_failed");
+    assert!(!stick.exists(), "a missing stick is never made up");
+    let second = shop.ok("backups", json!({}))["second"].clone();
+    assert_eq!(second["there"], false);
+    shop.owner();
+    assert_eq!(shop.ok("report_today", json!({}))["copy_outside_days"], 9);
+    fs::rename(&home, &stick).unwrap();
+    let done = shop.app.copy_out_due().unwrap().unwrap().run().unwrap();
+    shop.app.copied_out(&done).unwrap();
+    assert!(shop.app.copy_out_due().unwrap().is_none(), "only once");
+    assert_eq!(count(&own), 3);
+    assert_eq!(shop.ok("report_today", json!({}))["copy_outside_days"], 0);
+
+    // A copy from the stick is a real backup.
+    fs::remove_dir_all(&at).unwrap();
+    fs::create_dir_all(&at).unwrap();
+    fs::copy(own.join(&done), at.join(&done)).unwrap();
+    shop.owner();
+    shop.ok("restore", json!({"name": done}));
+    shop.owner();
+    shop.ok("backup_second", json!({"folder": ""}));
+    assert_eq!(shop.ok("backups", json!({}))["second"], json!(null));
+    for f in [at, stick] {
+        fs::remove_dir_all(f).unwrap();
+    }
 }

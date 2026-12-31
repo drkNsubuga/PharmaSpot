@@ -14,6 +14,8 @@ Open **Stock**, then **Add a product**. Anyone may add a product. **Changing** o
 | **Shelf** | Where it stands, such as B3. PharmaSpot shows it with every sale. |
 | **Warn me below** | You get a warning when less than this is left. |
 
+When staff add a product, the owner sees it under [Reports](reports.md) and as **New** above the list in **Stock**. Look at the price and choose **The price is right**, or correct it with **Edit**.
+
 ## Prices for tablet, strip and box
 
 Type a price for every pack you sell. A strip may cost less than ten single tablets; PharmaSpot shows the price per tablet so you can compare.

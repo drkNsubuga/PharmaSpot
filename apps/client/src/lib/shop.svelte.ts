@@ -28,6 +28,8 @@ class State {
 	shop = $state<Shop | null>(null);
 	waiting = $state(0);
 	held = $state(0);
+	/** Drawers that were counted while the owner was away. */
+	cashWaiting = $state(0);
 	ready = $state(false);
 	/** Set while the computer's clock looks wrong. */
 	clock = $state<ClockDoubt | null>(null);
@@ -37,6 +39,7 @@ class State {
 		this.shop = s.shop;
 		this.waiting = s.deliveries_waiting;
 		this.held = s.held_sales;
+		this.cashWaiting = s.cash_waiting;
 		this.clock = s.clock;
 		version.mine = s.version;
 		this.ready = true;

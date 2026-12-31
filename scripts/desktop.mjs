@@ -2,7 +2,7 @@
 // Usage: node scripts/desktop.mjs <path to pharmaspot2.exe> [screenshot.png>
 import { chromium } from '../apps/client/node_modules/@playwright/test/index.mjs';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -66,6 +66,18 @@ try {
 	await page.getByRole('link', { name: /Backups/ }).click();
 	await press('Make a copy now');
 	await page.getByText('made and checked').waitFor();
+	// A second folder gets its first copy at once. After a cash-up the next one follows by itself, before anybody switches off.
+	const core = (name, args) => page.evaluate(([n, a]) => window.__TAURI_INTERNALS__.invoke('core', { name: n, args: a }), [name, args]);
+	const stick = join(folder, 'stick');
+	mkdirSync(stick);
+	await core('owner_unlock', { pin: '2468' });
+	await core('backup_second', { folder: stick });
+	const copies = () => readdirSync(join(stick, 'PharmaSpot, Desktop Test Pharmacy')).filter((n) => n.endsWith('.db')).length;
+	assert.equal(copies(), 1);
+	await new Promise((r) => setTimeout(r, 1100)); // names go by the second
+	await core('cash_send', { id: crypto.randomUUID(), counted: 1000, note: '' });
+	for (let i = 0; i < 100 && copies() < 2; i++) await new Promise((r) => setTimeout(r, 100));
+	assert.equal(copies(), 2, 'the copy went to the second folder by itself');
 	await app.kill(); // as if the power went off
 
 	app = await open();
@@ -88,7 +100,7 @@ try {
 	const reach = (address) => page.evaluate((a) => fetch(a).then(() => 'reached', () => 'blocked'), address);
 	assert.equal(await reach('https://api.github.com/users/github'), 'blocked');
 	if (process.env.CI) assert.equal(await reach('https://api.github.com/repositories/570070511/releases?per_page=50'), 'reached');
-	console.log('ok  the desktop app sells, saves, survives a hard stop, opens only once, and refuses other commands');
+	console.log('ok  the desktop app sells, saves, survives a hard stop, opens only once, copies to a second folder, and refuses other commands');
 } finally {
 	await app.kill();
 	rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });

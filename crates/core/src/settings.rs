@@ -76,6 +76,8 @@ pub struct Status {
     pub owner_unlocked: bool,
     pub deliveries_waiting: i64,
     pub held_sales: i64,
+    /// Drawers that were counted while the owner was away.
+    pub cash_waiting: i64,
     /// Set while the computer's clock looks wrong.
     pub clock: Option<ClockDoubt>,
 }
@@ -124,6 +126,7 @@ impl App {
             owner_unlocked: self.owner_unlocked(),
             deliveries_waiting: self.count("SELECT count(*) FROM delivery WHERE status = 'waiting'")?,
             held_sales: self.count("SELECT count(*) FROM held_sale")?,
+            cash_waiting: self.count("SELECT count(*) FROM cash_count WHERE approved_at IS NULL")?,
             clock: self.clock_doubt(),
         })
     }

@@ -5,6 +5,7 @@
 	import { CURRENCY_OF, decimalsOf } from '#lib/currency.ts';
 	import { app, countries } from '#lib/shop.svelte.ts';
 	import { theme } from '#lib/theme.svelte.ts';
+	import { zoneFor } from '#lib/zone.ts';
 	import { current, ltr, t } from '#lib/text.svelte.ts';
 	import BackupList from '#lib/features/backup/BackupList.svelte';
 	import Currency from '#lib/features/shop/Currency.svelte';
@@ -32,7 +33,7 @@
 	const digits = (s: string) => s.replace(/\D/g, '').slice(0, 4);
 
 	async function finish() {
-		const input = { name, country, currency, decimals, language: current(), time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone, pin };
+		const input = { name, country, currency, decimals, language: current(), time_zone: zoneFor(country), pin };
 		const made = await attempt(() => call('setup', { input }));
 		if (made) {
 			code = made;

@@ -1,8 +1,8 @@
 /** The real languages on every page. The made-up ones in layout.test.ts find layout mistakes; these find forgotten texts. */
 import { test, expect, type Till } from './till.ts';
 
-const PAGES = ['/', '/stock', '/stock/product', '/stock/count', '/receive', '/refund', '/reports', '/more', '/more/cash', '/more/settings', '/more/receipt', '/more/backup', '/more/move', '/more/help', '/more/help/licences', '/more/drawer'];
-const OWNER = ['/reports', '/more/settings', '/more/receipt'];
+const PAGES = ['/', '/stock', '/stock/product', '/stock/count', '/receive', '/refund', '/reports', '/more', '/more/cash', '/more/settings', '/more/receipt', '/more/backup', '/more/move', '/more/help', '/more/help/licences', '/more/drawer', '/more/cash/waiting'];
+const OWNER = ['/reports', '/more/settings', '/more/receipt', '/more/cash/waiting'];
 
 /**
  * Names, codes and amounts stand between two invisible marks (see `ltr`). In Arabic, any other Latin word on the
@@ -10,7 +10,7 @@ const OWNER = ['/reports', '/more/settings', '/more/receipt'];
  */
 const forgotten = (till: Till) =>
 	till.page.evaluate(() => {
-		const known = ['PharmaSpot', 'File', 'Backup', 'JPEG', 'PNG', 'USB', 'TIN', 'mm', 'x', 'A', 'Kiswahili', 'English', 'Français', 'Enter', 'F', 'Sunrise', 'Pharmacy', 'GitHub'];
+		const known = ['PharmaSpot', 'File', 'Backup', 'JPEG', 'PNG', 'USB', 'TIN', 'mm', 'x', 'A', 'Kiswahili', 'English', 'Français', 'Enter', 'F', 'Sunrise', 'Pharmacy', 'GitHub', 'OneDrive'];
 		const out: string[] = [];
 		const check = (raw: string) => {
 			const text = raw.replace(/\u2066[^\u2069]*\u2069/g, ' ');

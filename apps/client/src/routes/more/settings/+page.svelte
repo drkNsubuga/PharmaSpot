@@ -49,7 +49,7 @@
 			<div class="flex flex-wrap gap-3">
 				<label class="flex grow-2 basis-56 flex-col gap-1"><span class="text-sm font-semibold">{t('shop_name')}</span><input class="field" bind:value={shop.name} /></label>
 			</div>
-			<div class="flex flex-col gap-1.5"><Currency bind:country={shop.country} bind:currency={shop.currency} bind:decimals={shop.decimals} /><p class="text-muted">{t('currency_help')}</p></div>
+			<div class="flex flex-col gap-1.5"><Currency bind:country={shop.country} bind:currency={shop.currency} bind:decimals={shop.decimals} bind:zone={shop.time_zone} /><p class="text-muted">{t('currency_help')}</p></div>
 			<p><b>{t('receipt')}:</b> <a href="/more/receipt" class="inline-flex min-h-11 items-center font-semibold text-brand underline">{t('receipt_card_help')}</a></p>
 			<div class="flex flex-col gap-2"><b>{t('discount_limit')}</b><Chips label={t('discount_limit')} options={[[0, t('none')], [5, ltr('5%')], [10, ltr('10%')], [15, ltr('15%')]]} bind:value={shop.discount_limit} /></div>
 			<label class="flex w-56 flex-col gap-1"><span class="text-sm font-semibold">{t('float_amount')}</span><MoneyField bind:value={float} /></label>

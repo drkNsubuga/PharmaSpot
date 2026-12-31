@@ -17,4 +17,8 @@ alert: string, months_left: number | null,
 /**
  * Changes when the picture changes. 0: no picture.
  */
-picture: number, };
+picture: number, 
+/**
+ * Staff added it, and the owner has not looked at the price yet.
+ */
+unchecked: boolean, };

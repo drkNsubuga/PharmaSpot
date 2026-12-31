@@ -7,6 +7,7 @@
 	import MoneyField from '../../ui/MoneyField.svelte';
 	import Stepper from '../../ui/Stepper.svelte';
 	import { fullName, type Sale } from './sale.svelte.ts';
+	import HeldSales from './HeldSales.svelte';
 	import Payment from './Payment.svelte';
 	let { sale }: { sale: Sale } = $props();
 
@@ -30,7 +31,9 @@
 </div>
 
 <div class="min-h-24 flex-1 overflow-auto px-5">
-	{#if discounting && sale.mode === 'cart'}
+	{#if sale.choosing}
+		<HeldSales {sale} list={sale.choosing} />
+	{:else if discounting && sale.mode === 'cart'}
 		<div class="flex flex-col gap-3.5 pb-4">
 			<div class="flex items-center justify-between"><h3 class="text-lg font-bold">{t('discount')}</h3><Button kind="quiet" onclick={() => (discounting = false)}>{t('close')}</Button></div>
 			<Chips label={t('discount')} options={percents} value={sale.amount ? null : sale.percent} pick={(p) => choose(p, 0)} fill />
@@ -55,6 +58,7 @@
 		{:else}
 			<p class="px-6 py-16 text-center"><b>{t('ready_next')}</b><br /><span class="text-muted">{t('ready_next_help')}</span></p>
 		{/each}
+		{#if q && sale.mode === 'cart'}<div class="flex justify-end py-1.5"><Button kind="quiet" onclick={() => sale.empty()}>{t('sale_empty')}</Button></div>{/if}
 	{/if}
 </div>
 

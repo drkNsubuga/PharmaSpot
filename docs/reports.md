@@ -19,8 +19,10 @@ Below, you see the last seven days, how customers paid, and the best sellers of 
 
 A short list with the most urgent first. Each line has a button that takes you there:
 
+- [cash-ups](cash-up.md#the-owner-is-not-here) that staff did while you were away
 - expired medicine to [throw away](stock.md#throw-medicine-away)
 - deliveries that wait for you
+- products that staff added, so you can check the price
 - products to count, and the shelf that nobody has counted for the longest time
 - medicine that expires soon
 - products that are running low
@@ -29,7 +31,7 @@ A job disappears when it is done.
 
 ## Is my data safe?
 
-At the top you see whether a [backup](backups.md) was made today.
+At the top you see whether a [backup](backups.md) was made today. When no copy went to [a second place](backups.md#a-second-place) for a week, the list says so.
 
 ## Locking
 
