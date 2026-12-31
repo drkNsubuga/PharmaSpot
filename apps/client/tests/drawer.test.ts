@@ -20,7 +20,7 @@ test('a cashier writes down an expense alone, and a mistake stays visible', asyn
 	await page.getByLabel('What was bought?').fill('Soap');
 	await till.press('Write it down');
 	await expect(list).toContainText('Soap');
-	await expect(list).toContainText('−USh 3,000');
+	await expect(list).toContainText('−UGX 3,000');
 	await expect(page.getByRole('dialog'), 'no PIN').toHaveCount(0);
 
 	await write(till, 'Paid a supplier', '50000');

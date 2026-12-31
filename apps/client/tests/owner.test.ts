@@ -25,7 +25,7 @@ test('the evening page says what to do, and doing it takes the job away', async 
 	await till.click(page.getByRole('link', { name: 'Reports', exact: true }));
 	await expect(jobs).toBeVisible();
 	await expect(jobs).not.toContainText('Hydrocortisone');
-	await expect(main).toContainText('Thrown away this month: ⁦USh 46,200⁩');
+	await expect(main).toContainText('Thrown away this month: ⁦UGX 46,200⁩');
 	await till.click(jobs.getByRole('link', { name: /Count: Count shelf/ }));
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Count stock');
 });
@@ -94,7 +94,7 @@ test('country and currency can be changed until money is recorded', async ({ til
 	await page.getByLabel('Shop name').fill('Hope Pharmacy');
 	await till.press('Another country');
 	await page.getByRole('combobox', { name: 'Country' }).selectOption({ label: 'Nigeria' });
-	await expect(page.getByLabel('Currency sign')).toHaveValue('₦');
+	await expect(page.getByLabel('Currency')).toHaveValue('NGN');
 	await till.press('Continue');
 	await page.getByLabel('4 digits', { exact: true }).fill('2468');
 	await page.getByLabel('Once more').fill('2468');
@@ -113,7 +113,7 @@ test('country and currency can be changed until money is recorded', async ({ til
 	await expect(page.getByRole('main')).toContainText('Saved.');
 	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
 	await till.press(/Zinc/);
-	await expect(till.total()).toContainText('KSh 12.50');
+	await expect(till.total()).toContainText('KES 12.50');
 	await till.press('Take payment');
 	await till.press('Exact');
 	await till.press('Complete sale');
@@ -125,5 +125,5 @@ test('country and currency can be changed until money is recorded', async ({ til
 	await till.press('Save');
 	await expect(page.getByRole('main')).toContainText('cannot change any more');
 	await till.click(page.getByRole('link', { name: 'Sell', exact: true }));
-	await expect(page.getByRole('button', { name: /Zinc/ })).toContainText('KSh 12.50');
+	await expect(page.getByRole('button', { name: /Zinc/ })).toContainText('KES 12.50');
 });

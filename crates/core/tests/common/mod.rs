@@ -22,7 +22,7 @@ impl Shop {
         let clock = Arc::new(AtomicI64::new(START));
         let read = clock.clone();
         let mut app = App::in_memory(Box::new(move || read.load(Relaxed))).unwrap();
-        let input = json!({"name": "Test Pharmacy", "country": "UG", "currency": "USh", "decimals": 0,
+        let input = json!({"name": "Test Pharmacy", "country": "UG", "currency": "UGX", "decimals": 0,
             "language": "en", "time_zone": "Africa/Kampala", "pin": PIN});
         let recovery = app.call("setup", &json!({"input": input})).unwrap().as_str().unwrap().to_string();
         Self { app, clock, recovery }

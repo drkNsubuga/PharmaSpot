@@ -33,7 +33,7 @@ pub struct Shop {
     pub name: String,
     pub country: String,
     pub phone: String,
-    /// Shown before amounts, for example USh.
+    /// The official code of three letters (ISO 4217), such as UGX. Shown before amounts.
     pub currency: String,
     /// Digits after the decimal point: 0 for UGX, 2 for KES.
     pub decimals: u8,
@@ -103,7 +103,8 @@ fn check(shop: &Shop) -> Result<()> {
     if !paper_ok || texts.iter().any(|t| t.chars().count() > 300) {
         return Err(Error::new("bad_request"));
     }
-    if shop.decimals > 3 || shop.discount_limit > 100 || shop.float_amount < 0 {
+    let code = shop.currency.len() == 3 && shop.currency.bytes().all(|b| b.is_ascii_uppercase());
+    if !code || shop.decimals > 3 || shop.discount_limit > 100 || shop.float_amount < 0 {
         return Err(Error::new("bad_request"));
     }
     time::day_of(0, &shop.time_zone).map(|_| ())

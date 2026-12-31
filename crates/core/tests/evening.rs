@@ -97,7 +97,7 @@ fn the_currency_can_be_corrected_until_money_is_recorded() {
     let mut shop = Shop::new();
     let p = shop.product("Paracetamol", "500 mg");
     let mut new = shop.ok("status", json!({}))["shop"].clone();
-    new["currency"] = json!("KSh");
+    new["currency"] = json!("KES");
     new["decimals"] = json!(2);
     new["float_amount"] = json!(500);
     assert_eq!(shop.err("save_shop", json!({"shop": new})), "owner_needed");
@@ -116,8 +116,12 @@ fn the_currency_can_be_corrected_until_money_is_recorded() {
     new["decimals"] = json!(2);
     assert_eq!(shop.err("save_shop", json!({"shop": new})), "decimals_fixed", "old sales would change their meaning");
     new["decimals"] = json!(0);
-    new["currency"] = json!("TSh");
-    assert_eq!(shop.ok("save_shop", json!({"shop": new}))["currency"], "TSh", "the sign can always change");
+    new["currency"] = json!("TZS");
+    assert_eq!(shop.ok("save_shop", json!({"shop": new}))["currency"], "TZS", "the code can always change");
+    for wrong in ["USh", "ugx", "$", "UGXX", ""] {
+        new["currency"] = json!(wrong);
+        assert_eq!(shop.err("save_shop", json!({"shop": new})), "bad_request", "{wrong}");
+    }
 }
 
 #[test]
