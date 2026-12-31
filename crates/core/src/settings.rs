@@ -1,4 +1,4 @@
-use crate::{App, Error, Result, audit, owner, picture, time};
+use crate::{App, Error, Result, audit, clock::ClockDoubt, owner, picture, time};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -74,6 +74,8 @@ pub struct Status {
     pub owner_unlocked: bool,
     pub deliveries_waiting: i64,
     pub held_sales: i64,
+    /// Set while the computer's clock looks wrong.
+    pub clock: Option<ClockDoubt>,
 }
 
 pub fn get(db: &Connection, key: &str) -> Result<Option<String>> {
@@ -107,6 +109,7 @@ fn check(shop: &Shop) -> Result<()> {
 
 impl App {
     pub fn status(&self) -> Result<Status> {
+        self.remember_time()?;
         let shop = match shop(&self.db) {
             Ok(shop) => Some(shop),
             Err(e) if e.code == "not_set_up" => None,
@@ -117,6 +120,7 @@ impl App {
             owner_unlocked: self.owner_unlocked(),
             deliveries_waiting: self.count("SELECT count(*) FROM delivery WHERE status = 'waiting'")?,
             held_sales: self.count("SELECT count(*) FROM held_sale")?,
+            clock: self.clock_doubt(),
         })
     }
 

@@ -6,11 +6,31 @@ use serde_json::json;
 
 #[derive(Debug, Clone)]
 enum Act {
-    Sell { product: usize, unit: usize, qty: i64, percent: i64, retry: bool },
-    Receive { product: usize, boxes: i64, month: i64 },
-    Refund { pick: usize, qty: i64, shelf: bool },
-    Count { product: usize, qty: i64 },
-    Wait { days: i64 },
+    Sell {
+        product: usize,
+        unit: usize,
+        qty: i64,
+        percent: i64,
+        retry: bool,
+    },
+    Receive {
+        product: usize,
+        boxes: i64,
+        month: i64,
+    },
+    Refund {
+        pick: usize,
+        qty: i64,
+        shelf: bool,
+    },
+    Count {
+        product: usize,
+        qty: i64,
+    },
+    /// Also back in time: old computers forget the date.
+    Wait {
+        days: i64,
+    },
 }
 
 fn act() -> impl Strategy<Value = Act> {
@@ -20,7 +40,7 @@ fn act() -> impl Strategy<Value = Act> {
         2 => (0..3_usize, 1..4_i64, 1..=12_i64).prop_map(|(product, boxes, month)| Act::Receive { product, boxes, month }),
         2 => (any::<usize>(), 1..6_i64, any::<bool>()).prop_map(|(pick, qty, shelf)| Act::Refund { pick, qty, shelf }),
         1 => (0..3_usize, 0..400_i64).prop_map(|(product, qty)| Act::Count { product, qty }),
-        1 => (1..40_i64).prop_map(|days| Act::Wait { days }),
+        1 => (-60..80_i64).prop_map(|days| Act::Wait { days }),
     ]
 }
 
@@ -56,9 +76,15 @@ proptest! {
                     let total: i64 = s.app.count(&format!("SELECT coalesce(sum(qty), 0) FROM batch WHERE product_id = '{}'", products[product])).unwrap();
                     prop_assert_eq!(total, qty);
                 }
-                Act::Wait { days } => s.wait(days * DAY),
+                Act::Wait { days } => {
+                    s.wait(days * DAY);
+                    if s.ok("status", json!({}))["clock"]["ahead"] == true { s.ok("clock_right", json!({})); }
+                }
             }
         }
+        s.owner();
+        let cash = s.app.count("SELECT (SELECT coalesce(sum(amount), 0) FROM payment) - (SELECT coalesce(sum(total), 0) FROM refund)").unwrap();
+        prop_assert_eq!(s.ok("cash_check", json!({}))["expected"].as_i64().unwrap(), cash, "the drawer is right whatever the clock did");
         let zero = |sql: &str| s.app.count(sql).unwrap();
         prop_assert_eq!(zero("SELECT count(*) FROM batch b WHERE qty <> (SELECT coalesce(sum(qty), 0) FROM stock_movement WHERE batch_id = b.id)"), 0, "stock equals its movements");
         prop_assert_eq!(zero("SELECT count(*) FROM sale s WHERE total <> (SELECT sum(net) FROM sale_line WHERE sale_id = s.id)"), 0, "lines add up to the total");

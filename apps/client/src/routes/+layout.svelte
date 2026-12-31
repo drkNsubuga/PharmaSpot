@@ -8,6 +8,7 @@
 	import '#lib/theme.svelte.ts';
 	import Nav from '#lib/ui/Nav.svelte';
 	import OwnerDialog from '#lib/ui/OwnerDialog.svelte';
+	import WrongClock from '#lib/ui/WrongClock.svelte';
 
 	let { children } = $props();
 	let failed = $state('');
@@ -16,18 +17,34 @@
 	$effect(() => {
 		if (app.ready && !app.shop && !setup) goto('/setup' + location.search);
 	});
+
+	// The date can become wrong or right at any time, for example after the computer slept.
+	const look = () => app.ready && app.checkClock().catch(() => {});
+	$effect(() => {
+		const timer = setInterval(look, app.clock ? 3000 : 300_000);
+		window.addEventListener('clock_ahead', look);
+		return () => {
+			clearInterval(timer);
+			window.removeEventListener('clock_ahead', look);
+		};
+	});
 </script>
 
 <!-- A picture dropped beside its box must not replace the whole app. -->
-<svelte:window ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
+<svelte:window onfocus={look} ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
 
 {#if failed}
 	<main class="m-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6"><h1>{t('cannot_open')}</h1><p>{t('cannot_open_help')}</p><p class="text-muted select-all">{failed}</p></main>
 {:else if app.ready}
 	<div class="flex h-dvh flex-col md:flex-row print:hidden">
-		{#if !setup}<Nav />{/if}
+		{#if !setup && !app.clock?.ahead}<Nav />{/if}
 		<!-- Until there is a shop, only the setup page may ask the core for anything. -->
-		{#key current()}{#if app.shop || setup}{@render children()}{/if}{/key}
+		{#key current()}
+			{#if app.clock?.ahead}<WrongClock doubt={app.clock} />
+			{:else if app.shop || setup}
+				<div class="flex min-h-0 min-w-0 flex-1 flex-col">{#if app.clock}<WrongClock doubt={app.clock} />{/if}{@render children()}</div>
+			{/if}
+		{/key}
 	</div>
 	<OwnerDialog />
 	<PrintedReceipt />

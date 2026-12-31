@@ -1,4 +1,5 @@
 import { call } from './core.ts';
+import type { ClockDoubt } from './bindings/ClockDoubt.ts';
 import type { Shop } from './bindings/Shop.ts';
 import { LANGUAGES, locale, ltr, setLanguage } from './text.svelte.ts';
 
@@ -30,14 +31,20 @@ class State {
 	waiting = $state(0);
 	held = $state(0);
 	ready = $state(false);
+	/** Set while the computer's clock looks wrong. */
+	clock = $state<ClockDoubt | null>(null);
 
 	async refresh() {
 		const s = await call('status', {});
 		this.shop = s.shop;
 		this.waiting = s.deliveries_waiting;
 		this.held = s.held_sales;
+		this.clock = s.clock;
 		this.ready = true;
 		chooseLanguage(s.shop?.language);
+	}
+	async checkClock() {
+		this.clock = (await call('status', {})).clock;
 	}
 }
 export const app = new State();
@@ -91,9 +98,11 @@ export function handedOver(total: number): number[] {
 }
 
 const zone = () => app.shop?.time_zone;
-export const clockTime = (at: number) => ltr(new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone: zone() }));
-export const shortDay = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', timeZone: zone() }));
+/** Dates with words, or with am and pm, read in the direction of the language: no `ltr` around them. */
+export const clockTime = (at: number) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone: zone() });
+export const shortDay = (at: number) => new Date(at).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', timeZone: zone() });
 export const fullDate = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: zone() }));
-export const longDay = (at: number) => ltr(new Date(at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone() }));
+export const longDay = (at: number) => new Date(at).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone() });
+export const fullDay = (at: number, time = false) => new Date(at).toLocaleString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', ...(time && { hour: '2-digit', minute: '2-digit' }), timeZone: zone() });
 /** "2028-06" → "06/2028" */
 export const month = (expires: string) => ltr(expires ? expires.split('-').reverse().join('/') : '–');

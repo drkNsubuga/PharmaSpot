@@ -1,5 +1,6 @@
 //! `pharmaspot-devserver <folder with the web build> [port]`
 //! Each value of the `x-shop` header gets its own empty shop in memory; "demo…" gets sample products, "busy…" also nine days of sales.
+//! `/clock` moves the clock of one shop by a number of days, for tests of a wrong date.
 mod demo;
 
 use pharmaspot_core::App;
@@ -23,12 +24,14 @@ fn header(name: &str, value: &str) -> Header {
     Header::from_bytes(name, value).expect("valid header")
 }
 
-fn answer(shops: &mut HashMap<String, App>, request: &mut Request) -> Result<Value, Value> {
+type Shops = HashMap<String, (App, Arc<AtomicI64>)>;
+
+fn answer(shops: &mut Shops, request: &mut Request) -> Result<Value, Value> {
     let bad = |e: String| json!({"code": "bad_request", "about": e});
     let shop = request.headers().iter().find(|h| h.field.equiv("x-shop")).map_or("demo".into(), |h| h.value.to_string());
     let body: Value = serde_json::from_reader(request.as_reader()).map_err(|e| bad(e.to_string()))?;
-    let app = match shops.get_mut(&shop) {
-        Some(app) => app,
+    let (app, start) = match shops.get_mut(&shop) {
+        Some(known) => known,
         None => {
             let (started, start) = (Instant::now(), Arc::new(AtomicI64::new(NOW)));
             let read = start.clone();
@@ -45,9 +48,13 @@ fn answer(shops: &mut HashMap<String, App>, request: &mut Request) -> Result<Val
                 }
                 start.store(NOW, Relaxed);
             }
-            shops.entry(shop).or_insert(app)
+            shops.entry(shop).or_insert((app, start))
         }
     };
+    if request.url() == "/clock" {
+        start.store(NOW + body["days"].as_i64().unwrap_or(0) * 86_400_000, Relaxed);
+        return Ok(Value::Null);
+    }
     app.call(body["name"].as_str().unwrap_or_default(), &body["args"]).map_err(|e| json!(e))
 }
 
@@ -75,7 +82,7 @@ fn main() {
     println!("http://127.0.0.1:{port}");
     let mut shops = HashMap::new();
     for mut request in server.incoming_requests() {
-        let sent = if *request.method() == Method::Post && request.url() == "/call" {
+        let sent = if *request.method() == Method::Post && ["/call", "/clock"].contains(&request.url()) {
             let (status, body) = match answer(&mut shops, &mut request) {
                 Ok(v) => (200, v),
                 Err(e) => (422, e),

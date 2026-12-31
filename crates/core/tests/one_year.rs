@@ -26,7 +26,12 @@ fn a_year_of_sales_stays_fast() {
             "INSERT INTO refund {numbers} SELECT 'R' || i, 'S' || (i * 50), {first} + i * 50 * {step}, 1000, 'wrong', 0, 'cash' FROM n WHERE i <= {SALES} / 50"
         ),
         format!("INSERT INTO refund_line {numbers} SELECT 'R' || i, 'L' || (i * 50), 1, 1000, 500 FROM n WHERE i <= {SALES} / 50"),
-        format!("INSERT INTO day_close VALUES ('D', {}, 0, 0, 0, '')", common::START - common::DAY),
+        format!(
+            "INSERT INTO day_close (id, at, float_amount, expected, counted, note, sale_to, refund_to) VALUES ('D', {}, 0, 0, 0, '', {}, {})",
+            common::START - common::DAY,
+            SALES - SALES / 365,
+            (SALES - SALES / 365) / 50
+        ),
     ] {
         shop.app.execute_raw(&sql).unwrap();
     }

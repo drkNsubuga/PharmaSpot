@@ -56,7 +56,7 @@ pub fn set_first_pin(db: &Connection, pin: &str) -> Result<String> {
 
 impl App {
     pub fn owner_unlocked(&self) -> bool {
-        self.now() < self.owner_until
+        self.now() < self.owner_until.get()
     }
 
     /// Every protected command calls this. Using the owner's pages keeps them open.
@@ -64,12 +64,12 @@ impl App {
         if !self.owner_unlocked() {
             return Err(Error::new("owner_needed"));
         }
-        self.owner_until = self.now() + UNLOCKED_FOR_MS;
+        self.owner_until.set(self.now() + UNLOCKED_FOR_MS);
         Ok(())
     }
 
     pub fn owner_lock(&mut self) {
-        self.owner_until = 0;
+        self.owner_until.set(0);
     }
 
     pub fn owner_unlock(&mut self, pin: &str) -> Result<()> {
@@ -85,7 +85,7 @@ impl App {
             return Err(if left == 0 { Error::new("pin_locked") } else { Error::about("pin_wrong", left) });
         }
         put(&self.db, "pin_tries", "0")?;
-        self.owner_until = self.now() + UNLOCKED_FOR_MS;
+        self.owner_until.set(self.now() + UNLOCKED_FOR_MS);
         Ok(())
     }
 
@@ -102,7 +102,7 @@ impl App {
         let code = set_first_pin(&tx, new_pin)?;
         audit(&tx, now, "pin_recovered", "")?;
         tx.commit()?;
-        self.owner_until = now + UNLOCKED_FOR_MS;
+        self.owner_until.set(now + UNLOCKED_FOR_MS);
         Ok(code)
     }
 

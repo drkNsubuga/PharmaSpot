@@ -3,6 +3,7 @@ pub mod api;
 mod backup;
 mod cash;
 mod catalog;
+mod clock;
 mod delivery;
 mod error;
 mod owner;
@@ -22,15 +23,19 @@ use std::path::{Path, PathBuf};
 /// Of the database tables. Raise it together with a migration.
 const VERSION: i64 = MIGRATIONS.len() as i64;
 /// Each brings the database from the version before it to its own. Never change one that has been released: add another.
-const MIGRATIONS: [&str; 4] = [include_str!("schema.sql"), include_str!("migration-2.sql"), include_str!("migration-3.sql"), include_str!("migration-4.sql")];
-
-type Clock = Box<dyn Fn() -> i64 + Send>;
+const MIGRATIONS: [&str; 5] = [
+    include_str!("schema.sql"),
+    include_str!("migration-2.sql"),
+    include_str!("migration-3.sql"),
+    include_str!("migration-4.sql"),
+    include_str!("migration-5.sql"),
+];
 
 /// One open shop database, plus whether the owner is unlocked right now.
 pub struct App {
     db: Connection,
-    clock: Clock,
-    owner_until: i64,
+    clock: clock::Clock,
+    owner_until: std::cell::Cell<i64>,
     backup_folder: Option<PathBuf>,
     v1_folder: Option<PathBuf>,
     v1: Option<v1::V1>,
@@ -69,20 +74,26 @@ impl App {
     }
 
     /// An empty shop in memory with a clock you control. For tests.
-    pub fn in_memory(clock: Clock) -> Result<Self> {
+    pub fn in_memory(clock: Box<dyn Fn() -> i64 + Send>) -> Result<Self> {
         Self::start(Connection::open_in_memory()?, clock)
     }
 
-    fn start(db: Connection, clock: Clock) -> Result<Self> {
+    fn start(db: Connection, clock: Box<dyn Fn() -> i64 + Send>) -> Result<Self> {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "synchronous", "FULL")?; // a power cut must not lose a finished sale
         db.pragma_update(None, "foreign_keys", true)?;
         migrate(&db)?;
-        Ok(Self { db, clock, owner_until: 0, backup_folder: None, v1_folder: None, v1: None, v1_pictures: None, search_index: std::cell::OnceCell::new() })
-    }
-
-    fn now(&self) -> i64 {
-        (self.clock)()
+        let clock = clock::Clock::new(clock);
+        Ok(Self {
+            db,
+            clock,
+            owner_until: 0.into(),
+            backup_folder: None,
+            v1_folder: None,
+            v1: None,
+            v1_pictures: None,
+            search_index: std::cell::OnceCell::new(),
+        })
     }
 
     /// Reads for tests and diagnostics.

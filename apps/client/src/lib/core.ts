@@ -27,6 +27,8 @@ import type { V1Summary } from './bindings/V1Summary.ts';
 /** Every command of the core: [arguments, answer]. Keep in step with crates/core/src/api.rs. */
 interface Api {
 	status: [object, Status];
+	/** The date of the computer was checked and is right. An earlier date than before needs the owner. */
+	clock_right: [object, null];
 	setup: [{ input: Setup }, string];
 	save_shop: [{ shop: Shop }, Shop];
 	/** The logo for an <img>, or "". */
@@ -99,6 +101,8 @@ let last: Promise<unknown> = Promise.resolve();
 /** Commands run one after another, in the order the screen asked. So "lock" can never be overtaken by "show profit". */
 export function call<K extends keyof Api>(name: K, args: Api[K][0]): Promise<Api[K][1]> {
 	const mine = last.then(() => send(name, args));
-	last = mine.catch(() => {});
+	last = mine.catch((e) => {
+		if (isCoreError(e) && e.code === 'clock_ahead') window.dispatchEvent(new Event('clock_ahead')); // +layout.svelte asks about it
+	});
 	return mine as Promise<Api[K][1]>;
 }

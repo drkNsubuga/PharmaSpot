@@ -18,7 +18,26 @@ Your data is saved after every step. Restarting PharmaSpot never loses a complet
 | **… has no price yet** | The owner sets a price: open the product under **Stock** and choose **Edit**. |
 | **This is not a complete PharmaSpot 1.x backup** | Make a new backup in 1.x with **File**, then **Backup**. Do not unzip it. |
 | **This shop already has products or sales** | [Moving from 1.x](from-version-1.md) works only into a new, empty shop. |
+| **PharmaSpot 2 did not exist on this date** | The date of the computer is wrong. [Correct it](#the-date-on-this-computer-is-wrong). |
 | **The smallest amount cannot change any more** | Sales or stock are already recorded. Set up a new shop if the currency was wrong from the start. |
+
+## The date on this computer is wrong
+
+PharmaSpot blocks expired medicine by the date of your computer. Old computers sometimes forget it, so PharmaSpot compares it with the last time you used it.
+
+![A warning above the products says that the date of the computer is wrong](images/wrong-date.png)
+
+1. Open the date and time settings of the computer.
+2. Correct the date, the time and the time zone.
+3. Come back to PharmaSpot. The warning leaves by itself.
+
+Until then you can go on selling. PharmaSpot counts on from the last day it was open, so expired medicine stays blocked and the [cash-up](cash-up.md) stays right.
+
+Is the date wrong again every morning? Then the small battery inside the computer is empty. A technician can replace it.
+
+**Is this date right?** PharmaSpot asks this when nobody used it for more than 45 days. Look at the date. If it is right, choose **Yes, the date is right**.
+
+**The date is right, but the warning stays.** Then PharmaSpot was used before with a wrong, later date. The owner chooses **Correct the date**, then **The date is right**.
 
 ## A picture cannot be opened
 
