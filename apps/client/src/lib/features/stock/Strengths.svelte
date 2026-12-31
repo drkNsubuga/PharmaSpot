@@ -84,9 +84,9 @@
 					{#each shown as i (i.id)}
 						{const wrong = $derived([i.same && !typed[i.id] ? t('strength_same', { name: ltr(i.same) }) : '', otherNumbers(i) ? t('strength_numbers') : ''].filter(Boolean).join(' '))}
 						<tr class={ticked.has(i.id) ? 'bg-soft' : ''}>
-							<th scope="row"><label class="flex min-h-11 cursor-pointer items-center gap-3.5"><input type="checkbox" checked={ticked.has(i.id)} onchange={(e) => tick(i.id, e.currentTarget.checked)} class="size-5 shrink-0 accent-fill" /><b class="min-w-0 wrap-anywhere">{ltr(i.was)}</b></label><FieldError id="wrong-{i.id}" text={wrong} /></th>
-							<td data-label={t('strength_name')}><input class="field" aria-label={t('strength_name_for', { name: ltr(i.was) })} aria-describedby="wrong-{i.id}" bind:value={() => now(i).name, (v) => put(i, 'name', v)} autocomplete="off" /></td>
-							<td data-label={t('strength')}><input class="field font-bold" aria-label={t('strength_for', { name: ltr(i.was) })} aria-describedby="wrong-{i.id}" bind:value={() => now(i).strength, (v) => put(i, 'strength', v)} autocomplete="off" /></td>
+							<th scope="row" class="wrap-anywhere"><label class="flex min-h-11 cursor-pointer items-center gap-3.5"><input type="checkbox" checked={ticked.has(i.id)} onchange={(e) => tick(i.id, e.currentTarget.checked)} class="size-5 shrink-0 accent-fill" /><b class="min-w-0 wrap-anywhere">{ltr(i.was)}</b></label><FieldError id="wrong-{i.id}" text={wrong} /></th>
+							<td data-label={t('strength_name')} class="max-md:basis-full"><input class="field" aria-label={t('strength_name_for', { name: ltr(i.was) })} aria-describedby="wrong-{i.id}" bind:value={() => now(i).name, (v) => put(i, 'name', v)} autocomplete="off" /></td>
+							<td data-label={t('strength')} class="max-md:basis-full"><input class="field font-bold" aria-label={t('strength_for', { name: ltr(i.was) })} aria-describedby="wrong-{i.id}" bind:value={() => now(i).strength, (v) => put(i, 'strength', v)} autocomplete="off" /></td>
 						</tr>
 					{/each}
 				</tbody>
