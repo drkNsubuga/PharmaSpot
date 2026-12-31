@@ -6,9 +6,9 @@
 	import { unitName } from '../../units.ts';
 	import { code39 } from './barcode.ts';
 
-	type Props = { r: Receipt; shop: Shop; logo: string };
+	type Props = { r: Receipt; shop: Shop; logo: string; copy?: boolean };
 	/** Used on paper and in the preview, so they cannot differ. */
-	let { r, shop, logo }: Props = $props();
+	let { r, shop, logo, copy = false }: Props = $props();
 	const style = $derived(shop.receipt);
 	/** What fits between the edges of the roll, in millimetres, and a text size that suits it. */
 	const [width, points] = $derived({ '58': [48, 8.5], '80': [72, 10], a4: [110, 11] }[style.paper] ?? [72, 10]);
@@ -24,6 +24,7 @@
 	{#if shop.address}<p dir="auto" class="text-center whitespace-pre-line">{shop.address}</p>{/if}
 	{#if shop.phone}<p class="text-center">{ltr(shop.phone)}</p>{/if}
 	{#if shop.tax_number}<p class="text-center">{ltr(shop.tax_number)}</p>{/if}
+	{#if copy}<p class="mt-2 text-center text-[1.3em] font-bold">{t('receipt_copy')}</p>{/if}
 	<p class="mt-2 text-center">{ltr(r.number)}<br />{fullDate(r.at)}, {clockTime(r.at)}</p>
 	<ul class="my-2 border-y border-dashed border-black py-1">
 		{#each r.lines as l (l.id)}

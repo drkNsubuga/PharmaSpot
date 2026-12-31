@@ -7,6 +7,7 @@ mod clock;
 mod delivery;
 mod error;
 mod owner;
+mod past;
 mod picture;
 mod recall;
 mod refund;

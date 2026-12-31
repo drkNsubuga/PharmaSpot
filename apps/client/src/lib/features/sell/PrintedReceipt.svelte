@@ -8,6 +8,6 @@
 
 {#if paper.receipt && shop}
 	<section class="paper hidden bg-white print:block" aria-label={t('receipt')}>
-		{#each { length: shop.receipt.copies }, i (i)}<div class={i ? 'break-before-page' : ''}><ReceiptPaper r={paper.receipt} {shop} logo={paper.logo} /></div>{/each}
+		{#each { length: shop.receipt.copies }, i (i)}<div class={i ? 'break-before-page' : ''}><ReceiptPaper r={paper.receipt} {shop} logo={paper.logo} copy={paper.copy} /></div>{/each}
 	</section>
 {/if}

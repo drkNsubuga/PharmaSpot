@@ -17,7 +17,7 @@ There are no passwords for staff. Selling is open to everyone, and the owner's P
 | | Throw medicine away |
 | | Correct a batch or an expiry date |
 | | Stop selling a product, or bring it back |
-| | Reports, profit and settings |
+| | Reports, profit, [history](history.md) and settings |
 | | [VAT](vat.md): the rate, and which products have it |
 
 After you type the PIN, the owner's pages stay open for one minute without use. Going back to **Sell** locks them at once.

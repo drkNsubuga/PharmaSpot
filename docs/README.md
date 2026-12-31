@@ -16,6 +16,7 @@ This manual is for everyone who works in the shop: cashiers, staff and the owner
 | Serve customers | [Selling](selling.md) |
 | Take something back | [Refunds](refunds.md) |
 | Stop a dangerous batch | [Recall a batch](recall.md) |
+| Look up an old day | [History](history.md) |
 | Show VAT on receipts | [VAT](vat.md) |
 
 ## A normal day

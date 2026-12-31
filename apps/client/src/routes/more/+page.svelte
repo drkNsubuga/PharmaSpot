@@ -17,7 +17,8 @@
 				['/refund', 'search', 'receipts_refunds', 'receipts_refunds_help'],
 				['/more/cash', 'cash', 'cash_up', 'cash_up_help'],
 				['/more/drawer', 'drawer', 'drawer', 'drawer_card'],
-				['/stock/count', 'count', 'count_stock', 'count_sub']
+				['/stock/count', 'count', 'count_stock', 'count_sub'],
+				['/more/past', 'history', 'past', 'past_card']
 			]
 		],
 		[

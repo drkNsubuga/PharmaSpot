@@ -1,5 +1,9 @@
 //! The drawer: money in and out during the day, and the cash-up. Count first, compare afterwards.
-use crate::{App, Error, Result, audit, new_id, settings};
+use crate::{
+    App, Error, Result, audit, new_id,
+    past::{self, PastMark, PastPage},
+    settings,
+};
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -60,6 +64,20 @@ pub struct CashWaiting {
     pub check: CashCheck,
 }
 
+/// A finished cash-up, as it was written down then.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct CashUp {
+    pub id: String,
+    /// When the drawer was counted.
+    pub at: i64,
+    pub counted: i64,
+    /// What stayed in the drawer for the next day.
+    pub left: i64,
+    pub note: String,
+    pub check: CashCheck,
+}
+
 /// Up to where a drawer was counted. Numbers, not times: the drawer is right whatever the clock says.
 #[derive(Clone)]
 struct Mark {
@@ -87,9 +105,14 @@ impl App {
         if let Some(last) = last {
             return Ok(last);
         }
+        self.opened(settings::shop(&self.db)?.float_amount)
+    }
+
+    /// The first drawer of a new shop.
+    fn opened(&self, left: i64) -> Result<Mark> {
         let at = settings::get(&self.db, "opened_at")?.and_then(|t| t.parse().ok()).unwrap_or(0);
         // Sales from PharmaSpot 1.x have numbers below 0: that money is not in this drawer.
-        Ok(Mark { at, left: settings::shop(&self.db)?.float_amount, sale: 0, refund: 0, cash: 0 })
+        Ok(Mark { at, left, sale: 0, refund: 0, cash: 0 })
     }
 
     /// Counts that wait for the owner, oldest first: id, note, and up to where.
@@ -236,6 +259,42 @@ impl App {
         tx.execute("UPDATE cash_count SET approved_at = ?2 WHERE id = ?1", (id, now))?;
         audit(&tx, now, "day_closed", &(count.counted - count.check.expected).to_string())?;
         Ok(tx.commit()?)
+    }
+
+    /// Finished cash-ups, newest first, each with the money that belonged to it.
+    pub fn past_cash_ups(&mut self, after: Option<PastMark>) -> Result<PastPage<CashUp>> {
+        const DAYS: usize = 30;
+        self.require_owner()?;
+        let found: Vec<(PastMark, CashUp, i64, Mark)> = self
+            .db
+            .prepare_cached(
+                "SELECT rowid, id, at, counted, float_amount, note, expected, sale_to, refund_to, cash_to FROM day_close WHERE rowid < ?1 ORDER BY rowid DESC LIMIT ?2",
+            )?
+            .query_map((after.map_or(i64::MAX, |m| m.row), DAYS as i64 + 1), |r| {
+                let (at, left) = (r.get(2)?, r.get(4)?);
+                let check = CashCheck { since: 0, float_amount: 0, sales: 0, refunds: 0, cash_in: 0, cash_out: 0, expected: 0, moves: vec![] };
+                let one = CashUp { id: r.get(1)?, at, counted: r.get(3)?, left, note: r.get(5)?, check };
+                Ok((PastMark { at, row: r.get(0)? }, one, r.get(6)?, Mark { at, left, sale: r.get(7)?, refund: r.get(8)?, cash: r.get(9)? }))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        // Each begins where the one before it ended.
+        let before: Vec<Option<Mark>> = found.iter().skip(1).map(|f| Some(f.3.clone())).chain([None]).collect();
+        past::page(
+            found.into_iter().zip(before).collect(),
+            DAYS,
+            |(f, _)| f.0,
+            |((_, one, expected, to), before)| {
+                let check = match before {
+                    Some(from) => self.between(&from, &to)?,
+                    None => {
+                        // Nobody wrote down what the first drawer started with, and the setting may be another one by now.
+                        let check = self.between(&self.opened(0)?, &to)?;
+                        CashCheck { float_amount: expected - check.expected, ..check }
+                    }
+                };
+                Ok(CashUp { check: CashCheck { expected, ..check }, ..one })
+            },
+        )
     }
 
     /// `leave` stays in the drawer for the next day.
