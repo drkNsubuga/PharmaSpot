@@ -12,6 +12,7 @@
 	import Icon, { type IconName } from '#lib/ui/Icon.svelte';
 	import Note from '#lib/ui/Note.svelte';
 	import Page from '#lib/ui/Page.svelte';
+	import { version } from '#lib/version.svelte.ts';
 
 	let r = $state<Today | null>(null);
 	onMount(async () => {
@@ -46,6 +47,7 @@
 		if (low) list.push({ icon: 'stock', title: t('job_low', { count: low }), text: t('job_low_help'), action: t('job_see'), href: '/stock?filter=low' });
 		if (zero) list.push({ icon: 'stock', title: t('job_zero', { count: zero }), text: t('job_zero_help'), action: t('job_see'), href: '/stock?filter=zero' });
 		if (r.shelf) list.push({ icon: 'count', title: t('job_shelf', { shelf: ltr(r.shelf.shelf) }), text: t('job_shelf_help', { count: r.shelf.days }), action: t('job_count'), href: `/stock/count?shelf=${encodeURIComponent(r.shelf.shelf)}` });
+		if (version.next) list.push({ icon: 'help', title: t('version_new', { version: ltr(version.next) }), text: t('version_new_help'), action: t('job_see'), href: '/more/help' });
 		return list;
 	});
 	const change = $derived(r && r.last_week !== null ? r.sales - r.last_week : null);

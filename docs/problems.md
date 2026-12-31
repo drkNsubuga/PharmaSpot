@@ -14,6 +14,7 @@ Your data is saved after every step. Restarting PharmaSpot never loses a complet
 | **The copy could not be made** | The disk may be full. Make space, then try again under **More**, **Backups**. |
 | **This file is damaged or is not a PharmaSpot backup** | Choose another copy. Your shop has not changed. |
 | **This shop was opened with a newer PharmaSpot** | Update PharmaSpot on this computer. |
+| **The browser did not open** | Type the address on the screen into your browser yourself. |
 | **PharmaSpot cannot open your shop** | Restart the computer. If it stays, send us the line on the screen. |
 | **… has no price yet** | The owner sets a price: open the product under **Stock** and choose **Edit**. |
 | **This is not a complete PharmaSpot 1.x backup** | Make a new backup in 1.x with **File**, then **Backup**. Do not unzip it. |
@@ -53,8 +54,10 @@ PharmaSpot opens JPEG, PNG and WebP pictures. Photos from some iPhones are HEIC:
 
 PharmaSpot uses the printer of your computer. Print a test page from Windows, macOS or Linux first. In the print window, choose your receipt printer and its paper width.
 
+## PharmaSpot does not open a second time
+
+PharmaSpot opens only once on a computer, so there is never a second open sale. When you start it again, the window that is already open comes to the front, with your sale in it. To serve another customer, choose **Hold sale**.
+
 ## Get help
 
-- Ask a question in the [Discussions](https://github.com/drkNsubuga/PharmaSpot/discussions).
-- Report a mistake in the [Issues](https://github.com/drkNsubuga/PharmaSpot/issues). Please remove customer names from pictures.
-- Report a security problem [privately](https://github.com/drkNsubuga/PharmaSpot/security/advisories/new).
+Open **More**, then **Help and about**. There you can ask a question or report a mistake. See [Help and new versions](help.md).

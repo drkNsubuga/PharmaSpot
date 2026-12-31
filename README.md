@@ -8,7 +8,7 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
 
-![Selling: products with batch, expiry and shelf on the left, the current sale on the right](docs/images/sell.png)
+![A sale from start to change, an expired medicine that PharmaSpot refuses to sell, and the owner's page in the evening](docs/images/preview.gif)
 
 > [!WARNING]
 > **Version 2.0 is in development. Do not run a shop on it yet.** For daily work, use [the stable 1.x version](https://github.com/drkNsubuga/PharmaSpot/releases/latest).
@@ -39,6 +39,7 @@ Version 2.0 is written from scratch. It installs beside 1.x and never changes it
 - **Prints your receipt:** logo, address, tax number, 58 or 80 mm rolls or A4.
 - **Speaks English, Swahili, French and Arabic.** The last three still need a check by a native speaker. [Can you help?](https://github.com/drkNsubuga/PharmaSpot/issues)
 - **Backs up every day** and checks each copy. A restore can be undone.
+- **Tells you about new versions,** and has a page for help. Nothing about your shop is ever sent.
 
 | Stock | On a phone-sized screen | Payment |
 |---|---|---|

@@ -82,9 +82,17 @@ export type { CoreError };
 export const isCoreError = (e: unknown): e is CoreError =>
 	typeof e === 'object' && e !== null && 'code' in e && 'about' in e;
 
+export const isDesktop = () => '__TAURI_INTERNALS__' in window;
+
+/** Opens a page about PharmaSpot in the browser. The desktop app refuses any other address. */
+export async function openPage(address: string): Promise<void> {
+	const { invoke } = await import('@tauri-apps/api/core');
+	await invoke('open_page', { address });
+}
+
 /** In the app this reaches Rust through Tauri. The web build talks to crates/devserver. */
 async function send(name: string, args: object): Promise<unknown> {
-	if ('__TAURI_INTERNALS__' in window) {
+	if (isDesktop()) {
 		const { invoke } = await import('@tauri-apps/api/core');
 		return invoke('core', { name, args });
 	}

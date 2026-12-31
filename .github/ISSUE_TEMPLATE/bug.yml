@@ -2,9 +2,10 @@ name: Something is broken
 description: The app does something wrong
 labels: [bug]
 body:
-  - type: dropdown
+  # Version 2 opens this form with the first two answers filled in: apps/client/src/routes/more/help.
+  - type: input
     id: version
-    attributes: { label: Version, options: ["1.6", "1.5 or older", "2.0 (in development)"] }
+    attributes: { label: Version, placeholder: "Such as 1.6.0. Version 2 shows it under More, Help and about" }
     validations: { required: true }
   - type: dropdown
     id: system

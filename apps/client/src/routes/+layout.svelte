@@ -10,6 +10,8 @@
 	import Nav from '#lib/ui/Nav.svelte';
 	import OwnerDialog from '#lib/ui/OwnerDialog.svelte';
 	import WrongClock from '#lib/ui/WrongClock.svelte';
+	import WebLink from '#lib/ui/WebLink.svelte';
+	import { HOME, version } from '#lib/version.svelte.ts';
 
 	let { children } = $props();
 	let failed = $state('');
@@ -20,7 +22,11 @@
 	});
 
 	// The date can become wrong or right at any time, for example after the computer slept.
-	const look = () => app.ready && app.checkClock().catch(() => {});
+	const look = () => {
+		if (!app.ready) return;
+		app.checkClock().catch(() => {});
+		version.lookIfDue();
+	};
 	/** What was loading when the date jumped loads again after the answer, so its refusal is not a mistake. */
 	const asked = (e: PromiseRejectionEvent) => isCoreError(e.reason) && e.reason.code === 'clock_ahead' && e.preventDefault();
 	$effect(() => {
@@ -37,7 +43,7 @@
 <svelte:window onfocus={look} onunhandledrejection={asked} ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
 
 {#if failed}
-	<main class="m-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6"><h1>{t('cannot_open')}</h1><p>{t('cannot_open_help')}</p><p class="text-muted select-all">{failed}</p></main>
+	<main class="m-auto flex min-h-dvh max-w-md flex-col justify-center gap-3 p-6"><h1>{t('cannot_open')}</h1><p>{t('cannot_open_help')}</p><p class="text-muted select-all">{failed}</p><WebLink href="{HOME}/issues/new?template=bug.yml">{t('help_report')}</WebLink></main>
 {:else if app.ready}
 	<div class="flex h-dvh flex-col md:flex-row print:hidden">
 		{#if !setup && !app.clock?.ahead}<Nav />{/if}

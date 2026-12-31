@@ -14,6 +14,7 @@
 		cash: 'M3 6h18v12H3zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6',
 		count: 'M5 4h14v16H5zM9 9l1.5 1.5L13 8M9 15h6',
 		backup: 'M12 4v10M8 10l4 4 4-4M4 16v4h16v-4',
+		help: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.4-1 .9-1 1.7M12 16.4v.1',
 		settings: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4'
 	};
 	export type IconName = keyof typeof paths;

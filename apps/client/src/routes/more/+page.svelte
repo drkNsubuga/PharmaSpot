@@ -1,11 +1,14 @@
 <script lang="ts">
-	import { t, type Key } from '#lib/text.svelte.ts';
+	import { ltr, t, type Key } from '#lib/text.svelte.ts';
 	import Icon, { type IconName } from '#lib/ui/Icon.svelte';
 	import Chips from '#lib/ui/Chips.svelte';
 	import { sound } from '#lib/sound.ts';
 	import { theme } from '#lib/theme.svelte.ts';
 	import Language from '#lib/ui/Language.svelte';
+	import Note from '#lib/ui/Note.svelte';
 	import Page from '#lib/ui/Page.svelte';
+	import { version } from '#lib/version.svelte.ts';
+	import { goto } from '$app/navigation';
 	const places: [string, IconName, Key, Key][] = [
 		['/refund', 'search', 'receipts_refunds', 'receipts_refunds_help'],
 		['/more/cash', 'cash', 'cash_up', 'cash_up_help'],
@@ -13,11 +16,13 @@
 		['/more/backup', 'backup', 'backups', 'backups_help'],
 		['/more/receipt', 'receipt', 'receipt', 'receipt_card_help'],
 		['/more/move', 'purchases', 'move_title', 'move_card_help'],
-		['/more/settings', 'settings', 'settings', 'settings_help']
+		['/more/settings', 'settings', 'settings', 'settings_help'],
+		['/more/help', 'help', 'help', 'help_card']
 	];
 </script>
 
 <Page title={t('nav_more')}>
+	{#if version.next}<div class="max-w-5xl"><Note title={t('version_new', { version: ltr(version.next) })} action={t('job_see')} onaction={() => goto('/more/help')}>{t('version_new_help')}</Note></div>{/if}
 	<div class="grid max-w-5xl grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3.5">
 		{#each places as [href, icon, name, help] (href)}
 			<a {href} class="card flex min-h-23 items-center gap-4 px-5 py-4"><span class="text-brand"><Icon name={icon} /></span><span><b class="text-[1.0625rem]">{t(name)}</b><br /><span class="text-muted">{t(help)}</span></span></a>
