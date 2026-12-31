@@ -268,14 +268,16 @@ for (const lang of ['en', 'x-long', 'ar'])
 				await till.core('owner_unlock', { pin: '2468' });
 				await till.open(path, lang);
 				await expect(page.locator('main h1')).toBeVisible();
+				// Letters are wider on some computers and phones.
+				await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
 				if (path === '/more/many') {
 					await page.locator('main').getByRole('group').first().getByRole('button').nth(1).click();
 					await page.locator('td input').first().fill('Aspirin 7');
 				}
 				await page.waitForTimeout(300);
 				expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} at ${width}`).toBeLessThanOrEqual(0);
-				const cut = await page.evaluate(() => [...document.querySelectorAll('main button, main input')].filter((e) => e.checkVisibility() && !e.closest('.sr-only') && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).length);
-				expect(cut, `${path} at ${width}`).toBe(0);
+				const cut = await page.evaluate(() => [...document.querySelectorAll('main button, main input')].filter((e) => e.checkVisibility() && !e.closest('.sr-only') && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map((e) => e.getAttribute('aria-label') ?? e.textContent));
+				expect(cut, `${path} at ${width}`).toEqual([]);
 				await page.screenshot({ path: test.info().outputPath(`${width}-${path.length}.png`) });
 				if (lang !== 'en') continue;
 				const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
